@@ -10,6 +10,9 @@ import path from 'node:path';
 import { createFsio, auditLine } from '../lib/fsio.js';
 import * as proposals from '../lib/proposals.js';
 import { buildZip } from './helpers/zip.mjs';
+import { commitChapter } from '../lib/chapter-commit.js';
+import { pathsFor } from '../lib/store.js';
+import { requireBook, parseList, parseFactLines } from '../lib/tools/common.js';
 
 const hasSdk = fs.existsSync(path.join(import.meta.dirname, '..', 'node_modules', '@deepseek-ai', 'dsh-tools'));
 
@@ -126,6 +129,24 @@ after(() => {
  */
 function serverIo() {
     return createFsio(ctx, exec, root);
+}
+
+/**
+ * 用户通道写章（闸门收紧 A 的测试替身）：直调 commitChapter（committedBy:'user'，stageGate/skipBreaker 走
+ * 默认模型执笔路径 = true/false，与模型工具等价），复刻 REST「仍要保存」(server-routes/chapters.js:327)
+ * 的 force 能力——这是 force 收紧后**唯一**仍放行硬门禁的入口。模型面已无 force 参数。
+ */
+async function userCommit({ book, chapter, title, content, summary, cast, facts_updates, force, engine }) {
+    const io = serverIo();
+    const p = pathsFor(book);
+    const { novel } = await requireBook(io, book);
+    return commitChapter({
+        config: CFG, io, p, book, novel, n: chapter, title, content, summary,
+        castNames: cast !== undefined ? parseList(cast) : [],
+        updates: parseFactLines(facts_updates),
+        force: force === true, committedBy: 'user',
+        engine: engine ?? null,
+    });
 }
 
 function tool(name) {
@@ -444,19 +465,21 @@ const CH2_CONTENT = [
 ].join('\n\n');
 
 test('硬约束：账本同章改值 → 拒绝保存；字数不足 → 拒绝', async () => {
+    // 闸门收紧 A：force 只在用户通道（userCommit，committedBy:'user'）——用「用户强存」放行阶段门禁，
+    // 验证下游硬闸（账本冲突 / 机审字数）仍拦得住。
     await assert.rejects(
-        () => tool('novel_write_chapter').execute({
+        () => userCommit({
             book: '示例书', chapter: 2, title: '试探', force: true,
             content: CH2_CONTENT, summary: 'x',
             facts_updates: '测试角色|位置|城北\n测试角色|位置|城西',
-        }, exec),
+        }),
         /账本冲突/,
     );
     await assert.rejects(
-        () => tool('novel_write_chapter').execute({
+        () => userCommit({
             book: '示例书', chapter: 2, title: '太短', force: true,
             content: '短。', summary: 'x',
-        }, exec),
+        }),
         /低于下限|机审/,
     );
     // force 放行但被机审拒绝的调用不应留下任何正文文件
@@ -597,15 +620,32 @@ test('账本护栏：update 章号超前被拒；repair 索引-磁盘对账', as
 
 test('写章硬约束：facts_updates 章号超前同样被拒（force 场景也拦）', async () => {
     // chapter=100 远超已写最大章 1：即便 force 放行门禁，账本章号护栏也必须拦
+    // 闸门收紧 A：force 走用户通道（userCommit，committedBy:'user'）
     await assert.rejects(
-        () => tool('novel_write_chapter').execute({
+        () => userCommit({
             book: '示例书', chapter: 100, title: '穿越', force: true,
             content: CH2_CONTENT, summary: 's',
             facts_updates: '测试角色|位置|千里之外',
-        }, exec),
+        }),
         /超前/,
     );
     assert.equal(fs.existsSync(path.join(root, '示例书', '正文', '第100章-穿越-v1.md')), false, '护栏拒绝应不留文件');
+});
+
+test('★ 闸门收紧 A：模型工具面不再暴露 novel_write_chapter.force（未知字段硬拒）', async () => {
+    // force 参数已从模型工具 schema 删除；define-tool 对未知字段硬拒（lib/tools/define-tool.js:35-44）。
+    // 模型面传 force 应报「无效参数（未知字段）」——而不是被静默放行或忽略。
+    await assert.rejects(
+        () => tool('novel_write_chapter').execute({
+            book: '示例书', chapter: 2, title: '探针', content: CH2_CONTENT, summary: 'x', force: true,
+        }, exec),
+        /无效参数|未知字段/,
+    );
+    // schema 面：force 已不在 parameters 里
+    const schema = tool('novel_write_chapter').parameters.properties;
+    assert.equal(schema.force, undefined, 'force 必须不在模型工具 schema');
+    // 但输出契约的 forced 字段仍在（用户通道 force 保存时回填）
+    assert.ok(schema.basis !== undefined, '其余参数不受影响');
 });
 
 test('维护通道：世界书 update 保 id / set_stage 可回退 / propose prune', async () => {
@@ -1000,9 +1040,10 @@ test('★ 内容门禁：死人复活阻断落盘；force 放行记审计；chec
     );
 
     // force 放行 → 落盘，但审计里留下 force 记录
-    const forced = await tool('novel_write_chapter').execute({
+    // 闸门收紧 A：force 只在用户通道（userCommit，committedBy:'user'）
+    const forced = await userCommit({
         book: '门禁测试书', chapter: 2, title: '夜访', content: DEAD_CH2, summary: '来客深夜敲门', force: true,
-    }, exec);
+    });
     assert.equal(forced.contentGate.ok, false, 'force 放行也要如实报告门禁不通过');
     const auditLog = fs.readFileSync(path.join(root, '门禁测试书', '.novel', 'audit.jsonl'), 'utf8');
     assert.ok(auditLog.includes('content_gate_forced'), 'force 放行必须留痕');
@@ -1137,9 +1178,9 @@ test('★ B3 场景契约：隐藏人物不进上下文，写进正文被内容�
         '★ 隐藏人物出现在正文必须被拦（不靠模型自觉）',
     );
 
-    const ok = await write.execute({
+    const ok = await userCommit({
         book: '示例书', chapter: 2, title: '雨夜断刃', content: bad, summary: '雾中人现身', cast: '测试角色', force: true,
-    }, exec);
+    });
     assert.equal(ok.gate.bannedHits.includes('储物戒指'), true, '命中禁项要落进指标');
     assert.equal(ok.gate.passed, false, '违约的章不该判通过');
 
@@ -1394,7 +1435,8 @@ test('★ E2 熔断：同章连续被驳回 3 次即拒写；重批细纲可解�
     assert.equal(m2.chapters['1'], undefined, '熔断期间没有落盘任何正文');
 
     // 解耦验证：熔断不认 force——即便 force:true 也照样拒写（某完结本教训：force 反复硬写绕过熔断）
-    await assert.rejects(() => write.execute({ ...args, force: true }, exec), /熔断/, '★ 熔断不认 force：force:true 也照样拒写');
+    // 闸门收紧 A：force 走用户通道（userCommit，committedBy:'user'，skipBreaker 默认 false）——熔断仍拦
+    await assert.rejects(() => userCommit({ ...args, force: true }), /熔断/, '★ 熔断不认 force：force:true 也照样拒写');
 
     // 解除通道：重批细纲（去掉禁项）→ 计数清零 → 写得进去
     await outline.execute({

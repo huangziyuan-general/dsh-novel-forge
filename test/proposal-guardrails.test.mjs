@@ -21,11 +21,12 @@ let h;
 before(async () => { h = await bootPlugin(); });
 after(() => h.cleanup());
 
-/** 建一本写过第 1 章的书（提案要求「章已存在」）。 */
+/** 建一本写过第 1 章的书（提案要求「章已存在」）。先批细纲走合法阶段（A 版后模型面不再暴露 force）。 */
 async function bookWithChapter1(book, extra = {}) {
     await h.tool('novel_project').execute({ action: 'init', book, ...extra }, h.exec);
+    await h.approveOutline(book, 1);
     await h.tool('novel_write_chapter').execute({
-        book, chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第一版', force: true,
+        book, chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第一版',
     }, h.exec);
 }
 
@@ -51,7 +52,7 @@ test('★ 陈旧提案被拒并当场标 superseded（文件与索引双写）�
     const old = await propose('陈旧本', chapterOf(2600), '旧稿修订');
     // 模型又写了一版 → 正文走到 v2，那份提案的依据已经不成立
     await h.tool('novel_write_chapter').execute({
-        book: '陈旧本', chapter: 1, title: '初稿', content: chapterOf(2700), summary: '第二版', force: true,
+        book: '陈旧本', chapter: 1, title: '初稿', content: chapterOf(2700), summary: '第二版',
     }, h.exec);
     assert.equal(h.readJson('陈旧本/novel.json').chapters['1'].latest, 2);
 
@@ -78,7 +79,7 @@ test('★ 陈旧提案必须能按提示丢弃（错误文案让用户丢弃，�
     await bookWithChapter1('待清本');
     const old = await propose('待清本', chapterOf(2600), '旧稿修订');
     await h.tool('novel_write_chapter').execute({
-        book: '待清本', chapter: 1, title: '初稿', content: chapterOf(2700), summary: '第二版', force: true,
+        book: '待清本', chapter: 1, title: '初稿', content: chapterOf(2700), summary: '第二版',
     }, h.exec);
     await assert.rejects(() => applyProposal(h.io(), '待清本', old.id, CFG, 'user'), /回退/s);
 
@@ -111,7 +112,7 @@ test('★ 存量提案没有 baseVersion：靠时间戳兜底照样拦得住（�
 
     // 本章最后落盘时间晚于提案登记时间 → 判陈旧
     await h.tool('novel_write_chapter').execute({
-        book: '存量本', chapter: 1, title: '初稿', content: chapterOf(2650), summary: '又改一版', force: true,
+        book: '存量本', chapter: 1, title: '初稿', content: chapterOf(2650), summary: '又改一版',
     }, h.exec);
     await assert.rejects(
         () => applyProposal(io, '存量本', created.id, CFG, 'user'),
@@ -137,7 +138,7 @@ test('★ 三路合并：允许基于已确认的当前稿应用，版本/哈希
     await bookWithChapter1('合并本');
     const created = await propose('合并本', chapterOf(2500));
     await h.tool('novel_write_chapter').execute({
-        book: '合并本', chapter: 1, title: '初稿', content: chapterOf(2600), summary: '当前稿', force: true,
+        book: '合并本', chapter: 1, title: '初稿', content: chapterOf(2600), summary: '当前稿',
     }, h.exec);
     const detail = await readProposal(h.io(), '合并本', created.id);
     assert.equal(detail.baseVersion, 1);
@@ -294,7 +295,7 @@ test('★ applyProposal 重算 gate.targetRatio 对齐本书自定义区间（20
     }, h.exec);
     await h.tool('novel_outline').execute({ action: 'approve', book: '目标本', chapter: 1 }, h.exec);
     await h.tool('novel_write_chapter').execute({
-        book: '目标本', chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第一版', force: true,
+        book: '目标本', chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第一版',
     }, h.exec);
 
     const v2Content = chapterOf(2600);

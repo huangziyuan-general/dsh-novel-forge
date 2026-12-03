@@ -1,11 +1,18 @@
 # Changelog
 
+## v1.13.0 (2026-12-03)
+
+- 新增：**门禁管线声明层**（`lib/gate-pipeline.js`）——写章链 13 项判据（机审/账本证据/账本冲突/内容门禁/细纲禁项/反向刹车/节奏冷却/简报陈旧/跨章体检/语言基因与文风/必写场景/漏账嫌疑/弧线与批次债）声明成有序数组，依赖序与档位单调（blocking < warn < debt）在模块加载时断言——编排顺序从注释约定变成机器校验；判据 run 按 code 注入、缺项装配响亮失败；`GATE_CODES` 是审计 kind 与驳回 code 的单一事实源。行为逐字等价（纯重排）。
+- 新增：**账本写入 mutator 化**——人物卡 cast、场景契约、驳回记录合入（`saveBookMerged`）改在账本最新表上重算（与账本工具重放同型的并发安全收口）；`shingles`/`jaccard` 收敛为 audit.js 单一实现。
+- 修复：写章链语言基因体检的审计行 warnings 统计与回执判据不一致（缺卡 1 张时审计行漏计）。
+- 修复：派生面直写守卫的 bash 只读判据漏 `find -delete`/`xargs`/`truncate`/`shred`/`unlink` 删除形态（可绕过守卫删台账文件）。
+
 ## v1.12.0 (2026-12-03)
 
 - 新增：**大纲修订历史**——`novel_outline save_book` 覆盖已有大纲时旧全文自动快照进修订台账（与承诺书修订历史同一机制，restore 走追加语义、历史只增长）；新增 `outline_revisions`（紧凑视图：版本号/时间/字数/来源）与 `outline_restore v=<n>`（写回旧全文，回退前先快照当前版，回退本身可再撤销；v 不存在响亮失败并列出可用版本）。锚点改写（v1.11.0 的方向性变更提醒）从此有真回退通道。
 - 新增：**护栏自动派生**（`lib/guardrail-seed.js` + `lib/tools/guardrail.js`）——开书后首次写章（前 3 章）或 `novel_project guardrail_seed` 时，从大纲卷节点、世界书常驻设定词、人物卡实力行**派生可删改的默认护栏**：进度阶梯「主线/设定·id」线、承诺书「## 可核验条款」段、人物弧线开书基线、大纲「从X到Y」非数值主弧线（`seedNonNumericLadder`，级章号取所属卷末、不猜章号）。全部**只补缺不覆盖**（作者删改即权威），重跑回执列已有线名；词表 100% 来自本书自己的源文件（不套通用题材词表，写商战的书不会被套修仙词）。补的是「规划式护栏默认全关、长书装不上」的缺口——埋点统计里 150 章长书全零护栏的不罕见、漂移恰是长度的函数。
 - 新增：**承诺书修订历史**（`lib/promise-revisions.js`）——`novel_project promise` 每次覆写前旧全文快照进 `.novel/promise-revisions.json`（机器状态，live 文件仍是单一真相）；`promise_revisions` 看历史、`promise_restore v=<n>` 回退（回退本身再落一行，可再撤销，永远能回到任何版）。补的是「章节有 v1…vN 版本链、承诺书单文件原地覆写、改错不可逆」的缺口。
-- 新增：**承诺条款上限**（`lib/promise-terms.js` maxHits）——可核验条款行式扩到「要素|词|min|max」：`maxHits` 表达「禁 X / 别写成 Y / 某词别太多」型承诺（温水漂移恰恰是「某东西太多」，minHits 表达不了）；`minHits=0` 合法（上限型条款）；内容门禁第⑩维新增 `promise-term-over` warning + P2 批次债（近 3 章 ≥2 章超限落 minor），简报段显示「⚠ 超限/上限 N」。旧两段式行零回归（maxHits=null）。
+- 新增：**承诺条款上限**（`lib/promise-terms.js` maxHits）——可核验条款行式扩到「要素|词|min|max」：`maxHits` 表达「禁 X / 别写成 Y / 某词别太多」型承诺（温水漂移恰恰是「某东西太多」，minHits 表达不了）；`minHits=0` 合法（上限型条款）；内容门禁第⑩维新增 `promise-term-over` warning + 批次债（近 3 章 ≥2 章超限落 minor），简报段显示「⚠ 超限/上限 N」。旧两段式行零回归（maxHits=null）。
 - 新增：**横向体检 xray**（`lib/xray.js`）——全书切 20 章一段量题材词密度，与**前段基线**比、偏离 ≥2× 双向点名（向上漂移须后段多数命中才报，防「后段才开打」的合法书被冤枉）；最近 10 章段密度跌破前段基线 50% 落 `xray-density-collapsed` minor 债（写章链批界）；写前简报带「横向体检」段（无词表整段省略）。词表单一真相：默认取承诺书可核验条款关键词并集（可用 `xrayKeywords` 覆盖）——量的是「偏离本书自己题材基线」，不是「某题材词变多」。`novel_project check --fullscan` 的 `fullscan.xray`。
 - 新增：**招牌动作密度曲线**（`lib/xray.js` signatureActionCurve + `lib/promise-terms.js`「## 招牌动作」段）——承诺书声明「动作名|词表|密度下限‰」，20 章段量密度，衰减到基线 1/20 以下点名「招牌动作停了」（`check --fullscan` 的 `fullscan.signatureAction` + 驾驶舱 `driftReadout`）；10 章批界衰减落 `signature-action-declining` major 债（债面只认最近一段，同一信号不重复落）、低于作者声明下限落 minor；驾驶舱 `driftReadout` 同词表透传（`xrayKeywords` 可覆盖，读数进 dashboard）。补的是「核心动作密度衰减曲线没人测」（词没换、心死了，通用题材词表抓不到）的盲区。
 - 新增：**金手指形态诊断**（`lib/goldfinger.js`）——承诺书/大纲里「升级触发词 × 可计数/可举证机制词」**共现**（且阶梯无非数值线）即红灯：「变强全靠再核一次/再举一次证 → 正文自动收敛成记账」的开书问诊（规则怪谈/账目流不驱动变强，不误伤）。挂 `novel_project promise` 写入点（承诺书刚写完=诊断源刚齐）与 `guardrail_seed` 回执，只报信号不拦写作（改金手指是创作主权），红灯带处方。
