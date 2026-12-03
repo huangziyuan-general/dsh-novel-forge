@@ -2714,6 +2714,22 @@ test('S-5b claim/create 的 body.session 形状校验：写路径不落脏归属
     assert.deepEqual(claimedMeta.sessions, ['s-abc123:456'], '合法 session 的认领必须真的落归属');
 });
 
+test('S-5c clone 的 body.session 形状校验：克隆书不落脏归属（与 claim/create 同判据）', async () => {
+    await createBook('克隆源本'); // 源书（无归属也克得了——先保证源在）
+    const badSession = 'bad id with spaces/../';
+    // clone 的 session 会经 cloneProject 写进克隆书 sessions——怪值必须在入口 400，盘上不许出现克隆目录
+    const res = await drive({ method: 'POST', url: `${PREFIX}/projects/克隆源本/clone`, body: { newBook: '脏会话克隆本', session: badSession } });
+    assert.equal(res.statusCode, 400, `clone：session 怪值应 400，实际 ${res.statusCode}：${res.body}`);
+    assert.equal(res.json.error.code, 'INVALID_FIELD');
+    assert.equal(fs.existsSync(path.join(root, '脏会话克隆本')), false, '400 之后盘上不得出现克隆目录');
+
+    // 正常路径不被误杀：合法 session 的 clone 照常落归属集
+    const ok = await drive({ method: 'POST', url: `${PREFIX}/projects/克隆源本/clone`, body: { newBook: '正常克隆本', session: 's-abc123:456' } });
+    assert.equal(ok.statusCode, 200, ok.body);
+    const meta = JSON.parse(fs.readFileSync(path.join(root, '正常克隆本', 'novel.json'), 'utf8'));
+    assert.deepEqual(meta.sessions, ['s-abc123:456'], '合法 session 必须照常进克隆书归属集');
+});
+
 // ── CHARS：POST /projects/:id/chars —— 缺省语义不许与工具面分叉 ──────────
 //
 // 这是**显式写入端点**（面板「本章字数」输入框）：工具面 novel_project action=chars

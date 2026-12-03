@@ -50,7 +50,29 @@ export function ProjectListView({ state: s }) {
 	const filtering = s.projects.length > 8;
 	const query = s.filter ?? '';
 	const shown = filtering ? s.projects.filter((p) => projectMatches(p, query)) : s.projects;
+	// 全局提案待批横幅：任一书有待批提案 → 顶部一条「您有 N 个提案待批准」，点进去应用。
+	// pendingProposals 由服务端 summarizeBook 带上（提案不再要「点进某本的面板才看得见」）。
+	// 只在本会话的书上聚合（s.projects 已被服务端按 session 过滤过）；加载期间不显示。
+	const pendingBooks = s.projects.filter((p) => (p.pendingProposals ?? 0) > 0);
+	const pendingTotal = pendingBooks.reduce((sum, p) => sum + (p.pendingProposals ?? 0), 0);
 	return h('div', { style: stackStyle(space.lg) },
+
+		// ── 全局提案待批横幅 ──
+		(!s.loading && pendingTotal > 0)
+			? Card({ tone: 'warn', pad: space.md },
+				h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm } },
+					Ico('receipt', { size: 16 }),
+					h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
+						h('div', { style: { fontWeight: weight.semibold, fontSize: font.body } },
+							`您有 ${pendingTotal} 个提案待批准${pendingBooks.length > 1 ? `（${pendingBooks.length} 本书）` : ''}`),
+						h('div', { style: { ...hintStyle, fontSize: font.caption, marginTop: 2 } },
+							`${pendingBooks.map((p) => p.title || p.name).join('、')} · 点进去逐条应用（应用是您本人主权动作）`),
+					),
+					// 跳进第一本有待批的书的提案 tab（多本时停在第一本；轻，不做切换器）
+					Btn({ variant: 'primary', size: 'sm', action: 'goto-proposals', id: pendingBooks[0].name }, '去处理'),
+				),
+			)
+			: null,
 
 		// ── 创建 ──
 		Card({ tone: 'inset', pad: space.md },
@@ -148,6 +170,11 @@ export function ProjectListView({ state: s }) {
 											},
 										}, p.title || p.name),
 										p.style?.built ? Chip({ tone: 'ok' }, '有基线') : null,
+											// 提案要点进某本才看得见待批——书卡上直接给个数字徽标，
+											// 不滚到顶部横幅也能一眼看出「这本有待处理」。
+											(p.pendingProposals ?? 0) > 0
+												? Chip({ tone: 'warn' }, `待批提案 ${p.pendingProposals}`)
+												: null,
 										// 方向4：同名书在多工作区根下有多份——面板显示的是 cwd 那份，别让用户
 										// 以为「只有一本」。点开/改名/删除都只作用于当前显示的这一份。
 										p.duplicates > 0

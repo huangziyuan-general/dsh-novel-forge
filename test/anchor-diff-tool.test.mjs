@@ -72,3 +72,39 @@ test('★ 工具面：首写静默 / 换血点名句 / 小改留痕不点名', a
         cleanup();
     }
 });
+
+test('★ 承诺书快照写失败必须中止覆写：live 一字不动、不许先覆盖后补历史（M-1 回归）', async () => {
+    const p = await bootPlugin({});
+    const { tool, exec, cleanup, read, exists, ctx } = p;
+    try {
+        const B = '承诺快照失败书';
+        await tool('novel_project').execute({ action: 'init', book: B, title: B, genre: '玄幻' }, exec);
+        await tool('novel_project').execute({ action: 'promise', book: B, promise: XIUXIAN }, exec);
+        const liveBefore = read(`${B}/设定/故事承诺书.md`);
+
+        // 故障注入：修订台账落盘失败（旧实现先覆盖 live 正文、再补快照且吞错 → 旧承诺书永久丢失）
+        const realWriteText = ctx.fs.writeText.bind(ctx.fs);
+        ctx.fs.writeText = async (target, content, intent) => {
+            if (String(target.targetKey).includes('promise-revisions.json')) throw new Error('模拟：台账写入失败');
+            return realWriteText(target, content, intent);
+        };
+        try {
+            await assert.rejects(
+                () => tool('novel_project').execute({ action: 'promise', book: B, promise: SHANGZHAN }, exec),
+                /台账写入失败/,
+                '快照失败必须响亮抛出，不许 .catch 吞掉后照跑覆写',
+            );
+            assert.equal(read(`${B}/设定/故事承诺书.md`), liveBefore, 'live 承诺书一字未动（覆写被中止）');
+            assert.equal(exists(`${B}/.novel/promise-revisions.json`), false, '台账没落成就是没落成（回执不许宣称有 vN）');
+        } finally {
+            ctx.fs.writeText = realWriteText;
+        }
+
+        // 恢复后照常工作（失败不留后遗症）：覆盖落 v1 快照
+        const ok = await tool('novel_project').execute({ action: 'promise', book: B, promise: SHANGZHAN }, exec);
+        assert.equal(ok.promiseRevision?.v, 1, '恢复后覆盖照常落 v1 快照');
+        assert.ok(read(`${B}/设定/故事承诺书.md`).includes(SHANGZHAN.split('\n').at(-1)), '恢复后新文正常落盘');
+    } finally {
+        cleanup();
+    }
+});

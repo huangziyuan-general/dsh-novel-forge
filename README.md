@@ -307,7 +307,7 @@ novel_project init → novel_project phase（看九阶段看板，按提示补�
 | scanTopK | 8 | 扫描报告每维最多列出的问题数 |
 | repetitionWindow | 10 | 跨章重复检测的滑动窗口（与前 N 章比对） |
 | skipPresetDeploy | false | 跳过预设部署 |
-| engine.channels.\* | 继承当前路由 | 旁路通道（polish/proofread/annotate/expand/draft/ledger）按通道覆盖；长文通道（polish/proofread/draft）`timeoutMs` 默认 600000，短任务通道（annotate/expand/ledger）默认 512 tok（ledger 超时 120s） |
+| engine.channels.\* | 继承当前路由 | 旁路通道（polish/proofread/annotate/expand/draft/ledger/consistency）按通道覆盖；长文通道（polish/proofread/draft）`timeoutMs` 默认 600000，短任务通道（annotate/expand/ledger）默认 512 tok（ledger 超时 120s；consistency 2048 tok / 120s，仅 `consistencyReview.enabled` 开启时调用） |
 | engine.channels.\*.maxTokens | 0 | 0＝不传，继承宿主按模型校准的上限（推荐保持默认）；显式设小会被推理模型的思考+整章重写烧穿（报 `OUTPUT_TRUNCATED`） |
 | engine.retries | 2 | 旁路调用的指数退避重试次数 |
 | engine.attachSession | false | 旁路流是否写进会话记录；默认不写（这才是"不占主对话"） |
@@ -316,6 +316,7 @@ novel_project init → novel_project phase（看九阶段看板，按提示补�
 | search.autoAnnotate | true | 写章落盘后自动给本章新块补语义标签（后台执行，封顶 4 块）；false 整体关掉 |
 | ledgerExtract.enabled | false | 批量起草后**自动抽取账本行**（盲区强方案）：每章落盘后后台抽「正文里确实发生的状态变化」→ 证据双校验 → 落 pending 事实行，并把该章 `batch-no-ledger` 债自动换成 `ledger-pending`（待你复核）；关了走 lite（只记 `batch-no-ledger` major 债、零模型成本） |
 | ledgerExtract.maxLines | 8 | 每章抽取行数封顶（超限部分不收，回落债——防模型一次性灌爆账本） |
+| consistencyReview.enabled | false | **人设一致性复核**（写章时对「设定卡 vs 本章行为」调一次模型找矛盾——行为规则这类语义约束词表判不了）：命中进 warning + `character-inconsistency` major 债，**永不阻断**；engine 不可用/失败静默跳过。默认关＝零模型成本，开启后每章 +1 次调用（走 consistency 短通道） |
 | draftRepair.enabled | false | 批量起草**有界修复回环**：提交被正文级门禁拒（机审/内容门禁/细纲禁项）时，把驳回原因喂回模型整章重写再交门禁；默认关（保持「被拒章留候选、手动续跑」的既有行为） |
 | draftRepair.rounds | 2 | 每章修复轮数封顶（1–3；第 3 次驳回即触发同章熔断，上限 3）。修复预算耗尽仍拒 → 该章落 `needs-attention` 检查点终态（改细纲/场景契约后续跑），不无限烧调用 |
 

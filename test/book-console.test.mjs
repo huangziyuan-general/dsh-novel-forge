@@ -108,6 +108,17 @@ test('summarizeBook: 一书整体摘要（全字段都给的正常样本）', ()
     assert.equal(b.style.built, true);
 });
 
+test('summarizeBook: pendingProposals 列表层待批数（面板全局提案横幅的数据源）', () => {
+    const withPending = JSON.stringify({ ...JSON.parse(SAMPLE_NOVEL),
+        proposals: [{ id: 'P1-a', status: 'pending' }, { id: 'P1-b', status: 'applied' }, { id: 'P1-c', status: 'pending' }] });
+    const b = summarizeBook({ name: '星尘小记', novel: withPending });
+    assert.equal(b.pendingProposals, 2, '只数 pending（终态不算待批）');
+    // 全缺失降级：pendingProposals = 0，不抛
+    assert.equal(summarizeBook({ name: '空壳' }).pendingProposals, 0);
+    // proposals 字段缺失/非数组（手工改坏的 novel.json）也安全
+    assert.equal(summarizeBook({ name: 'x', novel: JSON.stringify({ title: 'x' }) }).pendingProposals, 0);
+});
+
 test('summarizeBook: 非书籍/全缺失 → 不抛、字段降级', () => {
     const b = summarizeBook({ name: '空壳' });
     assert.equal(b.title, '空壳');

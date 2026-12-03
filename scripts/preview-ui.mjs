@@ -386,7 +386,7 @@ const previewFetch = async (url, init) => {
   // 克隆为模板（面板只做校验反馈；mock 不持久化，刷新后列表原样）
   if (init?.method === 'POST' && /\\/projects\\/[^/]+\\/clone$/.test(p)) {
     await sleep(600);
-    return json({ ok: true, value: { book: '某书B-模板', from_book: '某书B', action: 'clone', chapters: 30, missing: 0, new_stage: 'topic', next: '克隆完成：《某书B-模板》已就绪（阶段重置 topic，提案与熔断计数已清空）' } });
+    return json({ ok: true, value: { book: '某连载本-模板', from_book: '某连载本', action: 'clone', chapters: 30, missing: 0, new_stage: 'topic', next: '克隆完成：《某连载本-模板》已就绪（阶段重置 topic，提案与熔断计数已清空）' } });
   }
 
   if (p === '/projects' && q.get('scope') === 'unclaimed') return json({ ok: true, value: MOCK.unclaimed });

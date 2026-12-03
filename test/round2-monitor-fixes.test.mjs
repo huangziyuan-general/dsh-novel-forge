@@ -1,4 +1,4 @@
-// test/round2-monitor-fixes.test.mjs — 1.0.2 真机《深夜订单》监控轮修复的行为锁定：
+// test/round2-monitor-fixes.test.mjs — 1.0.2 真机《某连载本》监控轮修复的行为锁定：
 // ① W2 sceneMatched desc 全 <3 字兜底 ② W3 许可触发词扩展 + 否定守卫
 // ③ W4 预约/推送式收尾钩子 ④ W5 ledger schema 暴露 list 动作
 import { test } from 'node:test';
