@@ -441,6 +441,64 @@ async function layerWeb() {
             check('S13b dashboard 阶梯读数形状（lines=2 + flagged 数组 + 数值 overdue）',
                 dl?.lines === 2 && Array.isArray(dl?.flagged) && typeof dl?.overdue === 'number',
                 JSON.stringify(dl));
+
+            // ── S14：大纲修订历史（MCP）+ clone session 守卫 + dashboard 漂移体检读数 ──
+            const S14_OUT_V1 = [
+                '# 全书大纲',
+                '## 卷一 起账（第1–10章）',
+                '- 无名尸入门，垫付记账，黄铜钥匙压页。',
+                '## 卷二 对账（第11–20章）',
+                '- 钥匙证人现身，账册对出缺口。',
+            ].join('\n');
+            const S14_OUT_V2 = [
+                '# 全书大纲',
+                '## 卷一 起账重排（第1–12章）',
+                '- 无名尸入门与垫付记账前置。',
+                '## 卷二 对账重排（第13–22章）',
+                '- 钥匙证人现身时间后移，账册缺口放大。',
+            ].join('\n');
+            const S14_PROMISE = [
+                '## 可核验条款',
+                '账册对账|账册,对账,落笔|2|0',
+                '不写热兵器|枪,坦克,炮弹|0|0',
+                '',
+                '## 招牌动作',
+                '落笔封账|落笔,入匣,笔停|0',
+            ].join('\n');
+            const ob1 = await rpc('tools/call', { name: 'novel_outline', arguments: { action: 'save_book', book: S13_BOOK, outline: S14_OUT_V1 } });
+            const ob1Out = ob1?.result?.content?.[0]?.text ?? '';
+            check('S14-0 save_book 首写大纲（无 outlineRevision 键，零回归）',
+                ob1Out.includes('"action": "save_book"') && !ob1Out.includes('outlineRevision'), ob1Out.slice(0, 220));
+            const ob2 = await rpc('tools/call', { name: 'novel_outline', arguments: { action: 'save_book', book: S13_BOOK, outline: S14_OUT_V2 } });
+            const ob2Out = ob2?.result?.content?.[0]?.text ?? '';
+            check('S14-1 save_book 覆盖 → 旧全文快照进修订历史（v=1）',
+                ob2Out.includes('outlineRevision') && /"v":\s*1/.test(ob2Out), ob2Out.slice(0, 220));
+            const revs = await rpc('tools/call', { name: 'novel_outline', arguments: { action: 'outline_revisions', book: S13_BOOK } });
+            const revsOut = revs?.result?.content?.[0]?.text ?? '';
+            check('S14-2 outline_revisions 紧凑视图（v=1 在列，不带全文）',
+                revsOut.includes('"revisions"') && revsOut.includes('"v": 1') && !revsOut.includes('起账（第1–10章）'), revsOut.slice(0, 220));
+            const restore = await rpc('tools/call', { name: 'novel_outline', arguments: { action: 'outline_restore', book: S13_BOOK, v: 1 } });
+            const restoreOut = restore?.result?.content?.[0]?.text ?? '';
+            check('S14-3 outline_restore v=1 回退 + 当前版先快照（restored.v=2 追加语义）',
+                restoreOut.includes('"action": "outline_restore"') && /"v":\s*2/.test(restoreOut), restoreOut.slice(0, 220));
+            const badRestore = await rpc('tools/call', { name: 'novel_outline', arguments: { action: 'outline_restore', book: S13_BOOK, v: 99 } });
+            const badOut = badRestore?.result?.content?.[0]?.text ?? '';
+            check('S14-4 outline_restore v=99 响亮失败（列可用版本）',
+                (badRestore?.result?.isError === true) || badOut.includes('没有 v99'), badOut.slice(0, 200));
+            const prSave = await rpc('tools/call', { name: 'novel_project', arguments: { action: 'promise', book: S13_BOOK, promise: S14_PROMISE } });
+            const prOut = prSave?.result?.content?.[0]?.text ?? '';
+            check('S14-5 promise 全量写入（上限条款+招牌动作段）', prOut.includes('"hasPromise": true'), prOut.slice(0, 200));
+            const cloneBase = await req('POST', `/api/novel-forge/projects/${encodeURIComponent(S13_BOOK)}/clone`, { body: { newBook: '克隆守卫书A' } });
+            check('S14-6 clone 不带 session → 200（无会话路径合法）', cloneBase.status === 200, `status=${cloneBase.status} body=${(cloneBase.text ?? '').slice(0, 160)}`);
+            const cloneBad = await req('POST', `/api/novel-forge/projects/${encodeURIComponent(S13_BOOK)}/clone`, { body: { newBook: '克隆守卫书B', session: 'not valid!!' } });
+            check('S14-7 clone 怪 session → 400（与 claim/create 同判据）', cloneBad.status === 400, `status=${cloneBad.status} body=${(cloneBad.text ?? '').slice(0, 160)}`);
+            const cloneOk = await req('POST', `/api/novel-forge/projects/${encodeURIComponent(S13_BOOK)}/clone`, { body: { newBook: '克隆守卫书C', session: 'session-abc123' } });
+            check('S14-8 clone 合法 session → 200', cloneOk.status === 200, `status=${cloneOk.status} body=${(cloneOk.text ?? '').slice(0, 160)}`);
+            const dash2 = await req('GET', `/api/novel-forge/projects/${encodeURIComponent(S13_BOOK)}/dashboard`);
+            const drift = dash2.json?.value?.drift;
+            check('S14-9 dashboard 漂移体检读数（xray+signatureAction available=true）',
+                drift?.xray?.available === true && drift?.signatureAction?.available === true,
+                JSON.stringify(drift)?.slice(0, 260));
         } finally {
             mcpChild.kill('SIGTERM');
         }
@@ -497,7 +555,7 @@ async function layerMcp() {
         check('M5 status 读回同书', !st.result?.isError && JSON.stringify(payload(st)).includes('MCP冒烟书'), st.result?.content?.[0]?.text?.slice(0, 160) ?? '');
         soft('M6 stderr ready 横幅', /ready: \d+ tools/.test(stderr), stderr.trim().slice(0, 120));
 
-        // ── M7：《遗物手账》全书监控九项修复真机回归 ──────────────────────────
+        // ── M7：《某悬疑本》全书监控九项修复真机回归 ──────────────────────────
         // 真 MCP 通道（真 server.mjs + 真磁盘）复演监控报告的故障形状：
         // ① 范围括号禁项章必须放行（旧版必拦 outline-banned，白烧一整轮生成）；
         // ② 直引号对话必须计入 dialogueRatio（旧版四章全 0%）；
@@ -508,7 +566,7 @@ async function layerMcp() {
             const r = await send('tools/call', { name, arguments: args });
             return { isError: r.result?.isError === true, text: r.result?.content?.[0]?.text ?? '', out: payload(r) };
         };
-        const BK = '遗物手账回归';
+        const BK = '某悬疑本回归';
         const paras = [
             '雨停在后半夜。我提着灯走进殡房，账本摊在第三十七页，墨迹还没干透，纸边卷了毛。',
             '陈嘉树站在门边，手里捏着那枚黄铜钥匙，指节发白。他把钥匙放到桌上，正压住一页潦草的字。',
@@ -698,6 +756,44 @@ async function layerMcp() {
             !m7r.ladderAdd.isError && m7r.ladderAdd.out?.addedCount === 2
                 && (m7r.ladderAdd.out?.ladderErrors?.length ?? 0) === 0,
             m7r.ladderAdd.text.slice(0, 200));
+
+        // ── M13 漂移治理真机组：承诺条款上限/招牌动作段/护栏派生/金手指问诊 ──
+        const m13Para = (i) => `第${i}夜，长街尽头亮着一盏灯，灯下坐着守夜人。他数着更漏，把每一个走过巷口的人都记进册子：挑夫${i}号、货郎${i}号，还有一个不肯说姓名的旅人。墨迹干了又湿，册页翻动${i}次，灯芯剪了又剪，直到鸡鸣把灯吹熄，他才合上册子，往灶膛里添了一把柴，把冷掉的茶泼在地上。`;
+        const m13Body = () => Array.from({ length: 20 }, (_, i) => m13Para(i + 1)).join('\n\n')
+            + '\n\n天亮再查是两人昨晚的决定。陈鹤年带着册子先去当铺，陈嘉树绕去后门——后门线索只有一枚湿布鞋印。'
+            + '铜钱对账对到第三遍，垫付的数目还是差着两吊。柜台内侧多出一张字条，字迹潦草。'
+            + '巷口忽然多了一杆火铳，枪管还带着硝烟味。两人对视一眼，决定先收着，谁也不提它是谁的。'
+            + '他把火铳与那杆枪一并锁进柜里，账册入匣，落笔封了今天的数目。';
+        const m13r = {};
+        m13r.promise = await m7('novel_project', { action: 'promise', book: BK,
+            promise: '## 可核验条款\n'
+                + '账目对账|账册,对账,落笔|2\n'
+                + '不写热兵器|枪,火铳,炮弹|0|0\n\n'
+                + '## 招牌动作\n'
+                + '落笔封账|落笔,入匣,笔停|0\n' });
+        check('M13a promise 全量写入（4 格上限条款+招牌动作段解析成功）',
+            !m13r.promise.isError && m13r.promise.text.includes('hasPromise'), m13r.promise.text.slice(0, 200));
+        m13r.seed = await m7('novel_project', { action: 'guardrail_seed', book: BK });
+        check('M13b guardrail_seed 派生护栏（回执含派生结果）',
+            !m13r.seed.isError && (m13r.seed.text.includes('护栏') || m13r.seed.text.includes('阶梯') || m13r.seed.text.includes('条款')),
+            m13r.seed.text.slice(0, 300));
+        m13r.apBk = await m7('novel_outline', { action: 'approve', book: BK, chapter: 2 });
+        check('M13c-0 BK 第 2 章细纲批准（写章前置）', !m13r.apBk.isError, m13r.apBk.text.slice(0, 160));
+        m13r.st = await m7('novel_project', { action: 'status', book: BK });
+        check('M13c status 通道正常（护栏派生后书状态可读）', !m13r.st.isError, m13r.st.text.slice(0, 160));
+        // 上限条款触发链：第 2 章正文含禁词「枪/火铳」→ promise-term-over warning（report-only 不拦）。
+        // 细纲契约：第 2 章已批准（M624 五场景），正文逐字嵌入场景短语天亮再查/铜钱对账/后门线索/字条/决定。
+        m13r.w2 = await m7('novel_write_chapter', {
+            book: BK, chapter: 2, title: '禁词触发章',
+            content: m13Body(),
+            summary: '第 2 章上限条款验证：账册对账继续，热兵器词入文一次。',
+            cast: '陈鹤年,陈嘉树',
+        });
+        check('M13d 第 2 章落盘（上限条款书）', !m13r.w2.isError, m13r.w2.text.slice(0, 240));
+        check('M13e promise-term-over warning 在回执（「不写热兵器」超限）',
+            Array.isArray(m13r.w2.out?.warnings) && m13r.w2.out.warnings.some((w) => w?.code === 'promise-term-over')
+                || m13r.w2.text.includes('promise-term-over') || m13r.w2.text.includes('超限'),
+            m13r.w2.text.slice(0, 300));
     } finally {
         child.kill();
     }

@@ -34,7 +34,7 @@ const PROMISE_MD = [
 test('★ parse：段落内条款抽出、段外行不掺、坏行进 errors', () => {
     const { terms, errors } = parsePromiseTerms(PROMISE_MD);
     assert.equal(terms.length, 2, '只抽「## 可核验条款」段的两条');
-    assert.deepEqual(terms[0], { name: '师徒互动', keywords: ['师傅', '徒弟', '拜师'], minHits: 1 });
+    assert.deepEqual(terms[0], { name: '师徒互动', keywords: ['师傅', '徒弟', '拜师'], minHits: 1, maxHits: null });
     assert.equal(terms[1].minHits, 2);
     assert.equal(errors.length, 0);
     assert.ok(!terms.some((t) => t.name === '写崩了要重写'), '段外行不抽（自由承诺不机判）');
@@ -139,4 +139,77 @@ test('renderPromiseTermSection：无条款 → 空串；有 → 列脱靶/达标
     const fresh = renderPromiseTermSection(TERMS, []);
     assert.ok(fresh !== '');
     assert.ok(!/最近一章/.test(fresh), '无最近章不掺章态');
+});
+
+// ── 上限型条款（maxHits）：「禁 X / 别写成 Y / 某词别太多」的机判位 ──
+
+test('★ parse：上限格（第 4 格）解析 + minHits=0 上限型 + 坏上限行进 errors', () => {
+    const { terms, errors } = parsePromiseTerms([
+        '## 可核验条款',
+        '不写现代商战|公司,股权,融资|0|3',
+        '别满嘴系统|系统,叮|1|5',
+        '坏上限|词|1|abc',
+    ].join('\n'));
+    assert.equal(terms.length, 2, '坏上限行进 errors，不炸整批');
+    assert.deepEqual(terms[0], { name: '不写现代商战', keywords: ['公司', '股权', '融资'], minHits: 0, maxHits: 3 });
+    assert.equal(terms[1].maxHits, 5);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /最高命中/);
+    // 上限格可省 → maxHits=null（旧写法零回归：既有两段式行不受影响）
+    const legacy = parsePromiseTerms('## 可核验条款\n师徒互动|师傅,徒弟|1');
+    assert.equal(legacy.terms[0].maxHits, null, '旧两段式行 maxHits=null');
+});
+
+test('★ check：over 判据（命中 > maxHits 超限）；上限型 minHits=0 不报「太少」', () => {
+    const { terms } = parsePromiseTerms([
+        '## 可核验条款',
+        '不写现代商战|公司,股权|0|3',
+        '系统在场|系统,叮|1|5',
+    ].join('\n'));
+    // 超限：命中 5 > 上限 3 → over；minHits=0 → 不 below（上限型不报「太少」）
+    const c1 = checkPromiseTerms('公司公司公司，股权公司', terms).find((c) => c.name === '不写现代商战');
+    assert.equal(c1.hits, 5, '公司×4 + 股权×1');
+    assert.equal(c1.over, true, '5 > 3 超限');
+    assert.equal(c1.below, false, 'minHits=0 上限型不报脱靶');
+    // 达标：命中 2 ≤ 3 → 不 over
+    const c2 = checkPromiseTerms('公司开了股权会', terms).find((c) => c.name === '不写现代商战');
+    assert.equal(c2.hits, 2, '公司×1 + 股权×1');
+    assert.equal(c2.over, false, '2 ≤ 3 不超限');
+    // 未设上限的条款 over 恒 false
+    const c3 = checkPromiseTerms('系统叮了八次', terms).find((c) => c.name === '系统在场');
+    assert.equal(c3.over, false, 'maxHits 未设 → over 恒 false');
+});
+
+test('★ promiseDebtItems：P2(over) 近 3 章 ≥2 章超上限落 minor；单章超限不落；不影响 below', () => {
+    const term = [{ name: '不写现代商战', keywords: ['公司', '股权'], minHits: 0, maxHits: 1 }];
+    // 本章 + 前 2 章都超限（各命中 2 > 1）→ minor
+    const both = promiseDebtItems({
+        content: '公司公司开会', chapter: 5,
+        history: [CH(3, '公司股权'), CH(4, '公司股东')],
+        terms: term,
+    });
+    assert.ok(both.some((i) => i.code === 'promise-term-over'), '3/3 超限落 minor(over)');
+    assert.ok(!both.some((i) => i.code === 'promise-term-below'), 'minHits=0 不落 below');
+    // 单章超限（前 2 章达标）→ 不落
+    const one = promiseDebtItems({
+        content: '公司公司开会', chapter: 5,
+        history: [CH(3, '推门进屋'), CH(4, '吃饭')],
+        terms: term,
+    });
+    assert.ok(!one.some((i) => i.code === 'promise-term-over'), '单章超限不落债');
+    // 无上限条款 → 永不落 over
+    const noMax = [{ name: '师徒', keywords: ['师傅'], minHits: 1 }];
+    const none = promiseDebtItems({
+        content: '师傅师傅师傅师傅', chapter: 5,
+        history: [CH(3, '师傅'), CH(4, '师傅')],
+        terms: noMax,
+    });
+    assert.ok(!none.some((i) => i.code === 'promise-term-over'), '未设上限不落 over');
+});
+
+test('renderPromiseTermSection：超限条款显示「⚠ 超限 / 上限 N」', () => {
+    const { terms } = parsePromiseTerms('## 可核验条款\n不写现代商战|公司,股权|0|2');
+    const body = renderPromiseTermSection(terms, [CH(9, '公司公司公司股权公司')]);
+    assert.match(body, /⚠ 超限/, '超限条款带 ⚠ 超限 标记');
+    assert.match(body, /上限 2/, '显示上限数值');
 });

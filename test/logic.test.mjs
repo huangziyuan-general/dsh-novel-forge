@@ -296,7 +296,7 @@ test('audit: 钩子/对话占比/重复率', () => {
     assert.equal(a2.endingHook.detected, false);
 });
 
-test('audit: 直引号对话必须计入对话占比（《遗物手账》226 个直引号四章全报 0% 的根因）', () => {
+test('audit: 直引号对话必须计入对话占比（《某悬疑本》226 个直引号四章全报 0% 的根因）', () => {
     // 插件自己的写作规矩就是对话用直引号（U+0022）——旧正则 /[「“]/ 不认，四章
     // dialogueRatio 全 0%，连带番茄平台审查「对话占比 15%–45%」直接判失败。
     const body = para('夜风把灯笼吹得摇晃。测试角色按住刀柄，慢慢走进院子。\n\n"谁？"她低声问。\n\n门外的人影停住了，没有回答。');
@@ -364,6 +364,26 @@ test('auditVerdict: 不传段落分布时文案退化为不带分布（向后兼
     assert.ok(!msg.includes('各段字数'), '省略 extra 时不得出现空分布');
 });
 
+test('auditVerdict: 单段膨胀超规格上限 2 倍 → warning 点名段号与字数（注水形态，不阻断）', () => {
+    const a = computeAudit({ content: '短。', previous: [], terms: [] });
+    // 真机注水形态：字数过线却压成几坨大段（600 字单段 = 150 规格上限的 4 倍）
+    const v = auditVerdict(a, { minChapterChars: 2000, maxChapterChars: 4000 }, { paragraphChars: [120, 600, 96, 45] });
+    const msg = v.warnings.find((w) => w.includes('单段膨胀'));
+    assert.ok(msg, `必须报单段膨胀，实得：${JSON.stringify(v.warnings)}`);
+    assert.match(msg, /¶2（600 字）/, '要带段号与字数，模型才知道拆哪段');
+    assert.match(msg, />300 字/, '阈值要写出来（150 规格上限 ×2）');
+    assert.match(msg, /中位段 \d+ 字/, '中位段一并给出，失衡一眼可见');
+    assert.ok(!v.problems.some((p) => p.includes('单段膨胀')), '膨胀只进 warnings，不进 problems（形态问题不是拒稿理由）');
+});
+
+test('auditVerdict: 段落都在规格内不报膨胀；不传分布向后兼容（不制造噪音）', () => {
+    const a = computeAudit({ content: '短。', previous: [], terms: [] });
+    const v = auditVerdict(a, { minChapterChars: 2000, maxChapterChars: 4000 }, { paragraphChars: [120, 96, 45, 140] });
+    assert.ok(!v.warnings.some((w) => w.includes('单段膨胀')), '正常段落不许报');
+    const v2 = auditVerdict(a, { minChapterChars: 2000, maxChapterChars: 4000 });
+    assert.ok(!v2.warnings.some((w) => w.includes('单段膨胀')), '省略 extra 时不得报（向后兼容）');
+});
+
 test('paragraphCharProfile: 按空行分段、与 chars 同口径（非空白字数）、滤空段', () => {
     const profile = paragraphCharProfile('第一段有十字整。\n\n第二段。\n\n\n\n');
     assert.deepEqual(profile, [8, 4], '「第一段有十字整。」8 个非空白字；空段滤掉');
@@ -379,7 +399,7 @@ test('detectHookKind: 章末强调标记不再吞检——语义钩不被排版�
     assert.equal(detectHookKind('夜色平静地合拢，一切如常。'), null, '真没钩子的照旧报 null');
 });
 
-test('detectHookKind: 修辞性问句（句号收尾）按 question 检出——《样书B》第 2 章真机漏检样例（E3）', () => {
+test('detectHookKind: 修辞性问句（句号收尾）按 question 检出——样本B第 2 章真机漏检样例（E3）', () => {
     assert.equal(detectHookKind('小满把照片攥得更紧了。沈一觉看了一眼表，零点零一分，又看了一眼门。三声之内，应，还是不应。'), 'question', '★ 「，还是不应。」句号问句');
     assert.equal(detectHookKind('他望着那扇门。走，还是不走。'), 'question', '★ 「，还是不走。」');
     assert.equal(detectHookKind('七日之内，启事填格；四十九夜之前，位子要人。那么这一页呢。三声之内，谁动过我哥的账。'), 'question', '★ 特指问「，谁…账。」——第 9 章闭环验证抓出的 E3b');
@@ -431,7 +451,7 @@ test('★ 0.19.2 引号规范：直角引号「『』」检出 + 判定策略（
     assert.equal(good.cornerQuotes, 0, '中文双引号不是直角引号');
     assert.ok(good.dialogueRatio > 0, '中文双引号行计入对话占比');
 });
-test('detectHookKind: 倒计时宣告与打断式收尾不许漏检（《遗物手账》第1/2章强钩子检出「无」）', () => {
+test('detectHookKind: 倒计时宣告与打断式收尾不许漏检（《某悬疑本》第1/2章强钩子检出「无」）', () => {
     assert.equal(detectHookKind('写下这两个词的那天晚上，陈鹤年最多还能活一天。'), 'countdown',
         '★ 陈述句收口的倒计时宣告——四表层模式全瞎，强 cliffhanger 必须认出');
     assert.equal(detectHookKind('我屏住呼吸。数到第七下，门被敲响了。'), 'countdown',
@@ -1175,7 +1195,7 @@ test('content-gate: 占位符阻断、人称混用警告', () => {
     const mixed = contentGate({ content: ['我推开门。', '我看见他在擦刀。', '我问他为什么。', '我说了不该说的话。', '我把灯吹熄了。', '他说他不知道。', '他站起来。', '她看向窗外。', '他把手按在刀上。', '她走了。', '他回头。'].join('\n\n'), chapter: 1 });
     assert.ok(mixed.warnings.some((w) => w.code === 'person-mixed'));
 
-    // 对话引语里的「他/她」不是叙述视角（《遗物手账》第 2 章实证：纯第一人称全文
+    // 对话引语里的「他/她」不是叙述视角（《某悬疑本》第 2 章实证：纯第一人称全文
     // 被引语里的「他」误判成混用，诱导无谓改稿）——计数前必须剥对话跨度。
     const dialogueOnly = contentGate({ content: [
         '我推开门，风灌了进来。', '我数了数抽屉里的银钱，数目不对。', '我合上账本，指尖发凉。',
@@ -1409,7 +1429,7 @@ test('★ 禁项解析：前置否定句式不得把否定词本身当禁词（�
     assert.ok(subjFirst.banned.includes('现代词汇'), '主语前置句式（「X不得出现」）照旧收X');
 });
 
-test('★ 禁项解析：允许性例词（只写/应写/只能写）是应该出现的写法——《样书B》第7章真机自相矛盾拦截根因（E10）', () => {
+test('★ 禁项解析：允许性例词（只写/应写/只能写）是应该出现的写法——样本B第7章真机自相矛盾拦截根因（E10）', () => {
     const r = parseBanRules('- 旧报纸只写「多年前的旧报」\n- 概念词「灯苗」一概不出现');
     assert.ok(!r.banned.includes('多年前的旧报'), '★ 「只写X」是许可语境，X 是应出现的写法');
     assert.ok(r.banned.includes('灯苗'), '真禁词照旧收');
@@ -1419,7 +1439,7 @@ test('★ 禁项解析：允许性例词（只写/应写/只能写）是应该�
     assert.ok(!r3.banned.includes('旧报'), '「只能写」同属许可语境');
 });
 
-test('★ 禁项解析：范围限定括号是说明不是禁词（《遗物手账》第3章整章被拦的根因）', () => {
+test('★ 禁项解析：范围限定括号是说明不是禁词（《某悬疑本》第3章整章被拦的根因）', () => {
     // 真机原文：括号限定禁令的推进程度——"钥匙证人"/"这到底是什么"是允许写到的小节点，
     // 旧实现把它们收进禁词表，正文一句自然修辞「这到底是什么」命中即 write_chapter/rejected
     //（白烧一整轮生成）。
@@ -1559,7 +1579,7 @@ test('★ 0.19.1 E11：主宾并存禁项收宾语不收主语（对账单不得
 });
 
 test('★ 0.19.1 E20：跨标点滑窗——细纲与正文的标点/措辞微差不灭场景命中', () => {
-    // 真机《样书A》第 1 章实证：细纲「杂役按手印领食」正文「按手印，领份饭」——
+    // 真机样本A第 1 章实证：细纲「杂役按手印领食」正文「按手印，领份饭」——
     // 一个逗号把 4 字滑窗全灭，场景写全仍判漏写（E9 只清洗了拍元信息，这是更深层）。
     const scene = { title: '汤执事摇铃', desc: '铜铃两下开饭，杂役按手印领食；端碗时汤执事盯着他看。' };
     const content = '铜铃响了两下。两下是开饭。江离排在队尾，按手印，领份饭。汤执事盯着他看。';
@@ -2660,11 +2680,11 @@ test('★ cloneProject 传染链：源书章节缺 summary（REST 面板存过�
 test('★ chapterRelPath：章节记录只认 path / files[].file（0.13.1 阅读器恒空事故回归）', async () => {
     const { chapterRelPath, chapterRecord } = await import('../lib/store.js');
     // 真实形态：chapterRecord 产物，path/files 均为工作区相对路径（含书目前缀）
-    const rec = chapterRecord(null, { title: '旺财与剑来', version: 1, file: '剑来旺财/正文/第1章-旺财与剑来-v1.md', chars: 2000 });
-    assert.equal(chapterRelPath(rec), '剑来旺财/正文/第1章-旺财与剑来-v1.md', 'path 优先');
+    const rec = chapterRecord(null, { title: '旺财与剑来', version: 1, file: '某完结本/正文/第1章-旺财与剑来-v1.md', chars: 2000 });
+    assert.equal(chapterRelPath(rec), '某完结本/正文/第1章-旺财与剑来-v1.md', 'path 优先');
     // 修订后多版本 → 回退取 files 末条（最高版本）
-    const rec2 = chapterRecord(rec, { title: '旺财与剑来', version: 2, file: '剑来旺财/正文/第1章-旺财与剑来-v2.md', chars: 2100 });
-    assert.equal(chapterRelPath(rec2), '剑来旺财/正文/第1章-旺财与剑来-v2.md', 'files 末条回退');
+    const rec2 = chapterRecord(rec, { title: '旺财与剑来', version: 2, file: '某完结本/正文/第1章-旺财与剑来-v2.md', chars: 2100 });
+    assert.equal(chapterRelPath(rec2), '某完结本/正文/第1章-旺财与剑来-v2.md', 'files 末条回退');
     // 防再犯：不存在的 rec.file 字段绝不能被当成路径来源
     assert.equal(chapterRelPath({ file: '第1章.md' }), null, '只有 rec.file（schema 外字段）时必须返回 null');
     assert.equal(chapterRelPath(null), null, '缺记录安全');

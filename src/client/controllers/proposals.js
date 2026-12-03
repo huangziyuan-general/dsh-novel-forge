@@ -99,6 +99,15 @@ export function createProposalsController(ctx) {
 			const bits = [...(state.gateNotice.blocking ?? []), ...(state.gateNotice.warnings ?? [])];
 			state.notice += ` ⚠ 门禁提示 ${bits.length} 条（详见下方）`;
 		}
+		// P2 无效重写警示（服务端 rewrite-guard 判定；report-only）：疑似无效才带该键。
+		// 让用户当场看见「这版几乎没改」，而不是等写了几十章才发现重写了个寂寞。
+		if (value.rewriteGuard?.ineffective === true) {
+			state.notice += ` ⚠ 疑似无效重写：本版本质句子零增零删（句重叠 ${Math.round((value.rewriteGuard.overlap ?? 0) * 100)}%）——大概率复现同稿，确要改请先改 细纲/场景契约/世界书 之一`;
+		}
+		// #3 依据指纹事前预警（独立于句差）：正文改了、但写作依据没动 → 这次改也没增量。
+		if (value.basisUnchanged === true) {
+			state.notice += ' ⚠ 写作依据（细纲/契约/世界书）没动过——本次改稿大概率复现同稿，要真改先改输入之一';
+		}
 		state.proposalMerge = null; state.proposalDetail = null;
 		await Promise.all([loadProposals(bookId), ctx.loadChapterList(bookId)]);
 		if (state.selected !== bookId) return;

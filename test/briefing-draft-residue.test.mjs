@@ -2,7 +2,7 @@
 //
 // 实证：模型爱先用宿主 write 在书根写 `.draft-ch1.md`，写完再「搬」进
 // novel_write_chapter——那一步绕过了门禁、版本记录与账本联动，搬完还常常不删
-// （新书《大梁第一讼师》的 .draft-ch1.md 至今还在书根）。
+// （新书《某历史本》的 .draft-ch1.md 至今还在书根）。
 //
 // 这条告警的定位是**行为纠正**（别再往书根写），不是让模型去删文件——
 // 它手上没有删除工具，让它删只会制造它做不到的动作。
@@ -92,4 +92,51 @@ test('★ listNames 存在但同步抛（非 async 实现）时不崩', async ()
     const r = await buildBriefing({ config: CONFIG, io, book: '书', novel: NOVEL, n: 1, audience: 'session' });
     assert.ok(r, '同步抛同样只影响这条旁证，不许拖垮简报');
     assert.equal((r.warnings ?? []).filter((w) => w.includes('草稿残留')).length, 0);
+});
+
+// ── 连续 N 章无钩拖账（欠账阻断 B-1 绕过路径的显性化）────────────────────────
+//
+// 欠账阻断只在「欠账未还 **且** 本章开新钩」触发（content-gate ②），无钩章只走 warning
+// ——「无钩章可绕过欠账阻断」是事实（那边代码注释自认）。这条不改阻断口径，只把
+// 「连续多章章末无钩 + 台账还有没回收的伏笔」变成写前简报里每章都看得见的信号。
+
+const NO_HOOK_TAIL = '他把窗闩落好，又把油灯拨暗了一点，才转身回里屋。';
+
+function hookTestFiles({ tail = NO_HOOK_TAIL, foreshadows = null } = {}) {
+    const files = baseFiles();
+    const chapters = {};
+    for (const k of [1, 2, 3]) {
+        chapters[String(k)] = { title: `第${k}章`, summary: '过渡', path: `书/正文/第${k}章.md` };
+        files.set(`书/正文/第${k}章.md`, `第${k}章的正文写完了。${tail}`);
+    }
+    if (foreshadows !== null) files.set('书/账本/伏笔.json', JSON.stringify(foreshadows));
+    return { files, novel: { title: '书', chapters, cast: [], logline: '一句话' } };
+}
+
+test('★ 连续 3 章章末无钩 + 台账有未回收伏笔 → 简报显性点名（欠账拖着没人接）', async () => {
+    const { files, novel } = hookTestFiles({
+        foreshadows: [{ id: 'F1', setup: '雨夜那双布鞋', chapter: 1, plan: 3, payoffChapter: null }],
+    });
+    const r = await buildBriefing({ config: CONFIG, io: memIo(files), book: '书', novel, n: 4, audience: 'session' });
+    const warn = (r.warnings ?? []).find((w) => w.includes('连续 3 章章末未检出语义钩子'));
+    assert.ok(warn, `必须点名，实得：${JSON.stringify(r.warnings)}`);
+    assert.ok(warn.includes('F1'), '要点名欠着的伏笔 id，否则不知道欠的是哪笔');
+    assert.ok(warn.includes('语义钩'), '要给出修法（本章末段用语义钩收尾）');
+});
+
+test('连续无钩但台账没有未回收伏笔 → 不点名（没欠账就不叫「拖账」）', async () => {
+    const { files, novel } = hookTestFiles({ foreshadows: [] });
+    const r = await buildBriefing({ config: CONFIG, io: memIo(files), book: '书', novel, n: 4, audience: 'session' });
+    assert.equal((r.warnings ?? []).filter((w) => w.includes('连续 3 章章末未检出语义钩子')).length, 0,
+        `空台账不许点名：${JSON.stringify(r.warnings)}`);
+});
+
+test('最近 3 章章末有钩 → 不点名（不冤枉正常节奏）', async () => {
+    const { files, novel } = hookTestFiles({
+        tail: '他把窗闩落好，才回头看向门外——是谁在这么晚敲门？',
+        foreshadows: [{ id: 'F1', setup: '雨夜那双布鞋', chapter: 1, plan: 3, payoffChapter: null }],
+    });
+    const r = await buildBriefing({ config: CONFIG, io: memIo(files), book: '书', novel, n: 4, audience: 'session' });
+    assert.equal((r.warnings ?? []).filter((w) => w.includes('连续 3 章章末未检出语义钩子')).length, 0,
+        `有钩的章不许点名：${JSON.stringify(r.warnings)}`);
 });

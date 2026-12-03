@@ -35,6 +35,14 @@ test('债目代码 → 级别：映射表不得漂移', () => {
     assert.equal(debtLevelOf('basis-stale'), 'major');
     assert.equal(debtLevelOf('pacing-brake-forced'), 'hard');
     assert.equal(debtLevelOf('content-gate-forced'), 'hard');
+    // 招牌动作两键（xray 产出的 item 不带 level，全靠本表；键打错会静默降级 minor）
+    assert.equal(debtLevelOf('signature-action-declining'), 'major', '批界近零衰减是结构级信号');
+    assert.equal(debtLevelOf('signature-action-below-floor'), 'minor', '低于声明下限是局部欠账');
+    assert.equal(debtLevelOf('xray-density-collapsed'), 'minor', '题材词密度近零是局部欠账');
+    // 承诺条款脱靶/超上限两键（promise-terms 产出的 item 不带 level，全靠本表）：
+    // -below 早已在册，-over 是上限型条款的镜像——补登记后两键都得钉死，漏一个即静默降级 minor。
+    assert.equal(debtLevelOf('promise-term-below'), 'minor', '连续脱靶是局部欠账');
+    assert.equal(debtLevelOf('promise-term-over'), 'minor', '连续超上限是局部欠账（往多写穿的镜像）');
     // 1.7 语言基因透传原码：四码全部入表（否则靠 minor 兜底过活，表就失去单一真相）
     assert.equal(debtLevelOf('voice-taboo'), 'minor');
     assert.equal(debtLevelOf('voice-tics-missing'), 'minor');

@@ -314,3 +314,59 @@ test('★ applyProposal 重算 gate.targetRatio 对齐本书自定义区间（20
     assert.equal(gate.targetRatio, expectedRatio,
         `★ gate.targetRatio 必须对齐本书自定义区间（expected ${expectedRatio}，actual ${gate.targetRatio}）`);
 });
+
+// ── P2 无效重写守卫（某连载本 11-04 那批 31 章「重写」的学费）─────────────────────
+// 提案 content 与当前正文逐字一致（或仅空白/标点差）→ apply 时新判「实质句零增零删」，
+// 回执与审计带 rewriteGuard 警示——让「换版本号但没换稿」当场可见（report-only 不拦应用）。
+
+test('★ P2 无效重写：逐字一致的提案应用后带 rewriteGuard 警示 + 审计留痕', async () => {
+    await bookWithChapter1('无效重写本');
+    const currentText = h.read('无效重写本/novel.json').length > 0
+        ? h.read(h.readJson('无效重写本/novel.json').chapters['1'].path)
+        : '';
+    const p = await propose('无效重写本', currentText.trimEnd(), '重写');
+    const applied = await applyProposal(h.io(), '无效重写本', p.id, CFG, 'user');
+    assert.equal(applied.status, 'applied');
+    assert.equal(applied.rewriteGuard?.ineffective, true, '★ 逐字一致的新版判无效重写');
+    assert.match(applied.rewriteGuard.message, /疑似无效重写/);
+    const auditLog = h.read('无效重写本/.novel/audit.jsonl').split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l));
+    assert.ok(auditLog.some((r) => r.action === 'propose/ineffective-rewrite'), '无效重写要留审计行');
+    assert.ok(auditLog.some((r) => r.action === 'propose/apply' && r.ineffectiveRewrite === true), 'apply 审计行带标记');
+});
+
+test('★ P2 有效改稿：换了实质句子的提案应用后不带 rewriteGuard（不误伤正常修订）', async () => {
+    await bookWithChapter1('有效改稿本');
+    const p = await propose('有效改稿本', chapterOf(2800), '扩写修订');
+    const applied = await applyProposal(h.io(), '有效改稿本', p.id, CFG, 'user');
+    assert.equal(applied.status, 'applied');
+    assert.equal(applied.rewriteGuard, undefined, '实质改稿不带无效重写标记（键本身省略）');
+    const auditLog = h.read('有效改稿本/.novel/audit.jsonl').split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l));
+    assert.ok(!auditLog.some((r) => r.action === 'propose/ineffective-rewrite'), '有效改稿不留无效审计行');
+});
+
+// ── #3 basis 指纹事前预警（「改了也没用」的机器位）──────────────────────────
+test('★ #3 依据指纹未变：apply 时 basis digest 没动 → 回执顶层带 basisUnchanged + 审计留痕', async () => {
+    await bookWithChapter1('指纹本');
+    // 提案内容改了（实质句差非零，rewriteGuard 的事后判据不命中），
+    // 但细纲/契约/世界书全没动 → basis 指纹与落盘时相同 → 事前预警命中。
+    const p = await propose('指纹本', `${chapterOf(2800)}\n\n新加的一句实质修订内容。`, '扩写');
+    const applied = await applyProposal(h.io(), '指纹本', p.id, CFG, 'user');
+    assert.equal(applied.status, 'applied');
+    assert.equal(applied.basisUnchanged, true, '依据指纹未变 → 顶层 basisUnchanged=true');
+    assert.match(applied.basisUnchangedNote, /细纲/, '带回执说明（改输入才有信息增量）');
+    const auditLog = h.read('指纹本/.novel/audit.jsonl').split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l));
+    assert.ok(auditLog.some((r) => r.action === 'propose/basis-unchanged'), '事前预警留审计行');
+});
+
+test('★ #3 依据改过 → 不预警（改输入了就有信息增量，不冤枉正常修订）', async () => {
+    await bookWithChapter1('改依据本');
+    const p = await propose('改依据本', `${chapterOf(2800)}\n\n新加的一句实质修订内容。`, '扩写');
+    // 改世界书（输入变了，basis 指纹含 worldbook）→ 落盘时与 apply 时的 basis digest 不同 → 不预警。
+    // 走 worldbook（不是细纲容量门禁，避免被拒）。
+    await h.tool('novel_worldbook').execute({
+        action: 'add', book: '改依据本', id: 'W9', keywords: '新设定词', content: '补充一条世界书设定。',
+    }, h.exec);
+    const applied = await applyProposal(h.io(), '改依据本', p.id, CFG, 'user');
+    assert.equal(applied.status, 'applied');
+    assert.notEqual(applied.basisUnchanged, true, '依据改过 → basisUnchanged 不亮（有信息增量）');
+});
