@@ -1151,21 +1151,21 @@ test('★ B3 场景契约：隐藏人物不进上下文，写进正文被内容�
     assert.ok(auditLog.includes('gate_forced'), '细纲禁项 force 也要留痕');
 });
 
-test('★ P2-2 场景契约跨章提醒：save_chapter 带出上一章禁项（《遗物手账》监控：不提醒就靠模型自觉记）', async () => {
+test('★ P2-2 场景契约跨章提醒：save_chapter 带出上一章禁项（《某悬疑本》监控：不提醒就靠模型自觉记）', async () => {
     const project = tool('novel_project');
     const scene = tool('novel_scene');
     const outline = tool('novel_outline');
 
-    await project.execute({ action: 'init', book: '遗物手账', title: '遗物手账', genre: '悬疑' }, exec);
+    await project.execute({ action: 'init', book: '某悬疑本', title: '某悬疑本', genre: '悬疑' }, exec);
     await scene.execute({
-        action: 'save', book: '遗物手账', chapter: 1, scene: '雨夜收殓',
+        action: 'save', book: '某悬疑本', chapter: 1, scene: '雨夜收殓',
         participants: '陈鹤年,陈嘉树', forbidden: '现代词汇,手机', hidden: '写账人',
         notes: '写账人的身份本章不揭',
     }, exec);
 
     // 第 2 章 save_chapter → 结果必须带上一章契约提醒（schema 已同步 note 字段）
     const r2 = await outline.execute({
-        action: 'save_chapter', book: '遗物手账', chapter: 2,
+        action: 'save_chapter', book: '某悬疑本', chapter: 2,
         outline: '## 本章必写场景\n1. 账页核对：陈嘉树逐页比对笔迹\n2. 夜访：陈鹤年收到字条\n\n## 本章禁止偏离项\n- 不得让写账人现身\n',
     }, exec);
     assert.ok(typeof r2.note === 'string' && r2.note.includes('第1章'), '★ save_chapter 必须带上一章契约提醒');
@@ -1174,7 +1174,7 @@ test('★ P2-2 场景契约跨章提醒：save_chapter 带出上一章禁项（�
 
     // 第 1 章 save_chapter（无上一章契约）→ 不得造出「上一章契约」提醒
     const r1 = await outline.execute({
-        action: 'save_chapter', book: '遗物手账', chapter: 1,
+        action: 'save_chapter', book: '某悬疑本', chapter: 1,
         outline: '## 本章必写场景\n1. 雨夜收殓：无名尸体进门\n2. 账本初现：陈鹤年记账\n',
     }, exec);
     assert.ok(!(typeof r1.note === 'string' && r1.note.includes('上一章')),
@@ -1833,12 +1833,31 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_project', 'repair', { action: 'repair', book: A }],
         ['novel_project', 'check', { action: 'check', book: A }],
         ['novel_project', 'promise', { action: 'promise', book: A }],
+        // 承诺书修订历史三动作（#4）：写两版造出 v1 → 看历史 → 回退，回执走真 schema 校验器
+        ['novel_project', 'promise', { action: 'promise', book: A, promise: '# 承诺书\n- 可核验条款：测试|自检词|1' }],
+        ['novel_project', 'promise', { action: 'promise', book: A, promise: '# 承诺书\n- 可核验条款：测试|自检词|1（改后）' }],
+        ['novel_project', 'promise_revisions', { action: 'promise_revisions', book: A }],
+        ['novel_project', 'promise_restore', { action: 'promise_restore', book: A, v: 1 }],
+        // 护栏自动派生 / 偏好 / 平台 / 字数 / 副书 init（覆盖 novel_project 全部 action 枚举）
+        ['novel_project', 'guardrail_seed', { action: 'guardrail_seed', book: A }],
+        ['novel_project', 'preference', { action: 'preference', book: A, preference: '自检用偏好', confirmed: true }],
+        ['novel_project', 'platform', { action: 'platform', book: A, platform: 'qidian' }],
+        ['novel_project', 'chars', { action: 'chars', book: A, chars: '2500-3500' }],
+        ['novel_project', 'init', { action: 'init', book: '自检副书', genre: '测试' }],
+        ['novel_project', 'promise_template', { action: 'promise_template', book: A, force: true }],
+        // promise_review 需要模型引擎（本桩缺席）→ 业务性 skip，但必须在覆盖集里
+        ['novel_project', 'promise_review', { action: 'promise_review', book: A }],
         ['novel_outline', 'save_book', { action: 'save_book', book: A, outline: '# 全书大纲\n自检用大纲' }],
         // P5 锚点改写留痕：二次 save_book 整体换血（题材词群替换 + 自申报词）→
         // 回执的 anchorDiff/note 走一遍真 schema 校验器（首写那次不带键，这里才带）
         ['novel_outline', 'save_book', { action: 'save_book', book: A, outline: '**修订说明**：自检锚点改写。\n# 全书大纲\n另一套卷段，换血用。' }],
         ['novel_outline', 'save_chapter', { action: 'save_chapter', book: A, chapter: 1, outline: '# 第1章细纲\n- 场景：自检场景' }],
         ['novel_outline', 'approve', { action: 'approve', book: A, chapter: 1 }],
+        // 对齐报告 + 大纲修订历史两动作（H-1：outline_revisions/outline_restore 回执的
+        // next/v 曾漏声明 output.schema → 真机执行成功却被 INVALID_TOOL_OUTPUT 拒收）
+        ['novel_outline', 'align', { action: 'align', book: A, chapter: 1 }],
+        ['novel_outline', 'outline_revisions', { action: 'outline_revisions', book: A }],
+        ['novel_outline', 'outline_restore', { action: 'outline_restore', book: A, v: 1 }],
         ['novel_character', 'save', { action: 'save', book: A, name: '测者甲', card: '外在底色：自检用人物卡' }],
         ['novel_character', 'list', { action: 'list', book: A }],
         // v1.7.1 的 voice_repair 从没进过任何测试（12 个「测试文本里从不出现」的动作之一）
@@ -1954,10 +1973,11 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
     assert.ok(!skipped.some((s) => s.startsWith('novel_propose.list')), `novel_propose list 不允许 skip——它是 S1 事故的当事 action`);
 
     // 矩阵与「工具参数里声明的 action 枚举」必须严丝合缝：漏一个 action 就等于漏一条输出
-    // 契约（v1.7.1 的 10 个新动作 + foreshadow_payoff 就是这样从测试里消失的）。
-    // 只对**本模块全量要求**的工具做硬断言：其余工具的历史缺口另案清（见 OPEN 清单），
-    // 但绝不允许这里点名的两个工具再漏。
-    const MUST_COVER = ['novel_ledger', 'novel_character'];
+    // 契约（v1.7.1 的 10 个新动作 + foreshadow_payoff 就是这样从测试里消失的；
+    // 2026-12 的 outline_revisions/outline_restore 又漏了一次——回执 next/v 没声明 schema，
+    // 真机 INVALID_TOOL_OUTPUT，全绿测试却没拦住）。只对**本模块全量要求**的工具做硬断言：
+    // 其余工具的历史缺口另案清（见 OPEN 清单），但点名的工具绝不许再漏。
+    const MUST_COVER = ['novel_ledger', 'novel_character', 'novel_outline', 'novel_project'];
     const missing = [];
     for (const t of ctx._registered) {
         if (!MUST_COVER.includes(t.name)) continue;

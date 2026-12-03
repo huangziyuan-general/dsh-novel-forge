@@ -636,7 +636,7 @@ test('batch-draft: mapWithConcurrency 保序、限并发、可取消', async () 
         if (n === 2) throw new Error('boom');
         return n;
     }).catch(() => 'threw');
-    assert.ok(mixed instanceof Array, '异常必须收进 results，不得 reject 整批（《遗物手账》审查 P0-1：导出函数不得依赖调用方自带 try/catch）');
+    assert.ok(mixed instanceof Array, '异常必须收进 results，不得 reject 整批（《某悬疑本》审查 P0-1：导出函数不得依赖调用方自带 try/catch）');
     assert.ok(mixed[0] === 1 && mixed[2] === 3, '未抛错的项结果原样保留');
     assert.ok(mixed[1] instanceof Error && mixed[1].message === 'boom', '抛错项以 Error 实例占位');
 

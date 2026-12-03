@@ -22,6 +22,11 @@ test('buildDashboard：进度阶梯读数——逾期/停滞点名进「下一�
             },
         ],
     });
+    // drift 透传：算完必须进返回对象（v1.12 真机 H——driftReadout 在路由层算完即弃的回归钉）
+    const dashDrift = buildDashboard({ drift: { available: true, segments: [{ from: 1, to: 20, rate: 0.02, baseline: 0.05, drifted: false }], signatureAction: { available: true } } });
+    assert.equal(dashDrift.drift?.available, true);
+    assert.equal(dashDrift.drift?.signatureAction?.available, true);
+    assert.equal(buildDashboard({}).drift, undefined, '无 drift 输入时键省略（lossless）');
     assert.equal(dash.ladders.present, true);
     assert.equal(dash.ladders.lines, 1);
     assert.equal(dash.ladders.overdue, 1, '第 2 章级逾期未登记');
@@ -123,4 +128,29 @@ test('buildDashboard：平台审稿抽样聚成一份下一步判断，不再只
     assert.equal(dash.actions[0].action, 'review');
     assert.match(dash.actions[0].text, /起点审稿命中 1 条硬伤、1 条警告/);
     assert.deepEqual(dash.platformReview.topIssues.map((x) => x.key), ['ending-hook', 'dialogue-ratio']);
+});
+
+// ── #4 漂移体检读数（横向段漂 + 招牌动作曲线，进驾驶舱）─────────────────────
+import { driftReadout } from '../lib/dashboard.js';
+
+test('driftReadout：有可核验条款词+招牌动作声明 → 两块 available；全缺 → 两块 false（旧书零回归）', () => {
+    // 40 章，前 20 章有「修为」题材词、后 20 章没有（往少了漂）；招牌动作「开火」后 20 章近零
+    const promise = [
+        '## 可核验条款',
+        '修为|修为,境界|1',
+        '## 招牌动作',
+        '开火|开火,射击|2',
+    ].join('\n');
+    const C = (n, text) => ({ n, text });
+    const early = Array.from({ length: 20 }, (_, i) => C(i + 1, '修为提升开火开火' + '字'.repeat(90)));
+    const late = Array.from({ length: 20 }, (_, i) => C(i + 21, '字'.repeat(100)));
+    const r = driftReadout({ chapterTexts: [...early, ...late], promiseText: promise });
+    assert.equal(r.xray.available, true, '有可核验条款词 → xray 可跑');
+    assert.equal(r.signatureAction.available, true, '有招牌动作声明 → 曲线可跑');
+    assert.ok(r.signatureAction.collapsed.length > 0, '后 20 章开火近零 → collapsed 点名');
+
+    // 全缺（无条款无招牌动作段）→ 两块都 available:false（旧书零回归，面板整块省略）
+    const none = driftReadout({ chapterTexts: [...early, ...late], promiseText: '# 承诺书\n自由散文，无结构化段。' });
+    assert.equal(none.xray.available, false);
+    assert.equal(none.signatureAction.available, false);
 });

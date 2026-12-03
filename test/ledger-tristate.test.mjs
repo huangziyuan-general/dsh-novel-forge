@@ -17,7 +17,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { applyFactUpdates, queryFacts, factsAt, statusTimeline, factsDigest, FACT_STATUS } from '../lib/ledger.js';
-import { detectUnknownFills, contentGate } from '../lib/content-gate.js';
+import { detectUnknownFills, detectLedgerSuspects, contentGate } from '../lib/content-gate.js';
 import { parseFactLines } from '../lib/tools/common.js';
 import { bootPlugin, chapterOf } from './helpers/plugin.mjs';
 
@@ -149,6 +149,58 @@ test('内容门禁：未知补齐是阻断级（contentGate.ok 必须为 false�
     assert.match(g.blocking.find((b) => b.code === 'unknown-fact-filled').message, /未知/);
 });
 
+// ── 漏账嫌疑（单章链：updates 空 + 正文断言已落定属性的新值）──────────────────
+//
+// 与 ⑥ unknown-fact-filled 的分工：那条拦「unknown 状态被补值」（阻断），本条抓
+// 「已落定状态被断言了新值但没提交 facts_updates」（report-only major 债）——
+// 值没进账本，后续章节的门禁就看不见它（batch-no-ledger 的单章链同病）。
+
+const FACTS_SETTLED = applyFactUpdates([], [
+    { entity: '测试角色', key: '位置', value: '城南' },
+    { entity: '测试角色', key: '境界', value: '未知', note: '作者还没定', status: 'unknown' },
+], { chapter: 1, now: NOW }).facts;
+
+const FACTS_MOVED = applyFactUpdates(
+    applyFactUpdates([], [{ entity: '测试角色', key: '位置', value: '城南' }], { chapter: 1, now: NOW }).facts,
+    [{ entity: '测试角色', key: '位置', value: '城北' }],
+    { chapter: 2, now: NOW },
+).facts;
+
+test('漏账嫌疑：已落定属性被断言新值 → 抓出来（带当前值与起始章）', () => {
+    const hits = detectLedgerSuspects({
+        content: '雨还在下。\n\n测试角色的位置是城北了。\n\n他把手里的伞收了。',
+        facts: FACTS_SETTLED,
+        chapter: 1,
+    });
+    assert.equal(hits.length, 1, `必须抓到：${JSON.stringify(hits)}`);
+    assert.equal(hits[0].entity, '测试角色');
+    assert.equal(hits[0].key, '位置');
+    assert.equal(hits[0].value, '城北');
+    assert.equal(hits[0].current, '城南', '要把账本当前值带出来，文案才有对照');
+});
+
+test('漏账嫌疑：断言值等于当前值 → 不抓（复述现状不是漏账）', () => {
+    assert.equal(detectLedgerSuspects({ content: '测试角色的位置是城南。', facts: FACTS_SETTLED, chapter: 1 }).length, 0);
+});
+
+test('漏账嫌疑：断言历史值 → 不抓（那是 stale-state 的活，不双报）', () => {
+    const hits = detectLedgerSuspects({ content: '测试角色的位置是城南。', facts: FACTS_MOVED, chapter: 3 });
+    assert.equal(hits.length, 0, `历史值归 stale-state：${JSON.stringify(hits)}`);
+    // 同一夹具里断言**新**值（城西）仍要抓——错开判据不等于放走真漏账
+    const fresh = detectLedgerSuspects({ content: '测试角色的位置是城西。', facts: FACTS_MOVED, chapter: 3 });
+    assert.equal(fresh.length, 1, `新值必须抓：${JSON.stringify(fresh)}`);
+    assert.equal(fresh[0].current, '城北', '当前值取最新（城北），不是历史首值');
+});
+
+test('漏账嫌疑：unknown 状态不抓（归⑥阻断管）、同段没实体不归因、守住未知不抓', () => {
+    assert.equal(detectLedgerSuspects({ content: '测试角色的境界是筑基三层。', facts: FACTS_SETTLED, chapter: 1 }).length, 0,
+        'unknown 状态由 unknown-fact-filled 阻断，本条不重复报');
+    assert.equal(detectLedgerSuspects({ content: '旁人的位置是城北。', facts: FACTS_SETTLED, chapter: 1 }).length, 0,
+        '同段没有该实体 → 不归因（宁可漏判不可误判）');
+    assert.equal(detectLedgerSuspects({ content: '测试角色的位置至今不明。', facts: FACTS_SETTLED, chapter: 1 }).length, 0,
+        '占位词是守住未知，不是断言新值');
+});
+
 // ── 端到端 ──────────────────────────────────────────────────────────────────
 
 const OUTLINE = [
@@ -209,6 +261,58 @@ test('端到端：正文守住「未知」→ 放行（不能把好写法也拦�
         }, exec);
         assert.ok(r.path, '必须落盘成功');
         assert.ok(!r.warnings.join('\n').includes('不得替设定补一个值'), '不该报补齐告警');
+    } finally {
+        cleanup();
+    }
+});
+
+test('★ 端到端：updates 空 + 正文断言已落定属性的新值 → 落 no-ledger-suspect major 债（report-only 不阻断）', async () => {
+    const p = await bootBook('漏账嫌疑书');
+    const { tool, exec, cleanup, readJson } = p;
+    try {
+        await tool('novel_ledger').execute({
+            action: 'update', book: '漏账嫌疑书', chapter: 1,
+            updates: '测试角色|位置|城南',
+        }, exec);
+        const r = await tool('novel_write_chapter').execute({
+            book: '漏账嫌疑书', chapter: 1, title: '雨夜来客',
+            content: `${chapterOf(400)}\n\n测试角色的位置是城北了。`,
+            summary: '来客留鞋',
+        }, exec);
+        assert.ok(r.path, 'report-only 不阻断：必须落盘成功');
+        assert.ok(r.warnings.some((w) => w.includes('城北')), `回执要点名断言值：${JSON.stringify(r.warnings)}`);
+        const meta = readJson('漏账嫌疑书/novel.json');
+        const debts = meta.quality?.debts?.['1'] ?? [];
+        const hit = debts.find((d) => d.code === 'no-ledger-suspect');
+        assert.ok(hit, `必须落债（正文变化没落账要书级可见）：${JSON.stringify(debts)}`);
+        assert.equal(hit.level, 'major', '账本缺口与 batch-no-ledger 同级');
+        assert.match(hit.message, /novel_ledger update/, '修法要可执行：指回落账通道');
+    } finally {
+        cleanup();
+    }
+});
+
+test('端到端：给了 facts_updates → 不落 no-ledger-suspect（该落的落了，不是漏账）', async () => {
+    const p = await bootBook('已落账书');
+    const { tool, exec, cleanup, readJson } = p;
+    try {
+        await tool('novel_ledger').execute({
+            action: 'update', book: '已落账书', chapter: 1,
+            updates: '测试角色|位置|城南',
+        }, exec);
+        // 跨章改值：同章内同键只落一行终态（账本既有守卫），所以事实建在第 1 章、写第 2 章
+        await tool('novel_outline').execute({ action: 'save_chapter', book: '已落账书', chapter: 2, outline: OUTLINE }, exec);
+        await tool('novel_outline').execute({ action: 'approve', book: '已落账书', chapter: 2 }, exec);
+        await tool('novel_write_chapter').execute({
+            book: '已落账书', chapter: 2, title: '次日进城',
+            content: `${chapterOf(400)}\n\n测试角色的位置是城北了。`,
+            summary: '换了落脚处',
+            facts_updates: '测试角色|位置|城北',
+        }, exec);
+        const meta = readJson('已落账书/novel.json');
+        const debts = meta.quality?.debts?.['2'] ?? [];
+        assert.ok(!debts.some((d) => d.code === 'no-ledger-suspect'),
+            `给了 updates 就不该落嫌疑债：${JSON.stringify(debts)}`);
     } finally {
         cleanup();
     }

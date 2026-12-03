@@ -92,3 +92,54 @@ test('savedNoaiSeries：只认带 noaiScore 的 saved 行，同章取最后一�
     assert.deepEqual(rows.map((r) => r.chapter), [1, 2], '升序、去重、只认 saved+noaiScore');
     assert.equal(rows.find((r) => r.chapter === 2).noaiScore, 50, '同章取最后一版');
 });
+
+// ── 字数贴线 / 对话下滑两条新旗标（数据面：saved 行的 chars + dialogueRatio）──────
+
+/** 造带字数/对话占比的 saved 行（noaiScore 固定 80，避免 noai-rising 干扰断言）。 */
+const auditOfFields = (rows) => rows
+    .map((r) => JSON.stringify({ action: 'write_chapter/saved', noaiScore: 80, ...r }))
+    .join('\n');
+
+test('★ chars-below-target-recent：近 5 章每章都没写足目标 80% → 旗标 + note 点名', () => {
+    // target 3000：2300 字 = 77% < 80%（贴下限那类书）；2900 = 97% 写足
+    const short = auditOfFields([1, 2, 3, 4, 5].map((c) => ({ chapter: c, chars: 2300 })));
+    const t = qualityTrend(short, { chapters: {} }, { target: 3000 });
+    assert.ok(t.riskFlags.includes('chars-below-target-recent'), `5 章全贴线必须亮：${t.riskFlags}`);
+    assert.match(t.note, /没写足目标/, 'note 要点名并给修法方向');
+    assert.ok(t.series.every((s) => s.targetRatio === 77), 'targetRatio 现算并进序列');
+});
+
+test('chars-below-target-recent：有一章写足就不报（单章贴线是常态，连续才是问题）', () => {
+    const mixed = auditOfFields([1, 2, 3, 4, 5].map((c) => ({ chapter: c, chars: c === 5 ? 2900 : 2300 })));
+    const t = qualityTrend(mixed, { chapters: {} }, { target: 3000 });
+    assert.ok(!t.riskFlags.includes('chars-below-target-recent'), `末章写足必须消旗：${t.riskFlags}`);
+});
+
+test('target 缺省不算达成率：targetRatio 键省略、旗标不出（老调用方零回归）', () => {
+    const short = auditOfFields([1, 2, 3, 4, 5].map((c) => ({ chapter: c, chars: 2300 })));
+    const t = qualityTrend(short, { chapters: {} });
+    assert.ok(t.series.every((s) => !('targetRatio' in s)), 'target 没传时 targetRatio 键必须省略（lossless 拒 null 同纪律）');
+    assert.ok(!t.riskFlags.includes('chars-below-target-recent'));
+});
+
+test('★ dialogue-falling：对话占比区间内持续下滑（相对降 ≥20%）→ 旗标；平稳不报', () => {
+    // 0.38→0.24：平台审查（15–45%）仍过、记账体阈值（<0.12）没破——单章判据全看不见
+    const falling = auditOfFields([1, 2, 3, 4, 5, 6]
+        .map((c, i) => ({ chapter: c, dialogueRatio: [0.38, 0.36, 0.34, 0.30, 0.26, 0.24][i] })));
+    const t = qualityTrend(falling, { chapters: {} });
+    assert.ok(t.riskFlags.includes('dialogue-falling'), `持续下滑必须亮：${t.riskFlags}`);
+    assert.match(t.note, /对话占比/, 'note 要点名并给修法方向');
+
+    const flat = auditOfFields([1, 2, 3, 4, 5, 6].map((c) => ({ chapter: c, dialogueRatio: 0.32 })));
+    const t2 = qualityTrend(flat, { chapters: {} });
+    assert.ok(!t2.riskFlags.includes('dialogue-falling'), `平稳不许报（relativeOnly 判据，delta=0 不得落进 falling）：${t2.riskFlags}`);
+    assert.equal(t2.series.every((s) => s.dialogueRatio === 0.32), true, '序列照带原值');
+});
+
+test('历史 saved 行没有 chars/dialogueRatio → 键省略、不炸、不出新旗标', () => {
+    // 老书的 saved 行只有 noaiScore（本轮之前落盘的全部形态）
+    const t = qualityTrend(auditOf([1, 2, 3, 4, 5, 6]), { chapters: {} }, { target: 3000 });
+    assert.ok(t.series.every((s) => !('chars' in s) && !('dialogueRatio' in s)), '缺字段的键必须省略');
+    assert.ok(!t.riskFlags.includes('chars-below-target-recent') && !t.riskFlags.includes('dialogue-falling'),
+        '没有数据面就不许出旗标（不猜）');
+});

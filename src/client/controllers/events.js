@@ -57,6 +57,20 @@ export function createEventsController(ctx) {
 				if (!intentLeave({ kind: 'back' })) break;
 				await ctx.goBack(); break;
 			case 'claim': await ctx.claimProject(target.dataset.id || null); break;
+			// 全局提案横幅「去处理」：跳进第一本有待批的书的提案 tab。
+			// 已在详情且就是这本 → 只切 tab；否则先 openProject（它内部已 loadProposals）。
+			// 书名走 data-id（Btn 写 data-id，与 play-from 同一纪律）；拿不到 id 要报错不许静默。
+			case 'goto-proposals': {
+				const id = target.dataset.id;
+				if (!id) { state.error = '拿不到目标书（按钮上应有 data-id）'; notify(); break; }
+				if (state.view !== 'detail' || state.selected !== id) {
+					await ctx.openProject(id);
+					if (state.selected !== id) return; // 期间已切走：本次跳转作废
+				}
+				state.detailTab = 'proposals';
+				await ctx.loadProposals(id);
+				notify(); break;
+			}
 			// 详情页六个标签：资料 / 写作 / 体检 / 提案 / 批量 / 章节
 			case 'detail-tab': {
 				const wanted = target.dataset.tab;

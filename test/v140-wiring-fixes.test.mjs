@@ -9,8 +9,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { bootPlugin, chapterOf } from './helpers/plugin.mjs';
+
+// 宿主 SDK（schema 校验器）是否可用——真校验器只在 symlink 了 @deepseek-ai/dsh-tools 的
+// 环境里有（npm run setup-dev）；缺失时退化成「fullscan 递归 null 扫描」，仍有牙（能抓 null）。
+const hasSdk = fs.existsSync(path.join(import.meta.dirname, '..', 'node_modules', '@deepseek-ai', 'dsh-tools'));
 
 const OUTLINE = [
     '第1章：雨夜来客。出场：测试角色。事件：收殓无名的尸体。',
@@ -57,6 +63,81 @@ test('★ novel_project check fullscan：return 形状必须逐字段守 schema�
         assert.equal(r.drift.baselineLag, 0);
         assert.equal(r.drift.ledgerIssues, 0);
         assert.match(r.next, /全书深扫（线程自洽）通过/, '深扫结论必须进 next 提示，不许散成数字键');
+    } finally {
+        cleanup();
+    }
+});
+
+// ── xray / 招牌动作 的 null 字段回归（纯函数层全绿、一上宿主 schema 就炸的那一类）──────
+// 空书 fullscan 永远碰不到 xray/signatureAction（available:false 整块省略），所以旧测试全绿、
+// 真机一跑就 INVALID_TOOL_OUTPUT。这里造一本 40 章书**真的触发两个 null 生成点**：
+//   ① 承诺书「## 可核验条款」词 前 20 章零命中、后 20 章命中 → xray 基线 0 的 up 漂移，
+//      xrayDrift 把这类项的 ratio 置 null（算不出倍数）→ fullscan.xray.drifted[].ratio；
+//   ② 承诺书「## 招牌动作」声明动作但**不写密度下限**（行式第 3 格可省＝默认形态）→
+//      signatureActionCurve 的 minDensity 恒 null → fullscan.signatureAction.minDensity。
+// 宿主 output.schema 两处都是 number（拒 null）：null 必须**省略键**，不许填 null。
+test('★ check fullscan：xray 基线 0 漂移 / 招牌动作无下限 → 禁止把 null 带进 return（INVALID_TOOL_OUTPUT 回归）', async () => {
+    const p = await bootPlugin();
+    const { tool, exec, root, cleanup } = p;
+    const book = 'xray书';
+    try {
+        await tool('novel_project').execute({ action: 'init', book, title: book }, exec);
+
+        // 承诺书：可核验条款词「银两」（前 20 章零命中 → xray 基线 0 up 漂移）+
+        // 招牌动作「开市」（关键词「开市」，第 3 格省 = 不设密度下限 → minDensity null）。
+        await tool('novel_project').execute({
+            action: 'promise', book,
+            promise: [
+                '## 可核验条款',
+                '市井经营|银两|0',
+                '',
+                '## 招牌动作',
+                '开市|开市',          // 无第 3 格 = 不设下限（默认形态）
+            ].join('\n'),
+        }, exec);
+
+        // 40 章正文：1–20 章**零命中**（前段密度 0 → 基线 0），21–40 章含「银两/开市」。
+        // 直接手造章节文件 + novel.json 记录（readChapterTexts 只认 rec.path + 正文文件，
+        // 不走写章门禁，省 40 次 write_chapter 的开销）。
+        const novel = p.readJson(`${book}/novel.json`);
+        for (let n = 1; n <= 40; n += 1) {
+            const has = n > 20;
+            const body = has
+                ? `第${n}天，掌柜数了数抽屉里的银两，天一亮就拉开门板开市。`
+                : `第${n}天，夜色沉下来，铺子里只剩一盏灯，掌柜守着账本发呆。`;
+            fs.mkdirSync(path.join(root, book, '正文'), { recursive: true });
+            fs.writeFileSync(path.join(root, book, '正文', `第${n}章-${book}-v1.md`), body);
+            novel.chapters[String(n)] = {
+                title: book, version: 1, latest: 1,
+                files: [{ version: 1, file: `${book}/正文/第${n}章-${book}-v1.md` }],
+                path: `${book}/正文/第${n}章-${book}-v1.md`,
+                chars: body.length, summary: '',
+            };
+        }
+        p.writeJson(`${book}/novel.json`, novel);
+
+        const r = await tool('novel_project').execute({ action: 'check', book, fullscan: true }, exec);
+        // 触发点确实在场（否则下面断言是空转）：
+        assert.equal(r.fullscan.xray.baseline, 0, '前段零命中 → 基线 0');
+        assert.ok(r.fullscan.xray.drifted.length > 0, '基线 0 + 后段命中 → up 漂移点名');
+        assert.ok(r.fullscan.signatureAction.available === true, '招牌动作在场');
+        // ★ 核心回归：两个 null 生成点都必须省略键，绝不填 null。
+        assert.ok(r.fullscan.xray.drifted.every((d) => !('ratio' in d) || typeof d.ratio === 'number'),
+            `xray.drifted[].ratio 不得为 null（基线 0 项省略键）：${JSON.stringify(r.fullscan.xray.drifted)}`);
+        assert.ok(typeof r.fullscan.signatureAction.minDensity === 'number' || !('minDensity' in r.fullscan.signatureAction),
+            `signatureAction.minDensity 不得为 null（无下限时省略键）：${JSON.stringify(r.fullscan.signatureAction)}`);
+        // 宿主真实校验器兜底（有 symlink 就真验；缺失时退化成递归 null 扫描，仍有牙）：
+        if (hasSdk) {
+            const { validateJsonSchemaValue } = await import('@deepseek-ai/dsh-tools');
+            const violations = validateJsonSchemaValue(tool('novel_project').output.schema, r);
+            assert.deepEqual(violations, [], `check fullscan 输出违反 output.schema：${violations.join('；')}`);
+        } else {
+            const noNulls = (o) => Object.values(o).every((v) => (
+                typeof v === 'object' && v !== null ? noNulls(v) : v !== null));
+            assert.ok(noNulls(r.fullscan), `fullscan 递归不得含 null：${JSON.stringify(r.fullscan)}`);
+        }
+        // next 文案：基线 0 项不得渲染出「≈undefined×」
+        assert.ok(!/undefined/.test(r.next), `next 文案不得出现 undefined：${r.next}`);
     } finally {
         cleanup();
     }
