@@ -175,6 +175,8 @@ test('平台与自定义共存时回执说清是谁在生效（不让人猜）',
 // ── 消费面闭环：这才是本轮 P1 的真凭据 ────────────────────────────────
 async function writable(book, extra = {}) {
     await h.tool('novel_project').execute({ action: 'init', book, ...extra }, h.exec);
+    // 闸门收紧 A：先批细纲走合法阶段（不再靠模型面 force 绕阶段门禁）
+    await h.approveOutline(book, 1);
 }
 
 test('★ 写章门禁按本书区间：番茄上限外的稿子必须被拒，同一稿在自定义区间内必须能落', async () => {
@@ -184,14 +186,14 @@ test('★ 写章门禁按本书区间：番茄上限外的稿子必须被拒，�
     await writable('番茄本', { platform: 'fanqie' });
     await assert.rejects(
         () => h.tool('novel_write_chapter').execute({
-            book: '番茄本', chapter: 1, title: '超长', content: over, summary: 'x', force: true,
+            book: '番茄本', chapter: 1, title: '超长', content: over, summary: 'x',
         }, h.exec),
         /超过上限 3000/, '★ 门禁必须按本书平台上限判（此前恒按 4000 放行）',
     );
 
     await writable('自定义本', { platform: 'fanqie', chars: '2500-3500' });
     const ok = await h.tool('novel_write_chapter').execute({
-        book: '自定义本', chapter: 1, title: '刚好', content: over, summary: 'x', force: true,
+        book: '自定义本', chapter: 1, title: '刚好', content: over, summary: 'x',
     }, h.exec);
     assert.ok(ok.chars >= 3001 && ok.chars <= 3500, `自定义区间内应落盘（实际 ${ok.chars} 字）`);
 });
@@ -209,7 +211,7 @@ test('★ 提案与润色的上下限也按本书区间（改一版不许把书�
     await writable('提案本', { platform: 'fanqie' });
     const inside = chapterOf(2600);
     await h.tool('novel_write_chapter').execute({
-        book: '提案本', chapter: 1, title: '初稿', content: inside, summary: 'x', force: true,
+        book: '提案本', chapter: 1, title: '初稿', content: inside, summary: 'x',
     }, h.exec);
     // 番茄上限 3000：3200 字的修订稿在默认口径(4000)下会被收下——那正是「应用后审计判死」的源头
     await assert.rejects(
@@ -233,7 +235,7 @@ test('★ 审计按本书区间给结论（自定义压过平台档），并按�
     const over = chapterOf(3098);
     await writable('审计本', { platform: 'fanqie', chars: '2500-3500' });
     await h.tool('novel_write_chapter').execute({
-        book: '审计本', chapter: 1, title: '刚好', content: over, summary: 'x', force: true,
+        book: '审计本', chapter: 1, title: '刚好', content: over, summary: 'x',
     }, h.exec);
     const r = await h.tool('novel_audit').execute({ book: '审计本', chapter: 1 }, h.exec);
     const problems = JSON.stringify(r.problems ?? r.verdict ?? '');

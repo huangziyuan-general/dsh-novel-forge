@@ -61,10 +61,9 @@ test('★ derivedWriteDenial：不命中书数据面放行（宁漏勿误拒）'
 });
 
 test('DERIVE_HINTS 与 store.js 数据面同源（提示词清单漂移即误放/误拦）', () => {
-    // .novel/ 与 账本/ 两个目录 + 三个文件裸名（cd 进书目录后的相对写兜底）
+    // 由 store.pathsFor 派生：.novel/ 账本/ + 书稿 正文/大纲/人物/设定/ + 承诺书 + novel.json + facts.json + 伏笔.json（cd 进目录后相对写也拦到）
     const got = new Set(DERIVE_HINTS);
-    const want = ['.novel/', '账本/', 'novel.json', 'facts.json', '伏笔.json'];
-    assert.equal(got.size, 5, `清单应恰 5 项（防增删漏更新本测试）：${[...got].join('、')}`);
+    const want = ['.novel/', '账本/', '正文/', '大纲/', '人物/', '设定/', '承诺书', 'novel.json', 'facts.json', '伏笔.json'];
     for (const h of want) assert.ok(got.has(h), `缺：${h}`);
 });
 

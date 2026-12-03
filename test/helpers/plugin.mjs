@@ -126,6 +126,22 @@ export async function bootPlugin(opts = {}) {
         read: (rel) => fs.readFileSync(path.join(root, rel), 'utf8'),
         readJson: (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8')),
         exists: (rel) => fs.existsSync(path.join(root, rel)),
+        /** 让某章通过**阶段门禁**（细纲 save_chapter + approve）。闸门收紧 A 后，模型工具
+         *  写章不再暴露 force——测试要放行「未批细纲」这道正交门禁，走这条合法路径：
+         *  先把书切 outlineContract=warn（plain 细纲不驳回，同 smoke 的 setOutlineContract 先例），
+         *  再 save_chapter + approve。不再依赖 force 逃生门。 */
+        approveOutline: async (book, chapter, outline) => {
+            const meta = path.join(root, book, 'novel.json');
+            const j = JSON.parse(fs.readFileSync(meta, 'utf8'));
+            j.outlineContract = 'warn';
+            fs.writeFileSync(meta, JSON.stringify(j));
+            const ol = registered.find((x) => x.name === 'novel_outline');
+            await ol.execute(
+                { action: 'save_chapter', book, chapter, outline: outline ?? `第${chapter}章：测试场景。出场：测试角色。事件：推进情节。` },
+                exec,
+            );
+            await ol.execute({ action: 'approve', book, chapter }, exec);
+        },
         /** 直接改盘上的 novel.json（造「手工改坏的数据」这类现场）。 */
         writeJson: (rel, obj) => fs.writeFileSync(path.join(root, rel), JSON.stringify(obj, null, 2) + '\n'),
         cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
