@@ -65,8 +65,9 @@ after(() => h.cleanup());
 
 async function bookWithChapter(book) {
     await h.tool('novel_project').execute({ action: 'init', book }, h.exec);
+    await h.approveOutline(book, 1);
     await h.tool('novel_write_chapter').execute({
-        book, chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第一版', force: true,
+        book, chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第一版',
     }, h.exec);
     const meta = h.readJson(`${book}/novel.json`);
     return { meta, content: h.read(meta.chapters['1'].path) };
