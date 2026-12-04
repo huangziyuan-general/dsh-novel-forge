@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.13.1 (2026-12-04)
+
+- 新增：**细纲批准闸门（闸门收紧 B）**——「细纲须人批准」从提示词自觉落成工具层事实。`lib/outline-approve.js` 把 approve 的单一实现（指纹/熔断清零/对齐/一致性预检/审计）抽成中立 io 编排模块，三条通道共用一份：模型工具面（`via:'tool'`）、REST 人通道（`POST /projects/:id/chapters/:no/approve`，`via:'panel'`）、面板「批准细纲」按钮。新增配置 `requireHumanApprove`（默认关）：打开后模型面 `novel_outline approve` 与 `novel_import backfill approve` 直接拒绝——细纲批准只剩人工通道；默认档不动现有行为（不砍写章主流程的推进钥匙，自动连载/批量起草不受影响）。`novel.json.approvals.outlineVia` 由此真能区分「人批(panel) / 自批(tool)」，看板「自批占比」数据源落地（此前只能靠审计行手数）。顺手修一处既有：warn 档对齐行缺失的提示此前算了没用上（用户看不见），现并入 approve 回执。
+- 新增：**项目面松动闸门一族收口（闸门收紧 C）**——`lib/project-gates.js` 把四类模型可自设的松动入口抽成中立共享实现（模型面/REST 单一实现，actor 留痕），与 B（细纲 approve）同一病根：被约束者自己松闸门。总开关配置 `requireHumanProject`（默认关，不砍主流程）：① `novel_project set_stage`（阶段重置/纠正口）、② `novel_project phase` 的 force 半（绕过九阶段入场条件）、③ `novel_project promise_template` 的覆盖半（force 覆盖已有承诺书——承诺书是题材条款/xray 词表判据源）、④ `novel_ledger foreshadow_payoff` 的 force 半（豁免回收证据校验；章号闸不受开关影响）。开关开时模型面四项拒绝、四个 REST 人通道（`/stage`、`/phase`、`/promise/template`、`/foreshadows/:id/payoff`，`actor:'user'`）恒可用——不留「锁死无出口」；开关关时模型面照旧。
+- 新增：**写章 force 收口到用户通道（闸门收紧 A）**——`novel_write_chapter` 的模型工具面不再暴露 `force` 参数：放行硬门禁（细纲未批准 / 内容门禁 / 细纲禁项 / 反向刹车）是用户主权动作（面板「仍要保存」REST `body.force`、批量起草，`committedBy:'user'`），不是模型可自填的开关。`commitChapter` 的 `force` 形参保留（REST/批量通道走它），模型路径恒 `force:false`；`defineTool` 未知字段守卫使模型误传 `force` 硬拒（无效参数），不再是静默忽略。熔断本就不认 force（不受影响）。
+
+
 ## v1.13.0 (2026-12-03)
 
 - 新增：**门禁管线声明层**（`lib/gate-pipeline.js`）——写章链 13 项判据（机审/账本证据/账本冲突/内容门禁/细纲禁项/反向刹车/节奏冷却/简报陈旧/跨章体检/语言基因与文风/必写场景/漏账嫌疑/弧线与批次债）声明成有序数组，依赖序与档位单调（blocking < warn < debt）在模块加载时断言——编排顺序从注释约定变成机器校验；判据 run 按 code 注入、缺项装配响亮失败；`GATE_CODES` 是审计 kind 与驳回 code 的单一事实源。行为逐字等价（纯重排）。

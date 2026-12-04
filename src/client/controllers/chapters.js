@@ -65,6 +65,25 @@ export function createChaptersController(ctx) {
 		notify();
 	};
 
+	// 细纲批准（闸门收紧 B 的人通道）：面板点「批准细纲」打 REST /approve（via:'panel'）。
+	// 这是「细纲须人批准」的前端入口——模型工具面在 requireHumanApprove 开着时不放行，
+	// 人工批准从这里完成。成功/失败都走 state.notice/state.error，不静默。
+	const approveOutline = async () => {
+		if (!state.selected) return;
+		const bookId = state.selected;
+		const no = state.chapterNo;
+		try {
+			await apiFetch(`/projects/${encodeURIComponent(bookId)}/chapters/${no}/approve`, { method: 'POST', body: '{}' });
+			if (state.selected === bookId) {
+				state.notice = `已批准第 ${no} 章细纲（人工通道）——novel_write_chapter 现在能写了`;
+				state.error = '';
+			}
+		} catch (error) {
+			if (state.selected === bookId) state.error = String(error?.message ?? error);
+		}
+		notify();
+	};
+
 	const loadImpact = async () => {
 		if (!state.selected || state.impactLoading) return;
 		const bookId = state.selected; const no = state.chapterNo;
@@ -94,5 +113,5 @@ export function createChaptersController(ctx) {
 		finally { state.exporting = false; notify(); }
 	};
 
-	return { loadChapter, saveChapter, loadImpact, exportProject };
+	return { loadChapter, saveChapter, approveOutline, loadImpact, exportProject };
 }

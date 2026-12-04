@@ -1,10 +1,22 @@
+<div align="center">
+
 # dsh-novel-forge · Novel Forge
 
-> English ｜ [中文文档](./README.md)
+### A long-form novel-writing plugin for DeepSeek Harness (DSH)
+
+**Nine-phase setup · Commit gates · Fact ledger · Hidden characters · Outline contracts · Whole-book health checks · Platform review · Batch drafting · Long-form search · De-AI scan · Proposal approval · Chapter listening**
+
+**<i>Everything computed by local deterministic engines — consistency, gating and auditing carry zero model inference; the model only writes.</i>**
 
 ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml)
 
-A novel-writing plugin for DeepSeek Harness (DSH). It has exactly one design spine:
+English · [简体中文](./README.md)
+
+</div>
+
+---
+
+A long-form novel-writing plugin for DeepSeek Harness (DSH). It has exactly one design spine:
 
 > **Code enforcement beats prompt discipline.** Any constraint that relies on the model "behaving itself" will eventually fail —
 > consistency, gating, and auditing must be hard constraints at the tool/data layer.

@@ -518,6 +518,10 @@ h('span', { style: { flex: '1 1 auto' } }),
 			}, chapterOptions.map((no) => h('option', { key: no, value: String(no) }, `第 ${no} 章`))),
 			Btn({ size: 'sm', variant: 'ghost', action: 'write', disabled: s.batchBusy },
 				Ico('pen', { size: 13 }), s.batchBusy ? '写作中…' : '写章'),
+			// 闸门收紧 B 的人通道：人工批准本章细纲（REST /approve，via:'panel'）。
+			// requireHumanApprove 开着时这是唯一批准入口；没开时也可用（自批占比看板会区分）。
+			Btn({ size: 'sm', variant: 'ghost', action: 'approve-outline' },
+				Ico('checkCircle', { size: 13 }), '批准细纲'),
 			h('span', { style: { flex: '1 1 auto' } }),
 			Btn({ size: 'sm', variant: 'primary', action: 'save' }, Ico('checkCircle', { size: 13 }), '保存'),
 		),
