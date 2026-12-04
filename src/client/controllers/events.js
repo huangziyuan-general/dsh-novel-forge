@@ -178,6 +178,9 @@ export function createEventsController(ctx) {
 			// 门禁拦下后的二次确认：只有这一条路径带 force（内容门禁类判定可放行，
 			// 字数/账本/熔断服务端仍硬拦）——不做默认放行，也不许静默跳过。
 			case 'save-force': await ctx.saveChapter({ force: true }); break;
+			// 闸门收紧 B 的人通道：人工批准本章细纲（打 REST /approve，via:'panel'）。
+			// requireHumanApprove 开着时模型面不放行，这里是唯一批准入口。
+			case 'approve-outline': await ctx.approveOutline(); break;
 			// M14 修复：刷新会重拉当前章、覆盖编辑器——有未保存改动时走同一套
 			// 「确认丢弃」流程（与切章一致），不再静默把草稿冲掉
 			case 'refresh':

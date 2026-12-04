@@ -1,10 +1,22 @@
+<div align="center">
+
 # dsh-novel-forge · 小说锻炉
 
-> 中文文档 ｜ [English](./README.en.md)
+### DeepSeek Harness（DSH）中文长篇写作插件
+
+**九阶段建书 · 落盘门禁 · 事实账本 · 隐藏人物 · 细纲契约 · 全书体检 · 平台审稿 · 批量起草 · 长篇检索 · 去 AI 味 · 提案审批 · 章节听书**
+
+**<i>全部由本地确定性引擎计算——一致性、门禁、审计零模型推演，模型只负责动笔。</i>**
 
 ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml)
 
-DeepSeek Harness（DSH）的中文长篇写作插件。它不是「提示词合集」，而是把**一致性、门禁、审计**做进工具层与数据层：模型负责动笔，插件负责把写坏、写歪、写穿的地方拦在落盘之前。
+[English](./README.en.md) · 简体中文
+
+</div>
+
+---
+
+它不是「提示词合集」，而是把**一致性、门禁、审计**做进工具层与数据层：模型负责动笔，插件负责把写坏、写歪、写穿的地方拦在落盘之前。
 
 **适合谁：** 多角色 / 多卷 / 连载几十上百章、会被「设定崩了」「前文失忆」「悬念泄底」「AI 味太重」卡住的长篇作者。
 
