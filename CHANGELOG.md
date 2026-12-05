@@ -1,5 +1,13 @@
 # Changelog
 
+## 未发布
+
+- 修复：**提案应用回执补传写法规则台账**（`lib/proposals.js` 的 content-gate 调用此前漏传 `writingRules`，forbidden 命中在「应用」回执里静默——现与写章门禁同源；坏台账按空台账降级，不因台账异常丢掉整个 notice）；**init 写法规则种子严格化为「只补空书」**（文件缺失 / 空文件（软删残留）/ 空数组残留才落种，损坏或非数组的既有台账不再被种子覆盖——此前 catch 兜底会把手编现场抹掉）。同步清掉三处过时口径（`writing-rules.js` 头注释与 `RULE_TYPES` 注释、`novel_style` 回执里的「命中只报不拦 / report-only」——⑭维已进提交链拒稿）、摘掉种子里永远匹配不上的字面省略号词形、清洗源码注释里的书名（发行面隐私，同 1.0.0 清洗标准）。
+
+- 新增：**书级写法规则进提交链（内容门禁第⑭维）**——此前写法规则（`novel_style rules_add` 台账）只进写章简报与手动 noai 扫描（report-only），模型写完病句照样落盘。现接进 content-gate（与 ⑫⑬ 同档同接线形状，判定单一实现在 `lib/writing-rules.js` 新增的 `writingRulesGateHits`，门禁只消费不抄判据）：**forbidden 词面命中 ≥1 → blocking 拒稿**（确定性词面错误——近义词误用/金句腔病句——错了就是错，拒绝理由带规则名+修正方向，模型据此改写；force 可放行→审计+`write-rule-forced` hard 债）；**risk 成片 ≥2 → warning**（风格信号不判死刑，近 3 章 ≥2 章落 `write-rule-risk` minor 批次债，同 ⑫/⑬ 窗口纪律）；**encourage 不进门禁**（不罚缺失，只走简报推荐位）。台账空/未传整维静默，旧书零回归；`write-rule-risk`/`write-rule-forced` 登记进 DEBT_CODES 单一真相。
+- 新增：**写法规则全局默认（init 种子 + 随包 persona 双落点）**——落实「同类语病之后所有书都别犯」：`lib/writing-rules.js` 新增 `defaultWritingRulesSeed()`（纯函数单一实现，6 条：同义反复/格言宣告 forbidden + 近义词错配/AI 腔套话/说教腔 risk + 对白毛边 encourage），`novel_project init` 对**空书**自动落这份台账（有台账的书绝不覆盖，回执 `seededRules:true`）——新书 ⑭ 维即生效，不用逐书手工登记；词表宁精勿广（forbidden 只钉 100% 病句原串——常用成语与有合法语境的词面一律降 risk 或不入种子防全局误伤；「不在此列」由 persona 会话禁例与 ⑬ 维对白格言信号承接，种子不拦），种子可 `rules_remove` 删改。随包 preset persona 写作自查清单同步加两条（对白落地禁格言腔、低级语病禁同义反复/近义词混用/播音腔）——preset 部署是插件版本感知的，随本版本自动刷到 `~/.dsh/.agent-presets/`，**老书也覆盖**（persona 是会话级纪律，种子是书级台账，两个落点互补）。
+- 新增：**对白机械度检测（内容门禁第⑬维，与记账体⑫同档）**——`lib/dialogue-texture.js`（纯函数，零 token）：量「对白像交接任务/说明书」的代理指标——对白量 ≥40 字才生效（对白少的章静默；**不看对白占比**——真书校准：某书第 1 章对白 572 字、占比 24%，占比守卫会把这本书整个静默），对白内**语气词密度 <8‰**（零摩擦）且**格言/规矩话 ≥1‰**（强行升华）三条件同立才判「对白机械」。单章只出 ⑬ 维 warning（report-only 不拦，处方跟着量：加口语毛边 / 把规则播报换具体质疑）；近 3 章 ≥2 章对白机械落 `dialogue-stiff` minor 批次债（同 ⑫ 记账体窗口纪律，DEBT_CODES 登记在册）。词表启发式宁漏勿误报——用改前 AI 版 / 改后人版对白两段实样校准阈值（AI 版必命中、人版必不中，`test/dialogue-texture.test.mjs` 锁死），并真章级复核：改前章节 stiff=true、定稿章节 stiff=false。补的是「对白机械抓不住」的盲区：八维 noai 管词库/节奏，⑫ 记账体管「没人说话」，⑬ 管「说话像交接任务」（说明书式拒绝 / 无波澜陈述 / 对白里念规则升华）。
+
 ## v1.13.1 (2026-12-04)
 
 - 新增：**细纲批准闸门（闸门收紧 B）**——「细纲须人批准」从提示词自觉落成工具层事实。`lib/outline-approve.js` 把 approve 的单一实现（指纹/熔断清零/对齐/一致性预检/审计）抽成中立 io 编排模块，三条通道共用一份：模型工具面（`via:'tool'`）、REST 人通道（`POST /projects/:id/chapters/:no/approve`，`via:'panel'`）、面板「批准细纲」按钮。新增配置 `requireHumanApprove`（默认关）：打开后模型面 `novel_outline approve` 与 `novel_import backfill approve` 直接拒绝——细纲批准只剩人工通道；默认档不动现有行为（不砍写章主流程的推进钥匙，自动连载/批量起草不受影响）。`novel.json.approvals.outlineVia` 由此真能区分「人批(panel) / 自批(tool)」，看板「自批占比」数据源落地（此前只能靠审计行手数）。顺手修一处既有：warn 档对齐行缺失的提示此前算了没用上（用户看不见），现并入 approve 回执。
