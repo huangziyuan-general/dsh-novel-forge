@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createDom, loadClient, makeCtx } from './helpers/dom.mjs';
+import { readKnobs } from '../lib/knobs.js';
 
 const BUNDLE = new URL('../lib/client.js', import.meta.url);
 const TAB_ID = 'dsh-novel-forge';
@@ -2287,7 +2288,7 @@ test('★ 动作契约对账：视图发出的每个 data-action 控制器都有
         ['ChapterListView(空目录)', () => I.ChapterListView({ state: { ...sink, chapterList: [], reader: null } })],
         ['ProjectOverviewView', () => I.ProjectOverviewView({ state: sink })],
         ['LorebookView', () => I.LorebookView({ state: sink })],
-        ['SettingsView', () => I.SettingsView()],
+        ['SettingsView', () => I.SettingsView({ state: sink })],
     ];
 
     const actions = new Set();
@@ -2310,6 +2311,32 @@ test('★ 动作契约对账：视图发出的每个 data-action 控制器都有
         assert.ok(!String(controller.state.error || '').startsWith('未处理的动作'),
             `视图发出了 "${action}"，但控制器 handleAction 没有对应分支 —— 点下去会静默无反应`);
     }
+});
+
+test('★ 设置页真形态渲染：有 /panel-config 数据出旋钮行，没数据才降级「读不到宿主配置」', () => {
+    // 签名回归钉：panel.js 渲染的是 h(SettingsView, { state: s })，视图签名解构错位时
+    // panelConfig 恒 undefined → 整页只剩降级文案。sweep 只对动作名对账，抓不到
+    // 「页面在但内容全错」，所以这里按真形态渲染并断言内容。
+    const textOf = (node) => {
+        if (node == null || typeof node === 'boolean') return '';
+        if (typeof node === 'string' || typeof node === 'number') return String(node);
+        if (Array.isArray(node)) return node.map(textOf).join('');
+        return textOf(node.props?.children);
+    };
+    const mod = loadClient(createDom(), BUNDLE);
+    const I = mod.exports.__internals;
+
+    const degraded = textOf(I.SettingsView({ state: { panelConfig: null } }));
+    assert.match(degraded, /读不到宿主配置/, 'panelConfig 为 null → 降级文案');
+    assert.doesNotMatch(degraded, /细纲必须人工批准/, '没数据不该渲染任何旋钮行');
+
+    const full = textOf(I.SettingsView({ state: {
+        panelConfig: { autoOpenPanel: true, hostKnobs: readKnobs({}, null, { preferenceCount: 0 }) },
+    } }));
+    assert.doesNotMatch(full, /读不到宿主配置/, '有数据不许降级');
+    assert.match(full, /细纲必须人工批准/, 'host 旋钮 label 必须渲染出来（真形态取到 panelConfig）');
+    assert.match(full, /人工闸门/, '旋钮按 group 分节（gates 组标题在）');
+    assert.match(full, /cordis\.patch\.yml · requireHumanApprove/, '「在哪改」路径随旋钮行渲染');
 });
 
 test('★ 详情请求带会话 + 疲劳横幅数据落 state；copy-handoff 无剪贴板给可行动错误', async () => {

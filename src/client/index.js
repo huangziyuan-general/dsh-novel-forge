@@ -16,7 +16,7 @@ import { registerForgeTab, openForgeTab, tabDefinition, TAB_ID, TAB_KIND } from 
 import { startForgeAutoOpen, currentSessionId } from './session-watch.js';
 import { ForgePanel, createForgeController } from './panel.js';
 import { chunkText, createTtsPlayer, resolveSynth } from './tts.js';
-import { apiFetch, FETCH_TIMEOUT_MS } from './api.js';
+import { apiFetch, fetchPanelConfig, FETCH_TIMEOUT_MS } from './api.js';
 import { buildCss, ensureStyles, PANEL_ATTR, STYLE_ID } from './css.js';
 // 纯渲染原语：测试直测 role 契约（Feedback）与列表筛选（projectMatches / ProjectListView）。
 // Btn / ChapterListView 也在此列：aria-label 这类「参数被白名单静默吞掉」的缺陷
@@ -33,7 +33,7 @@ import { SettingsView } from './views/settings.js';
 
 // 版本号：必须与 package.json 的 version 一致。
 // build-client.mjs 会把它与 package.json 对账，不一致直接构建失败（防发行漂移）。
-const PLUGIN_VERSION = '1.14.0';
+const PLUGIN_VERSION = '1.15.0';
 
 // 供视图头部徽标读取 —— 让视图层不必反向 import 入口（避免循环依赖）。
 window.__NOVEL_FORGE_VERSION__ = PLUGIN_VERSION;
@@ -97,8 +97,10 @@ function apply(ctx) {
 			},
 				'dsh-novel-forge: 自动打开锻炉 tab');
 		}
+		// 与设置页共用 fetchPanelConfig 单飞（同页面只打一次 /panel-config，成功缓存、
+		// 失败各自降级）：fetch 失败 / 超时 / 响应缺 autoOpenPanel 一律按 true 兜底。
 		const gate = (typeof fetch === 'function')
-			? apiFetch('/panel-config', { timeoutMs: 2000 }).then(
+			? fetchPanelConfig().then(
 				(cfg) => cfg?.autoOpenPanel !== false,
 				() => true)
 			: Promise.resolve(true);

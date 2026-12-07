@@ -17,7 +17,7 @@
 // 「项目跟会话走」：所有列表/创建/认领请求都带 sessionId（来自 slot inject 工厂）。
 import { h, Component, useState, useRef, useEffect } from './react.js';
 import { initialState } from './state.js';
-import { apiFetch, setSessionProvider } from './api.js';
+import { apiFetch, setSessionProvider, fetchPanelConfig } from './api.js';
 import { createTtsPlayer, resolveSynth } from './tts.js';
 import {
 	rootStyle, bodyStyle, headerStyle, brandMarkStyle, titleStyle, subtitleStyle,
@@ -146,6 +146,12 @@ export function createForgeController({ sessionId = null, resolveSessionId = nul
 	const start = () => {
 		if (started) return;
 		started = true;
+		// 宿主级旋钮读数（设置页「可调项」数据源）：与自动打开闸共用 fetchPanelConfig
+		// 的单飞缓存（同页面只打一次 /panel-config）；只读、失败不影响面板主体——
+		// 拉不到就留 null，设置页降级显示「读不到宿主配置」，不把列表页拖挂。
+		void fetchPanelConfig()
+			.then((cfg) => { state.panelConfig = cfg ?? null; notify(); })
+			.catch(() => { /* 打开闸已有同端点兜底；这里只做设置页降级 */ });
 		void ctx.refreshProjects();
 	};
 
@@ -283,7 +289,7 @@ export function ForgePanel(props) {
 			s.view === 'projects' ? h(ProjectListView, { state: s }) : null,
 			s.view === 'detail' ? h(ProjectDetailView, { state: s }) : null,
 			s.view === 'lorebook' ? h(LorebookView, { state: s }) : null,
-			s.view === 'settings' ? h(SettingsView) : null,
+			s.view === 'settings' ? h(SettingsView, { state: s }) : null,
 		),
 	);
 

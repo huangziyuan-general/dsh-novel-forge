@@ -35,6 +35,11 @@ import { captureExtractionTargets, submitExtractionProposal } from '../lib/extra
 import { invocationFingerprint } from '../lib/request-idempotency.js';
 
 const PREFIX = '/api/novel-forge';
+/** 宿主准入假体（v1.14.1）：真机由 dsh 的 connection 服务判定浏览器会话，这里放行；
+ *  拒绝 / 缺服务 / admit-only 三条路径由 test/host-admission.test.mjs 单独钉住。 */
+const PASS_ADMISSION = { requestRejection: () => undefined };
+const withAdmission = (c) => (c?.connection === undefined ? { ...c, connection: PASS_ADMISSION } : c);
+
 const FENCE = 'x-dsh-novel-forge';
 
 // ── R1 路由清单（护栏本体）──────────────────────────────────────────────
@@ -47,6 +52,7 @@ const FENCE = 'x-dsh-novel-forge';
 const ROUTES = [
     { name: 'GET /projects（列表）', method: 'GET', url: `${PREFIX}/projects` },
     { name: 'GET /panel-config（面板引导配置，issue #8）', method: 'GET', url: `${PREFIX}/panel-config` },
+    { name: 'POST /host-config（面板写回宿主旋钮，HMR 重载）', method: 'POST', url: `${PREFIX}/host-config`, body: { values: {} } },
     { name: 'GET /engine-diag（引擎服务面自诊断，issue #10）', method: 'GET', url: `${PREFIX}/engine-diag` },
     { name: 'GET /projects/:id/recovery-candidates', method: 'GET', url: `${PREFIX}/projects/护栏本/recovery-candidates` },
     { name: 'GET /projects/:id/recovery-candidates/:rid', method: 'GET', url: `${PREFIX}/projects/护栏本/recovery-candidates/R1` },
@@ -280,16 +286,20 @@ function walkFiles(dir, out = []) {
 let rotateProbeResult;
 
 let registryFixturePath;
+let hostPatchPath;
 before(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'novel-forge-rest-'));
     fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'novel-forge-home-'));
+    hostPatchPath = path.join(fakeHome, 'cordis.patch.yml');
+    fs.writeFileSync(hostPatchPath, '- id: other\n  config:\n    x: 1\n', 'utf8');
     backend = makeFakeBackend({ allowWriteRoots: [root], allowReadRoots: [root] });
     const registrations = [];
     ctx = {
         fs: backend,
+        get: (name) => (name === 'profileContext' ? { patchPath: hostPatchPath } : undefined),
         emit() {},
         logger: { info() {} },
-        inject: (_deps, fn) => { fn(ctx); },
+        inject: (_deps, fn) => { fn(withAdmission(ctx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -366,7 +376,7 @@ test('W2 集成：live sessions 的 header.cwd 进扫描根——面板所在会
         emit() {},
         logger: { info() {} },
         sessions: { list: () => [{ header: { cwd: liveRoot, id: 'sess-live' } }, { cwd: '不存在的路径' }] },
-        inject: (_deps, fn) => { fn(liveCtx); },
+        inject: (_deps, fn) => { fn(withAdmission(liveCtx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -401,7 +411,7 @@ test('W3 集成：projcache 的 Windows cwd 在 statSync 可达时进扫描根',
         fs: makeFakeBackend({ allowWriteRoots: [root], allowReadRoots: [root, ghostRoot] }),
         emit() {},
         logger: { info() {} },
-        inject: (_deps, fn) => { fn(ghostCtx); },
+        inject: (_deps, fn) => { fn(withAdmission(ghostCtx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -438,7 +448,7 @@ test('★ 方向4 同名书冲突：多根下同名书只出一卡，且显式�
         fs: makeFakeBackend({ allowWriteRoots: [root], allowReadRoots: [root, dupRoot] }),
         emit() {},
         logger: { info() {} },
-        inject: (_deps, fn) => { fn(dupCtx); },
+        inject: (_deps, fn) => { fn(withAdmission(dupCtx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -495,7 +505,7 @@ test('★ 会话归属定位：多根同名书时详情/章节按 ?session= 落�
         fs: makeFakeBackend({ allowWriteRoots: [root], allowReadRoots: [root, ownRoot] }),
         emit() {},
         logger: { info() {} },
-        inject: (_deps, fn) => { fn(ownCtx); },
+        inject: (_deps, fn) => { fn(withAdmission(ownCtx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -566,7 +576,7 @@ test('★ 会话归属定位（列表侧闭环）：多根同名书时 GET /proj
         fs: makeFakeBackend({ allowWriteRoots: [root], allowReadRoots: [root, ownRoot] }),
         emit() {},
         logger: { info() {} },
-        inject: (_deps, fn) => { fn(listCtx); },
+        inject: (_deps, fn) => { fn(withAdmission(listCtx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -621,7 +631,7 @@ test('W3b 集成：目录态 projcache（record.identity.cwd）进扫描根—�
         fs: makeFakeBackend({ allowWriteRoots: [root], allowReadRoots: [root, dirRoot] }),
         emit() {},
         logger: { info() {} },
-        inject: (_deps, fn) => { fn(dctx); },
+        inject: (_deps, fn) => { fn(withAdmission(dctx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -656,7 +666,7 @@ test('W4 集成：新会话落盘 projcache 目录态即时进扫描根——内
         fs: makeFakeBackend({ allowWriteRoots: [root], allowReadRoots: [root, lateRoot] }),
         emit() {},
         logger: { info() {} },
-        inject: (_deps, fn) => { fn(lctx); },
+        inject: (_deps, fn) => { fn(withAdmission(lctx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -703,7 +713,7 @@ test('W4b live 分支（代码路径）：live 不参与任何缓存——服务
         emit() {},
         logger: { info() {} },
         sessions: { list: () => liveSessions },
-        inject: (_deps, fn) => { fn(lctx); },
+        inject: (_deps, fn) => { fn(withAdmission(lctx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -745,7 +755,7 @@ test('W-坏根-1 stat 合法但不可列举的根就地剔除，告警按根去�
         emit() {},
         logger: { info() {} },
         sessions: { list: () => [{ header: { cwd: goodRoot, id: 'sess-good' } }, { header: { cwd: badRoot, id: 'sess-bad' } }] },
-        inject: (_deps, fn) => { fn(bctx); },
+        inject: (_deps, fn) => { fn(withAdmission(bctx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -804,7 +814,7 @@ test('W-坏根-2 listable 校验过了但扫描中途抛错的根降级跳过（
         emit() {},
         logger: { info() {} },
         sessions: { list: () => [{ header: { cwd: goodRoot, id: 'sess-good2' } }, { header: { cwd: badRoot2, id: 'sess-bad2' } }] },
-        inject: (_deps, fn) => { fn(cctx); },
+        inject: (_deps, fn) => { fn(withAdmission(cctx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -857,7 +867,7 @@ test('W-坏根-3 定位与建书 allowlist 共用同一套坏根剔除（issue #
         emit() {},
         logger: { info() {} },
         sessions: { list: () => [{ header: { cwd: goodRoot, id: 'sess-good3' } }, { header: { cwd: badRoot3, id: 'sess-bad3' } }] },
-        inject: (_deps, fn) => { fn(wctx); },
+        inject: (_deps, fn) => { fn(withAdmission(wctx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -928,7 +938,7 @@ test('W-坏根-4 瞬时类扫描故障只降级不隔离——存储恢复后下
         emit() {},
         logger: { info() {} },
         sessions: { list: () => [{ header: { cwd: goodRoot, id: 'sess-good4' } }, { header: { cwd: flakyRoot, id: 'sess-flaky' } }] },
-        inject: (_deps, fn) => { fn(dctx); },
+        inject: (_deps, fn) => { fn(withAdmission(dctx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -973,7 +983,7 @@ test('W-坏根-5 诊断行口径与告警行各管各的：stat 合法但不可�
         emit() {},
         logger: { info() {} },
         sessions: { list: () => [{ header: { cwd: goodRoot, id: 'sess-good5' } }, { header: { cwd: badRoot5, id: 'sess-bad5' } }] },
-        inject: (_deps, fn) => { fn(ectx); },
+        inject: (_deps, fn) => { fn(withAdmission(ectx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -1566,7 +1576,7 @@ test('R9 审稿筛选、三路合并与影响清单走通 REST 数据面', async
     const registrations = [];
     const engineCtx = {
         fs: backend, emit() {}, logger: { info() {} },
-        inject: (_deps, fn) => { fn(engineCtx); },
+        inject: (_deps, fn) => { fn(withAdmission(engineCtx)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -2442,7 +2452,7 @@ test('S-5 (#7) allowedHosts 配置域名：Host/Origin 放行；未配置域名�
         fs: makeFakeBackend({ allowWriteRoots: [root], allowReadRoots: [root] }),
         emit() {},
         logger: { info() {} },
-        inject: (_deps, fn) => { fn(ctx7); },
+        inject: (_deps, fn) => { fn(withAdmission(ctx7)); },
         effect: (fn) => { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {}; },
         webServer: { register: (def) => { registrations.push(def); return () => {}; } },
     };
@@ -2477,9 +2487,41 @@ test('S-5 (#7) 默认未配置 allowedHosts：域名 Host 仍 403，消息不带
 test('S-6 (#8) GET /panel-config：主 harness 未配置 → autoOpenPanel:true；fence 之外仍 403', async () => {
     const ok = await drive({ method: 'GET', url: `${PREFIX}/panel-config` });
     assert.equal(ok.statusCode, 200);
-    assert.deepEqual(ok.json.value, { autoOpenPanel: true }, '缺省（未配置键）= true');
+    const v = ok.json.value;
+    assert.equal(v.autoOpenPanel, true, '缺省（未配置键）= true');
+    // 旋钮家底表（lib/knobs.js 单一事实源）随面板配置下发——宿主级旋钮只读展示给设置页。
+    // 未配置宿主 = 全 host 旋钮都未设 current（键被省略），atDefault 全 true。
+    assert.ok(Array.isArray(v.hostKnobs) && v.hostKnobs.length === 11, 'hostKnobs = 11 个宿主级旋钮');
+    for (const k of v.hostKnobs) {
+        assert.equal(k.scope, 'host');
+        assert.equal(k.atDefault, true, '未配置宿主：每个 host 旋钮都在缺省档');
+        assert.equal('current' in k, false, '未设的 host 旋钮 current 键省略（lossless JSON 纪律）');
+    }
+    assert.deepEqual(v.platformOptions, ['qidian', 'fanqie', 'jjwxc', 'qimao', 'feilu'], '平台可选项清单');
     const fenced = await drive({ method: 'GET', url: `${PREFIX}/panel-config`, headers: { host: 'localhost:3080' }, fence: false });
     assert.equal(fenced.statusCode, 403, 'panel-config 走同一 fence，不带 fence 头拒绝');
+});
+
+test('S-hostconfig POST /host-config：面板写回旋钮 → 真实落盘 + 备份 + 后续 GET 回显', async () => {
+    const res = await drive({
+        method: 'POST', url: `${PREFIX}/host-config`,
+        body: { values: { repetitionWindow: 13, 'pacing.brake': 'warning' } },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.json.value.changed.sort(), ['pacing.brake', 'repetitionWindow']);
+    assert.equal(res.json.value.needsRestart, false, 'HMR 覆盖，不需要重启');
+    assert.ok(res.json.value.backup && fs.existsSync(res.json.value.backup), '写前留备份');
+    const text = fs.readFileSync(hostPatchPath, 'utf8');
+    assert.ok(text.includes('repetitionWindow: 13'));
+    assert.ok(text.includes("    pacing:\n      brake: 'warning'"), '点号路径写成嵌套块+单引号串');
+    assert.ok(text.includes('minChapterChars: 10'), 'bundle 必需项写全，不能让插件起不来');
+    assert.ok(text.includes('- id: other'), '别的 patch 条目不动');
+
+    // 非法值：400 且不改盘
+    const before = fs.readFileSync(hostPatchPath, 'utf8');
+    const bad = await drive({ method: 'POST', url: `${PREFIX}/host-config`, body: { values: { quoteStyle: 'nope' } } });
+    assert.equal(bad.statusCode, 400);
+    assert.equal(fs.readFileSync(hostPatchPath, 'utf8'), before);
 });
 
 test('S-8 (#10) GET /engine-diag：服务面探测形状 + fence 收口', async () => {

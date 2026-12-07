@@ -1885,6 +1885,9 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_project', 'preference', { action: 'preference', book: A, preference: '自检用偏好', confirmed: true }],
         ['novel_project', 'platform', { action: 'platform', book: A, platform: 'qidian' }],
         ['novel_project', 'chars', { action: 'chars', book: A, chars: '2500-3500' }],
+        // P1/P4 雪花法：logline 改 + 5 句摘要改（advisory 报告下游细纲对齐，只读不落债）
+        ['novel_project', 'logline_update', { action: 'logline_update', book: A, logline: '一个少年为了复仇踏上了旅程。' }],
+        ['novel_project', 'synopsis_update', { action: 'synopsis_update', book: A, synopsis: '主角：墨\n目标：复仇\n阻碍：旧敌\n代价：失去所爱\n结局：归于平静' }],
         ['novel_project', 'init', { action: 'init', book: '自检副书', genre: '测试' }],
         ['novel_project', 'promise_template', { action: 'promise_template', book: A, force: true }],
         // promise_review 需要模型引擎（本桩缺席）→ 业务性 skip，但必须在覆盖集里

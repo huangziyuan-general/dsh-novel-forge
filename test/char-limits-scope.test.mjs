@@ -133,6 +133,31 @@ test('★ init 时就收集每章字数：落库、回显、status 也带口径'
     assert.deepEqual([st.charMin, st.charMax, st.charSource], [2500, 3500, 'custom'], '概况要回显生效口径——藏在设置里等于没设');
 });
 
+test('★ status 回执带旋钮家底表：当前值 + 是否缺省 + 何时该动 + 在哪改（单一事实源 knobs.js）', async () => {
+    await h.tool('novel_project').execute({ action: 'init', book: '旋钮书', chars: '2500-3500' }, h.exec);
+    const st = await h.tool('novel_project').execute({ action: 'status', book: '旋钮书' }, h.exec);
+    assert.ok(Array.isArray(st.knobs) && st.knobs.length >= 12, 'status 必须带旋钮清单');
+    const byKey = new Map(st.knobs.map((k) => [k.key, k]));
+    // 每个旋钮都要说清「何时该动」与「在哪改」——这是「旋钮成了摆设」解药的两半。
+    for (const k of st.knobs) {
+        assert.equal(typeof k.label, 'string');
+        assert.equal(typeof k.hint, 'string', `${k.key} 缺 hint（何时该动）`);
+        assert.equal(typeof k.where, 'string', `${k.key} 缺 where（在哪改）`);
+    }
+    // 自定义字数落在旋钮里（当前值 + 生效区间 + 出处）
+    const cl = byKey.get('charLimits');
+    assert.equal(cl.current, '2500-3500');
+    assert.equal(cl.source, '本书自定义', 'source 给的是人话出处标签（charConfigSourceLabel），不是 raw key');
+    assert.equal(cl.effective, '2500–3500', 'effective 用 en-dash（knobs.js 口径）');
+    assert.equal(cl.hasValue, true);
+    // preferences 台账读得出条数（空书=0，known:true 而非 unknown）
+    const pref = byKey.get('preferences');
+    assert.equal(pref.known, true, 'status 侧读了台账，应 known:true');
+    assert.equal(pref.hasValue, false, '新书偏好 0 条');
+    // 平台可选项清单恒在
+    assert.ok(Array.isArray(st.platformOptions) && st.platformOptions.length >= 5, 'platformOptions 给可选项');
+});
+
 test('init 的字数写坏了就响亮报错，且不留下半套的书', async () => {
     await assert.rejects(
         () => h.tool('novel_project').execute({ action: 'init', book: '坏区间', chars: '3500-2500' }, h.exec),

@@ -116,5 +116,13 @@ export function initialState() {
 		copiedHandoff: false,
 		// 会话疲劳横幅「开新会话并归档」的两段确认（第一击 arm、第二击才发；换书复位）
 		rotatePending: false,
+		// 宿主级旋钮读数（GET /panel-config，设置页用）：{ autoOpenPanel, hostKnobs[], platformOptions[] }
+		// null = 还没拉到 / 拉取失败——设置页显示「读不到宿主配置」，不臆造默认。
+		panelConfig: null,
+		// 宿主旋钮编辑草稿：{ key: value }，只在设置页用。null=没在改（视图照 panelConfig 回显）。
+		// 保存成功/离开设置页时清空；写回失败保留草稿，不让人白输一遍。
+		hostDraft: null,
+		hostSaving: false,
+		hostSavedAt: 0,       // 最近一次保存成功时间戳：视图显示「已保存，正在重载…」
 	};
 }

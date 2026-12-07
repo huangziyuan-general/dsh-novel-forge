@@ -20,13 +20,22 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
      全量才清删章块」三条保护上漂移；
    - `lib/mcp-standalone.js` / `lib/server-api.js` 的**非宿主通道**（node:fs 后端 / REST 数据面），
      必须自带与宿主同语义的 containment 与版本守卫。
+   - `lib/server-api.js` 经 `lib/host-config.js` **写回宿主 profile patch**
+     （`ctx.get('profileContext').patchPath`，`~/.dsh/cordis.patch.yml`，工作区之外——
+     ctx.fs 的 sandbox 边界够不到宿主配置，与 preset 部署同类：工作区之外的基础设施）。
+     纪律：只有 `POST /host-config` 一条写通道，旋钮白名单 + 类型校验在
+     `lib/host-config.js`（纯函数，node:fs 经 `writeHostConfig({ fs })` 注入，模块自身零 IO）；
+     建模不了的键（`!!js` 表达式/数组/嵌套块/无引号标量）逐字保留原文行、不重写，
+     条目被裹进 `- insert:` 等外层（嵌套形态，宿主序列化形状未知）时**拒写**（fail-loud）；
+     tmp + rename 原子写，写前备份 `.bak-<ts>`（保留 5 份）。禁止把这条口子扩大
+     到书稿/工作区文件——书稿读写仍只准走 `ctx.fs`。
    ⚠️ **宿主 `FileSystem` 接口没有 `mkdir`**（只有 resolve/stat/lstat/readText/readBytes/
    listDir/writeText/writeFile 等），所以**空目录创建不是公开能力**。五个书目录
    （正文/大纲/人物/设定/账本）**随首次写入自动出现**——local 后端在 `writeText`
    内部走 `mkdir(directory, { recursive: true })` 建父目录。因此 `novel_project init`
    只写 `novel.json` 是**正确行为，不是缺陷**；别去造 `.gitkeep` 占位文件，
    也别为了建目录破例用 node:fs。工具描述已按此改口径（1.0.2）。
-2. **纯逻辑与 io 分离**：`lib/{noai,noai-cross,ledger,pacing,gate,versioning,audit,contextpack,contextpack-group,basis,quality-debt,tag-cache,cognition,ledger-core,relations,arcs,paragraphs,paragraph-merge,quotes,json-syntax,outline-overlap,retention,retention-runtime,annotations,extraction,preferences,reader-promises,impact,context-adaptive,library-semantic,voice,continuity,pledges,samples,derive-guard,style-whitelist,quality-trend,outline-continuity,related-chapters,writing-rules,emotion-beat,world-rules,ladders,outline-align,promise-terms,anchor-diff,ledger-flavor,guardrail-seed,xray,goldfinger,rewrite-guard,promise-revisions}.js` 必须保持
+2. **纯逻辑与 io 分离**：`lib/{noai,noai-cross,ledger,pacing,gate,versioning,audit,contextpack,contextpack-group,basis,quality-debt,tag-cache,cognition,ledger-core,relations,arcs,paragraphs,paragraph-merge,quotes,json-syntax,outline-overlap,retention,retention-runtime,annotations,extraction,preferences,reader-promises,impact,context-adaptive,library-semantic,voice,continuity,pledges,samples,derive-guard,style-whitelist,quality-trend,outline-continuity,related-chapters,writing-rules,emotion-beat,world-rules,ladders,outline-align,promise-terms,anchor-diff,ledger-flavor,guardrail-seed,xray,goldfinger,rewrite-guard,promise-revisions,rollback-advice,logline-align}.js` 必须保持
    纯函数（输入输出皆数据），便于 `node --test` 直测；io 只发生在 `lib/fsio.js` 与工具层。
 3. **`output.schema` 与 execute 返回值逐字段一致**（additionalProperties:false），
    新增返回字段必须同步 schema，否则 INVALID_TOOL_OUTPUT。

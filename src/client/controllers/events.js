@@ -1,7 +1,7 @@
 // src/client/controllers/events.js — 动作分发（handleAction）+ 原生事件代理。
 // 从 panel.js 的 createForgeController 拆出：视图发 `data-action`，这里统一路由到各域动作。
 // 跨域动作经 ctx 晚绑定调用（装配完成后回填），因此拆分不引入模块循环 import。
-import { apiFetch } from '../api.js';
+import { apiFetch, fetchPanelConfig, invalidatePanelConfig } from '../api.js';
 import { sameEntryId } from '../../../lib/store.js';
 import { emptyLoreForm } from '../state.js';
 
@@ -15,6 +15,47 @@ export function createEventsController(ctx) {
 	const intentLeave = (pending) => {
 		if (state.draftModified) { state.discardPending = pending; notify(); return false; }
 		return true;
+	};
+
+	/**
+	 * 宿主旋钮保存：草稿里只放**被改过**的键（输入时与主值比对得出）。POST 到服务写回
+	 * profile patch，HMR 自动重载。成功后清草稿 + 重拉 /panel-config，让回显跟上新值；
+	 * 失败保留草稿，错误显示在设置页。process 不重启，所以不需要用户重新登录。
+	 */
+	const saveHostConfig = async () => {
+		const values = state.hostDraft;
+		if (!values || Object.keys(values).length === 0) { state.notice = '没有要保存的改动'; notify(); return; }
+		state.hostSaving = true; state.error = ''; state.notice = ''; notify();
+		try {
+			await apiFetch('/host-config', { method: 'POST', body: JSON.stringify({ values }) });
+			state.hostDraft = null;
+			state.hostSavedAt = Date.now();
+			state.notice = '已写回配置，dsh 正在自动重载（约 2 秒）。';
+			// 回显刷新：清掉 api.js 的单飞缓存，重拉一份新读数。HMR 重载有 ~2s 写稳定窗口，
+			// 稍等再拉，否则可能读到旧 config；失败不覆盖刚才的成功提示。
+			setTimeout(() => {
+				invalidatePanelConfig(); // 不清缓存的话拿到的还是写回前的旧值
+				void fetchPanelConfig().then((cfg) => { state.panelConfig = cfg ?? null; notify(); }).catch(() => {});
+			}, 2500);
+		} catch (error) {
+			state.error = `保存宿主设置失败：${error.message}`;
+		} finally {
+			state.hostSaving = false; notify();
+		}
+	};
+
+	/** 硬重启命令兜底：按钮复制命令，不自动执行（面板跑在 dsh 里，自杀式重启不可控）。 */
+	const copyRestartCommand = async () => {
+		// 不写死 profile 名：宿主可能用 --profile 或 DSH_PROFILE 启动，猜错等于把用户
+		// 带进另一个 profile。命令保持通用，尾注提醒补原参数。
+		const cmd = 'pkill -f "dsh.*web" && dsh web   # 若用 --profile 启动，补上原来的 --profile 参数';
+		try {
+			await navigator.clipboard.writeText(cmd);
+			state.notice = '硬重启命令已复制，粘贴到终端执行。';
+		} catch {
+			state.error = `复制失败，请手动执行：${cmd}`;
+		}
+		notify();
 	};
 
 	const handleAction = async (action, target) => {
@@ -151,7 +192,10 @@ export function createEventsController(ctx) {
 				await ctx.loadLoreEntries(state.selected || 'default'); break;
 			case 'back-from-lore':
 			case 'back-from-settings': state.view = state.selected ? 'detail' : 'projects'; notify(); break;
-			case 'goto-settings': state.view = 'settings'; notify(); break;
+			case 'goto-settings': state.view = 'settings'; state.hostDraft = null; notify(); break;
+			case 'save-host-config': await saveHostConfig(); break;
+			case 'reset-host-config': state.hostDraft = null; notify(); break;
+			case 'copy-restart-cmd': await copyRestartCommand(); break;
 			case 'write': await ctx.writeSingleChapter(); break;
 			case 'polish': await ctx.runRevision('polish'); break;
 			case 'review-options': await ctx.loadReviewIssues(); break;
@@ -294,8 +338,34 @@ export function createEventsController(ctx) {
 		const actionEl = e.target?.closest?.('[data-action]');
 		if (actionEl) { e.preventDefault(); e.stopPropagation(); void handleAction(actionEl.dataset.action, actionEl); }
 	};
+	/**
+	 * 宿主旋钮输入：data-field="host-<key>"。只记录被改过的键到 hostDraft；
+	 * 与当前回显值相同就从草稿里删掉（脏标记精确，不误报"有改动"）。
+	 * input 与 change 两条代理都调它——浏览器对 checkbox 的事件派发不一致。
+	 */
+	const onHostField = (e) => {
+		const field = e.target?.dataset?.field;
+		if (!field?.startsWith('host-') || field === 'host-save') return false;
+		const key = field.slice(5);
+		const knob = (state.panelConfig?.hostKnobs ?? []).find((k) => k.key === key);
+		if (!knob) return true;
+		let value;
+		if (knob.type === 'bool') value = e.target.checked === true;
+		else if (knob.type === 'int') {
+			const n = Number(e.target.value);
+			if (e.target.value === '' || !Number.isInteger(n)) return true; // 边输边跳过中间态
+			value = n;
+		} else value = e.target.value;
+		const original = knob.current;
+		const draft = { ...(state.hostDraft ?? {}) };
+		if (value === original) delete draft[key]; else draft[key] = value;
+		state.hostDraft = draft; notify();
+		return true;
+	};
+
 	const onInput = (e) => {
 		const field = e.target?.dataset?.field;
+		if (onHostField(e)) return;
 		// 书名输入是非受控的（defaultValue）：每键只记值不重渲染——
 		// 「创建中…」那一下的 notify 由 create 自己负责（每键全列表重渲染白烧）。
 		if (field === 'title') { state.title = e.target.value; }
@@ -350,6 +420,7 @@ export function createEventsController(ctx) {
 	};
 	const onChangeEvent = (e) => {
 		const field = e.target?.dataset?.field;
+		if (onHostField(e)) return;
 		if (field === 'lore-always') state.loreForm.alwaysActive = e.target.checked;
 		else if (field === 'batch-concurrency') state.batchConcurrency = e.target.value;
 		else if (field === 'batch-force') state.batchForce = e.target.checked === true;

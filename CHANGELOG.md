@@ -1,6 +1,26 @@
 # Changelog
 
-## 未发布
+## v1.15.0 (2026-12-07)
+
+- 新增：**可控旋钮家底表 `lib/knobs.js`（纯函数，单一事实源）**——可控项此前「没人知道存在、知道也不知道何时该改」，现把 host/书两层旋钮的「作用域 + 人话名 + 何时该动 + 在哪改」收成 `KNOB_CATALOG`，`readKnobs()` 统一算「当前值 / 是否缺省 / 有没有值」，三处消费同一份不再抄第二份：`GET /panel-config` 下发 `hostKnobs` + `platformOptions`（设置页渲染宿主级可调项）、`novel_project status` 回执带 `knobs`（查设置的第一站；preferences 从台账读条数、读不出标 unknown 不当 0）、字数类机审文案挂 `CHAR_PIN`（卡线/超限时指路到字数区间旋钮）。host 缺省值表 `HOST_DEFAULTS` 与 `lib/index.js` 的 zod 默认由测试逐项对钉（`requireHuman*` 两键不在 schema，按豁免名单核「schema 侧 undefined + 家底表 false」）。
+
+- 改进：**设置页数据驱动重做**——宿主旋钮改读 `/panel-config` 下发的家底表读数，按 group 分节（人工闸门 / 检测口径 / 可选引擎，未知组归「其他」防新增旋钮静默消失）、单列三行（名称+值 / 何时该动 / 在哪改）；全局页不再摆书级设置——每章字数 / 投放平台 / 本书偏好属于单本书，改给一句去向指引，当前值在书详情页与 `status` 回执里看；设置页与自动打开闸共用同一份 `/panel-config` 请求（`fetchPanelConfig` 单飞：成功缓存、失败清缓存由各自降级，互不拖挂），预览页同源取数。
+
+- 文档：README 通病全表中英同步为各 22 条（补对白机械度 / 书级写法规则进提交链 / 无效重写 / 硬债结算等条目，声明行数与实数一致）；配置表补 `requireHumanApprove` / `requireHumanProject` 两行；边界说明补「写法规则 / 对白机械度是确定性词面匹配，不是语义判读」。
+
+- 新增：**一句话立意放大链（雪花法第 1-2 层）**——`lib/logline-align.js`（纯函数，advisory 不进门禁）从 logline / 五句摘要抽字面锚点，两种输入形态都认：「主角：…/目标：…」键值行与散文动词族，两路取并集（此前键值行过散文解析恒抽空，规范摘要整层空转）。对照**已批准细纲**报零字面落点，三处消费同一实现（logline+synopsis 并集锚点）：`novel_outline approve` 的 note 单章提示、`novel_project logline_update / synopsis_update` 改立意后回执点名零落点的章（未 approve 的细纲不扫）、`check --fullscan` 回执带 `loglineAlignment` 全书覆盖读数（status 不带——全书逐章读细纲是重操作，只挂 check）。synopsis 随 `init` 落盘（参数描述此前承诺支持但落盘时被静默丢弃，现补传）；写前简报新增「全书方向」段（logline + synopsis，双空整段省略，旧书零回归，推在预算裁剪之外）；更新回执文案对两条通道统一为中性「立意已更新」。
+
+- 新增：**场景三要素与角色弧（雪花法第 3-4 层）**——`novel_scene save` 支持 `goal / conflict / outcome`（进简报「场景契约」段当本场骨架；缺项 warn 提示不拒稿，渲染过隐藏人物擦除；纳入契约指纹——改三要素才算「真改了」可解熔断）；`novel_character save` 新增 `arc` 参数，一句话「目标→变化→结局」自动登记 arcs 台账（dimension=角色弧；基线章号取本书当前已写最大章——存量书登记一条弧就触发假停滞债的口子堵掉）；`novel_write_chapter` 场景元注「拍:」与「beat:」双写法同认。能力边界：这两层是**登记+注入级**（进简报/台账，缺项有 warn），尚无「正文是否落实三要素 / 弧是否兑现」的判定——语义判定误报高，留给 advisory 与人。
+
+- 新增：**熔断定向回退建议（`lib/rollback-advice.js`，纯函数）**——修复轮烧完仍被拒时，把拒因码分类落到「改哪份文档、哪一段、按什么顺序」，按大纲卷段列出受影响章节（同卷已写章 + 后续章衔接依赖），随批量起草的失败回执给出。只出建议：不改任何东西、不自动放行；未知拒因落通用建议，不静默消失。
+
+- 修复：**雪花法放大链评审圆桌（2026-12-07）收敛项**——① `novel_outline approve` 的单章 logline advisory 此前只解析 logline 不吃 synopsis（与 check/update 两条消费路的并集口径不一致）：「logline 短、摘要规范」的书在批准关口整层静默空转，现 `loglineOutlineCheck` 接受 `synopsis` 走 `loglineAnchors` 并集，synopsis 为空时行为逐字不变；② 锚点停用词表扩充高频功能词 gram（「时候/之间/却被/然而」等）——噪声锚点在「命中任一即在轨」的 OR 判据下系统性压低 drift 检出率，报告恒「在轨」；③ `logline_update` 回执在本书已写 synopsis 时点名「摘要还是旧立意的放大，请同步改写」，防简报里新旧立意并存；④ `rollbackAdvice` 的 hidden 泄底路由提到泛化 audit 兜底之前（防御未来聚合拒因码被吞，当前内容门禁 code 不含 audit 字样，非在修 bug）；⑤ `loglineOutlineCheck` 不可适用路径补 `ok:false`（形状统一，消费方守卫不依赖它）。
+
+- 新增：**宿主旋钮面板直改（`POST /host-config`）**——`lib/host-config.js` 按行定位 profile patch 里本插件条目、只替换它的 config 块，`!!js` 表达式 / 数组 / 嵌套块 / 注释逐字保留（不做整文件 YAML 往返，防洗掉用户手写资产）；条目被裹进 `- insert:` 等嵌套形态时拒写点名（fail-loud），不赌宿主序列化形状；tmp + rename 原子写、写前备份保留 5 份；旋钮白名单 + 类型校验在纯函数层，IO 注入。`/panel-config` 下发 `hostConfigWritable`（宿主 profileContext 缺席 → false，设置页隐藏保存按钮，不显示点了才报错的旋钮）。写回目标是宿主 profile patch（工作区之外的基础设施，AGENTS.md 不变量 1 登记的 node:fs 例外）。
+
+- 修复：**面板 REST 接入宿主准入闸（`connection.requestRejection`，0.2.3+ 为 `connection.admit`）**——fence 头写死在面板 JS、不是秘密，本机任意进程带该头即可调用写书稿 / 改宿主配置的端点（插件自有 Host/Origin 白名单只挡跨站）。现每个请求在自家检查之后交由宿主判定浏览器会话：缺会话 → 401 `UNAUTHORIZED`；宿主不认 Host → 403 `FORBIDDEN_BY_HOST`；宿主未提供 `connection` 服务（dsh < 0.2.2）→ 503 `ADMISSION_UNAVAILABLE`（fail-closed，不裸奔）。自家 Host/Origin/fence 检查保留为纵深防御（错误文案与顺序不变）；经自有域名访问需同时配置 `allowedHosts` 与宿主 `--trusted-host`（README 中英同步）。
+
+## v1.14.0 (2026-12-05)
 
 - 修复：**提案应用回执补传写法规则台账**（`lib/proposals.js` 的 content-gate 调用此前漏传 `writingRules`，forbidden 命中在「应用」回执里静默——现与写章门禁同源；坏台账按空台账降级，不因台账异常丢掉整个 notice）；**init 写法规则种子严格化为「只补空书」**（文件缺失 / 空文件（软删残留）/ 空数组残留才落种，损坏或非数组的既有台账不再被种子覆盖——此前 catch 兜底会把手编现场抹掉）。同步清掉三处过时口径（`writing-rules.js` 头注释与 `RULE_TYPES` 注释、`novel_style` 回执里的「命中只报不拦 / report-only」——⑭维已进提交链拒稿）、摘掉种子里永远匹配不上的字面省略号词形、清洗源码注释里的书名（发行面隐私，同 1.0.0 清洗标准）。
 

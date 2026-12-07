@@ -105,3 +105,26 @@ export async function apiFetch(path, init) {
 	}
 	return payload.value;
 }
+
+// ── /panel-config 单飞：自动打开闸与设置页共用一份 ──────────────────────────
+// 同一页面里这个端点会被拉两次（apply 的自动打开闸、面板挂载后的设置页读数），
+// 拿的是同一份页面存活期不变的宿主配置——成功结果缓存复用，失败清缓存让下一位
+// 调用者重试；两处各自处理降级（闸 fail-open、设置页显示「读不到宿主配置」），
+// 互不拖挂。
+let panelConfigInflight = null;
+
+/** 清掉 /panel-config 缓存：宿主配置写回后必须调，否则回显还是旧值。 */
+export function invalidatePanelConfig() {
+	panelConfigInflight = null;
+}
+
+/** GET /panel-config（返回 value；失败抛错，调用方各自降级）。进程内共享同一份在途/已成结果。 */
+export function fetchPanelConfig() {
+	if (!panelConfigInflight) {
+		panelConfigInflight = apiFetch('/panel-config', { timeoutMs: 2000 }).catch((error) => {
+			panelConfigInflight = null; // 失败不缓存：下一位调用者（如面板挂载）可以重试
+			throw error;
+		});
+	}
+	return panelConfigInflight;
+}
