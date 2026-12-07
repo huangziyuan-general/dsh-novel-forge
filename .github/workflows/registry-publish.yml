@@ -45,8 +45,37 @@ jobs:
           jq --arg v "$version" '.version = $v | .packages[0].version = $v' server.json > server.json.tmp
           mv server.json.tmp server.json
 
+      - name: Wait for npm version to appear
+        # tag push 会先于 npm publish 发生（发版顺序：push tag → gh release → npm publish），
+        # MCP Registry 校验包时会现查 npm——版本还没睡醒就 404（v1.15.0 真发生）。
+        # 有界轮询，等不到才是真故障。
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          for i in $(seq 1 60); do
+            if npm view "dsh-novel-forge@${version}" version >/dev/null 2>&1; then
+              echo "npm has dsh-novel-forge@${version}"
+              exit 0
+            fi
+            echo "waiting for npm dsh-novel-forge@${version} (${i}/60)..."
+            sleep 10
+          done
+          echo "::error::dsh-novel-forge@${version} not found on npm after 10 minutes"
+          exit 1
+
       - name: Authenticate to MCP Registry
         run: ./mcp-publisher login github-oidc
 
       - name: Publish server to MCP Registry
-        run: ./mcp-publisher publish
+        # npm 可见后 CDN 边缘仍可能短暂不一致，发布侧再退避重试几次。
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 5); do
+            if ./mcp-publisher publish; then
+              exit 0
+            fi
+            echo "publish attempt ${i} failed; retrying in 30s..."
+            sleep 30
+          done
+          echo "::error::MCP Registry publish failed after 5 attempts"
+          exit 1
