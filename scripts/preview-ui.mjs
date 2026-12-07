@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readKnobs, platformOptions } from '../lib/knobs.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -104,7 +105,10 @@ reactNote = reactInline
 	: '⚠️ React 未内联，打开预览页需要联网';
 
 // ── ③ mock 数据（只为了填满版面；结构与 lib/server-api.js 的返回一致）──────
+// 宿主旋钮从单一事实源算（与 /panel-config 同构）——预览里别抄第二份文案，
+// 否则设置页在这页上永远显示「读不到宿主配置」，验证不到真实布局。
 const MOCK = {
+	panelConfig: { autoOpenPanel: true, hostKnobs: readKnobs({}, null, {}).filter((k) => k.scope === 'host'), platformOptions: platformOptions() },
 	session: 'preview-session',
 	projects: [
 		{
@@ -373,6 +377,7 @@ const previewFetch = async (url, init) => {
   const q = u.searchParams;
   const json = (payload, status = 200) => ({ status, json: async () => payload });
 
+  if (p === '/panel-config') return json({ ok: true, value: MOCK.panelConfig });
   if (init?.method === 'POST' && /\\/chapters\\/\\d+\\/(polish|proofread)$/.test(p)) {
     await sleep(500);
     if (polishMode === 'blocked') {

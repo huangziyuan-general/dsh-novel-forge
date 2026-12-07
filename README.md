@@ -32,6 +32,7 @@
 ## 它能干什么（30 秒）
 
 - **建书**：`novel_project init` 一句话建书，九阶段状态机引导 立意→设定→人物→大纲→分卷→细纲→正文，缺什么列什么。
+- **雪花法放大链**：一句话立意（logline）→ 五句摘要（synopsis）→ 角色弧三元组（目标→变化→结局）→ 场景三要素（goal/conflict/outcome）→ 细纲 beat 序列——每一层放大都进写前简报，模型动笔前就看见「这本书讲什么、这场要什么、什么在挡、完事变成什么样」。
 - **写章**：`novel_write_chapter` 走多道落盘门禁（机审/账本/内容/细纲契约/熔断），写坏写穿拦在落盘前。
 - **全书体检**：`novel_audit` 零 token 确定性数字——死人复活/账本矛盾/伏笔逾期/章号缺口一次列全。
 - **平台审稿**：`novel_audit platform` 五张平台表（起点/番茄/晋江/七猫/飞卢），敏感自查七类带行号改法。
@@ -88,7 +89,7 @@
 
 ## AI 写作通病与硬约束
 
-AI 长篇写作的通病不是玄学，每一个都有对应的工程解法。先给最痛的 5 条，完整 23 条全表在下面折叠区：
+AI 长篇写作的通病不是玄学，每一个都有对应的工程解法。先给最痛的 5 条，完整 22 条全表在下面折叠区：
 
 | 最痛 | 硬约束 | 落点 |
 | --- | --- | --- |
@@ -99,7 +100,7 @@ AI 长篇写作的通病不是玄学，每一个都有对应的工程解法。�
 | 多角色千人一腔 | 语言基因卡结构化注入，审稿核对禁忌词 | `novel_character voice` |
 
 <details>
-<summary>完整 23 条硬约束全表（含字数/平台审稿/批量起草/会话疲劳等）</summary>
+<summary>完整 22 条硬约束全表（含字数/平台审稿/批量起草/会话疲劳/无效重写等）</summary>
 
 | AI 写作通病 | 本插件的硬约束 | 落点 |
 | --- | --- | --- |
@@ -115,6 +116,10 @@ AI 长篇写作的通病不是玄学，每一个都有对应的工程解法。�
 | 第一章就写不够字数 | 细纲按「场景数 + 拍数」估算本章能写多少（真机 151 章标定），撑不到下限就驳回并点名哪个场景只有一拍；写前简报再给**逐场景字数预算** |
 | 面板改稿绕过门禁 | 面板「💾 保存」与写章**共用同一套判定**（只豁免细纲流程门禁）：短稿/占位符/死人复活/泄底一律 409 并摆出原文，需要时给一次显式「仍要保存（记审计）」 | 面板编辑区 |
 | 同一章反复写不对 | 熔断：同章连续驳回 3 次即**拒写**（不是提醒），改完细纲/契约自动解除 | `novel_write_chapter` |
+| 对白像交接任务/说明书 | 对白机械度检测（⑬维，零 token）：对白量够的章里「语气词密度低 + 对白念规则/格言」同立才判——单章警告、近 3 章 ≥2 章落批次债；处方跟着量出来（加口语毛边/把播报换具体质疑），不判死刑 | `novel_write_chapter` ⑬维 |
+| 低级语病/金句腔反复犯 | 书级写法规则台账（⑭维）：作者登记的「禁用」词面（近义词错配/同义反复/格言套语…）命中 ≥1 进提交链**拒稿**，拒绝理由带修正方向；「风险」成片出警告+批次债。新书 init 自带默认种子，逐书可增删 | `novel_style rules` / ⑭维 |
+| 换版本号但没换稿 | 无效重写观察（同 31 章事故形态）：同章新提交与最新版**实质句子零增零删**（归一化句集比对）→ 报告不拦，点出「改输入不是重写采样」；正常改稿不误伤 | `novel_write_chapter` / `novel_propose` |
+| force 放行后机器惯性接着闯 | 硬债结算关：「本该拒稿、被 force 放行」记成 hard 债——机器通道（模型/批量）有未结 hard 债时提交被确定性拦下；人工通道只置顶复核清单（放行留痕不锁死） | `novel_write_chapter` |
 | 不合平台口味 | 平台审稿五张表：起点看结构/章末钩子/移动端段长，番茄看前 1000 字爽点/打脸/憋屈时长，晋江看字数足额/开篇忌虐，七猫看强情绪快节奏/章末钩子，飞卢看极快节奏/金手指前置/爽点密度 | `novel_audit platform` |
 | 踩平台红线 | 敏感自查七类，命中给行号与改法 | `novel_audit censor` |
 | 内部工序占满主对话 | 旁路直调：润色/校对/打标/起草走独立流，不占主对话、不写会话记录；结果只出提案 | `lib/engine.js` |
@@ -206,15 +211,17 @@ dsh plugin --profile web add link:/path/to/dsh-novel-forge
 
 ```text
 novel_project init → novel_project phase（看九阶段看板，按提示补齐入场条件）
-→ novel_outline save_book → novel_character save（建语言基因卡）
+→ novel_project synopsis_update（5 句摘要：主角/目标/阻碍/代价/结局——logline 的放大，进简报「全书方向」段）
+→ novel_outline save_book → novel_character save（建语言基因卡 + 角色弧三元组 arc）
 → novel_worldbook add（固化核心设定）→ novel_project phase stage:outline/volume（分卷）
 → 循环：
-    novel_outline save_chapter + approve
+    novel_outline save_chapter + approve → novel_scene save（场景三要素 goal/conflict/outcome + beat 序列）
     → novel_briefing（拿上下文包；有场景契约就按契约裁剪）
     → 按细纲成稿 → novel_write_chapter（门禁/机审/账本/内容门禁/契约指标/熔断/落盘）
     → novel_noai_scan + novel_audit（证据）→ 你自己（或让模型引用证据）审稿
     → 发书前：novel_audit platform:qidian|fanqie|jjwxc|qimao|feilu + novel_audit censor:true
     → 修订：novel_propose propose → 用户在面板确认 → 生成 v2（旧版永不覆盖）
+    → 立意变了：novel_project logline_update / synopsis_update（advisory 报告**已批准细纲**里哪些零落点）
 ```
 
 ## 面板功能一览
@@ -241,20 +248,20 @@ novel_project init → novel_project phase（看九阶段看板，按提示补�
 
 | 工具 | 职责 | 硬约束 |
 | --- | --- | --- |
-| `novel_project` | init / status / **phase（九阶段看板与入场判定）** / set_stage / repair / check（含**派生面漂移对账**：已写章未进检索索引 / 风格基线落后 / 台账脏行，只报不修） / promise / promise_template / promise_review / preference / platform / chars | 题材模板与偏好存储零 token；`promise_review` 复用 `annotate`，默认复核最近三章、引文逐字核验，只给建议不进门禁；偏好必须经用户明确确认，不能削弱硬约束 |
+| `novel_project` | init / status / **phase（九阶段看板与入场判定）** / set_stage / repair / check（含**派生面漂移对账**：已写章未进检索索引 / 风格基线落后 / 台账脏行，只报不修） / promise / promise_template / promise_review / preference / platform / chars / **logline_update**（改一句话立意，advisory 报告下游细纲对齐） / **synopsis_update**（改 5 句摘要，logline 放大，advisory 同档） | 题材模板与偏好存储零 token；`promise_review` 复用 `annotate`，默认复核最近三章、引文逐字核验，只给建议不进门禁；偏好必须经用户明确确认，不能削弱硬约束；`logline_update` / `synopsis_update` 改立意后自动跑 `loglineCoverage`，**已批准细纲**里零落点的章列在回执里（雪花法放大链反应；未 approve 的细纲不参与扫描） |
 | `novel_outline` | 全书大纲 / 第N章细纲 / **批准**（批准关口预检：细纲点名已死实体 / 关系线过期值 → warning 不拦，拦截语义仍归写章门禁） | 写章门禁的钥匙 |
-| `novel_character` | 人物卡 + **语言基因卡**（voice：句长/逻辑/口头禅/绝不说/小动作/语域，结构化存储） | 写章单独注入成区块；audit voice:true 核对禁忌词 |
+| `novel_character` | 人物卡 + **语言基因卡**（voice：句长/逻辑/口头禅/绝不说/小动作/语域，结构化存储）+ **角色弧三元组**（`arc`：「目标→变化→结局」一句话，自动登记进弧线台账 `dimension=角色弧`，`diagnoseArcStall` 纳入停滞监测——15 章停走落 major 债） | 写章单独注入成区块；audit voice:true 核对禁忌词；`arc` 不填 = 不登记（旧行为零回归） |
 | `novel_worldbook` | 世界书条目（add/update/list/remove + import/export）+ **世界规则台账**（`rules`/`rules_add`/`rules_remove`/`rules_check`：设定域 × 冲突优先级「史实锚点/架空改造/史实优先·架空优先·均衡」） | 设定只认这里；update 保 id；缺触发词不再报错——先抽本书已知实体名，抽不到转常驻并给可见警告；**双键门槛**（`selective:true` + `secondaryKeywords`）：主键与次级键同时在场才注入，压掉大设定整串泛词的单词误激活；世界规则按书隔离、report-only 不拦（rules_check 对正文确定性点名，拦的语义归内容门禁），口径进写前简报「世界设定纪律」段 |
-| `novel_scene` | 场景契约（save/get/list/delete）：本章场景/出场人物/**隐藏人物**/世界书白名单/禁项 | 隐藏人物档案不进上下文且正文不许出现其名；契约外人物不注入（省 token） |
-| `novel_briefing` | 写前上下文包（细纲→承诺书→**场景契约**→人物卡→**语言基因卡**→账本→**叙事契约**→伏笔→世界书→上章结尾→锚段→**写作样稿**（表达校准，按章号轮转取段）→**写法规则（本书纪律）**→**相关历史章节**（四维台账反查该回读的旧章，带推荐理由）→**本章情感弧线**（写前规划的情感形状）→**世界设定纪律**（设定域×冲突优先级）→**进度阶梯（该走没走）**（书级进度线逾期/停滞点名）） | 一致性供给侧；按契约裁剪 cast 与世界书 |
-| `novel_write_chapter` | 写章落盘 | 门禁→机审→账本→**内容门禁（死人复活/欠账未还开新钩/隐藏人物泄底/未知补齐/成稿缺陷四连…）**→**细纲契约指标**→版本化；与同章细纲长段逐字重合只告警并记 minor 债，场景摘要和显式原话段豁免 |
+| `novel_scene` | 场景契约（save/get/list/delete）：本章场景/出场人物/**隐藏人物**/世界书白名单/禁项/**场景三要素**（`goal/conflict/outcome`：目标/冲突/结局，写进写前简报当「这场有没有事发生」的结构锚——雪花法第 6 层） | 隐藏人物档案不进上下文且正文不许出现其名；契约外人物不注入（省 token）；三要素缺项时 save 出 warning（不拒稿），补齐后简报「本章场景骨架」段自动注入 |
+| `novel_briefing` | 写前上下文包（细纲→承诺书→**场景契约（含三要素骨架）**→人物卡→**语言基因卡**→账本→伏笔→世界书→上章结尾→锚段→**全书方向（logline + synopsis）**→**叙事契约**（本章到期与在途）→**写作样稿**（表达校准，按章号轮转取段）→**写法规则（本书纪律）**→**相关历史章节**（四维台账反查该回读的旧章，带推荐理由）→**本章情感弧线**（写前规划的情感形状）→**世界设定纪律**（设定域×冲突优先级）→**进度阶梯（该走没走）**（书级进度线逾期/停滞点名）） | 一致性供给侧；按契约裁剪 cast 与世界书；「全书方向」在上下文包核心段与「本章字数目标」**之后**注入（推在预算裁剪之外，不被挤掉）；logline/synopsis 为空时该段整段省略（旧书零回归） |
+| `novel_write_chapter` | 写章落盘 | 门禁→机审→账本→**内容门禁（死人复活/欠账未还开新钩/隐藏人物泄底/未知补齐/成稿缺陷/**书级写法规则**：作者登记台账里「禁用」词面命中≥1 即拒稿，拒绝理由带修正方向；「风险」成片出警告；「鼓励」只走简报）**→**对白机械度**（对白像说明书/零摩擦念规则：单章警告，近 3 章 ≥2 章落批次债）→**细纲契约指标**→版本化；与同章细纲长段逐字重合只告警并记 minor 债；**无效重写观察**（同章重存实质句子零增零删 → 报告不拦）；**硬债结算关**：有未结「force 放行硬门禁」债时，机器通道（模型/批量）提交被确定性拦下，人工通道只列复核清单 |
 | `novel_ledger` | 事实账本（含 note）+ **时点推演**（`status_at` 第 n 章快照 / `timeline` 演化线）+ 伏笔埋/收/改期 + **回收证据校验** + 认知账本 + **叙事契约**（pledge/deadline/secret）+ **写作样稿库**（sample_* 六动作）+ **情感节拍卡**（`beat_set`/`beat_list`：写前规划本章情感弧线「整体弧线 + 场景目标/情感基调/读者感受/角色变化」）+ **进度阶梯台账**（`ladder_add`/`ladder_reach`/`ladder_check`/`ladder_remove`/`ladder_list`：书级「随进度演进的线」，规划式先排后验） | 同章改值拒绝；章号超前拒绝；超期伏笔告警；回收章必须已写且正文命中关键词（force 记审计）；契约到期未兑现写章时点名，broken 且仍有到期伏笔未还 → 拒绝落盘；补录不改历史；认知倒退显形；情感节拍一章一张卡（同章覆盖、空卡删除）；进度阶梯逾期/停滞以计划线为钟（刚达标下一格在窗口内不误报、从未登记实绩不算停滞），实绩必须落在已写章节，写前简报带出「进度阶梯（该走没走）」段 |
 | `novel_relation` | 关系账本：人物/组织**之间**的关系状态线（盟友/仇敌/师徒/信任度…）：`update` 登记推进 / `query` 当前值 / `status_at` 时点推演 / `timeline` 演化线 | (A,B) 与 (B,A) 自动归一同一对；同章同对同维度改值=冲突拒绝；正文仍按旧值写 → 内容门禁每章 warning |
 | `novel_arc` | 弧线账本：单人物**维度**随章推进（成长/无畏/信任度/嫌疑度…）：`update` 登记推进 / `query` 当前读数 / `status_at` 时点 / `diagnose` 全书停走诊断 | `stalled`（≥15 章未推进）命中时写章链自动落 major 质量债；`no-move`（全书≥20章只推进过一次）warning；零 token 纯函数 |
 | `novel_quality` | 书级质量债：`view` 看欠了多少账 / 最重是哪章 / 现在该不该继续写，并给**质量趋势**（逐章 noai 分/覆盖率/债档序列 + 方向与风险旗标——这本书在变好还是变差）；`settle` 结清某章的债 | 三级口径（minor 质量债 / major 需重规划 / hard 硬门禁放行）；局部瑕疵不阻塞全书，硬门禁放行必须回头核对；趋势零 token 现算（审计/索引/债表既有数据，不新写盘） |
 | `novel_noai_scan` | 八维去 AI 味扫描 + **句式腔调判据**（微动作补语成片/音量反差腔/否定排比/预告式收尾，report-only 不进八维分）+ **书级写法规则计数**（`bookRules` 段，确定性计数不进八维分） | 纯本地零费用；扫描前自动应用本书文风白名单（`novel_style whitelist` 登记的「这是我，别拦」写法） |
 | `novel_audit` | 确定性章节审计 + 契约指标 + `continuity` 全书一致性 + `voice` 语言基因核对 + `platform` **起点/番茄/晋江/七猫/飞卢五平台审稿** + `censor` **敏感自查七类** | 机审证据；平台体检表给出可执行改法 |
-| `novel_style` | 文笔六维基线（μ±σ 带）+ **氛围光谱 12 轴**：build 建基线 / check 对照（含主导氛围漂移）；`whitelist` / `whitelist_add` / `whitelist_remove` 管理**本书文风白名单**（作者登记的「这是我，别拦」字面串，去 AI 味扫描前掩码）；`rules` / `rules_add` / `rules_remove` 管理**书级写法规则台账**（「禁止/风险/鼓励」三态规则：noai 扫描确定性计数 report-only，修正方向进写章简报当写作纪律位） | 纯本地零费用；只报数不贴标签；白名单/写法规则均按书隔离、逐字匹配，只影响 AI 味证据面与简报注入，不产生门禁 |
+| `novel_style` | 文笔六维基线（μ±σ 带）+ **氛围光谱 12 轴**：build 建基线 / check 对照（含主导氛围漂移）；`whitelist` / `whitelist_add` / `whitelist_remove` 管理**本书文风白名单**（作者登记的「这是我，别拦」字面串，去 AI 味扫描前掩码）；`rules` / `rules_add` / `rules_remove` 管理**书级写法规则台账**（「禁止/风险/鼓励」三态：禁用词面命中 ≥1 进**写章提交链拒稿**（force 可放行并记审计+硬债），风险成片出警告+批次债，鼓励只进简报推荐位——台账空时整维静默，旧书零回归；新书 `novel_project init` 自动落一份默认种子台账，可删可改） | 纯本地零费用；只报数不贴标签；白名单按书隔离、逐字匹配，只影响 AI 味证据面与简报注入（不产生门禁）；写法规则是本书纪律位——命中判据是确定性词面匹配，拦的是「你登记过的那串字」，不是它理解的语言 |
 | `novel_propose` | 提案 / 列表 | 修订走提案，用户在面板应用；旧版永不覆盖 |
 | `novel_import` | 本地书籍导入（preview/import/**backfill 门禁回补**；file 支持 `.md`/`.txt`/`.docx`——docx 按 Word 标题样式与「第N章」规则切分） | 纯函数切分章节；建书+版本化落盘；docx 走 `readBytes` 字节通道（文本通道会解坏二进制），拒 zip64、48MB 解压上限 |
 | `novel_export` | 导出整本（md/txt + stats） | 按版本顺序拼装，写 `导出/` |
@@ -319,11 +326,13 @@ novel_project init → novel_project phase（看九阶段看板，按提示补�
 | scanTopK | 8 | 扫描报告每维最多列出的问题数 |
 | repetitionWindow | 10 | 跨章重复检测的滑动窗口（与前 N 章比对） |
 | skipPresetDeploy | false | 跳过预设部署 |
+| requireHumanApprove | false | **闸门收紧 B**：开=细纲批准只剩人工通道（面板/REST），模型工具面 `novel_outline approve` 与导入补批直接拒绝；关（默认）时行为不变 |
+| requireHumanProject | false | **闸门收紧 C**：开=项目面四类松动入口只剩人工通道（阶段重置/九阶段 force 越级/承诺书模板覆盖/伏笔回收 force），模型面拒绝、REST 人通道恒可用 |
 | engine.channels.\* | 继承当前路由 | 旁路通道（polish/proofread/annotate/expand/draft/ledger/consistency）按通道覆盖；长文通道（polish/proofread/draft）`timeoutMs` 默认 600000，短任务通道（annotate/expand/ledger）默认 512 tok（ledger 超时 120s；consistency 2048 tok / 120s，仅 `consistencyReview.enabled` 开启时调用） |
 | engine.channels.\*.maxTokens | 0 | 0＝不传，继承宿主按模型校准的上限（推荐保持默认）；显式设小会被推理模型的思考+整章重写烧穿（报 `OUTPUT_TRUNCATED`） |
 | engine.retries | 2 | 旁路调用的指数退避重试次数 |
 | engine.attachSession | false | 旁路流是否写进会话记录；默认不写（这才是"不占主对话"） |
-| allowedHosts | [] | 面板 API 的额外本机白名单：裸主机名数组（不带端口，大小写不敏感，Origin 共用同一集合）；默认空 = 只许 localhost/127.0.0.1/[::1]，与未配置逐字相同；拒通配符 |
+| allowedHosts | [] | 面板 API 的额外本机白名单：裸主机名数组（不带端口，大小写不敏感，Origin 共用同一集合）；默认空 = 只许 localhost/127.0.0.1/[::1]，与未配置逐字相同；拒通配符。经域名访问还需宿主 `--trusted-host`（v1.14.1 起 REST 由宿主准入把关） |
 | autoOpenPanel | true | 打开 DSH web 时自动展开锻炉 tab；false 只关自动弹出，tab 仍常驻 |
 | search.autoAnnotate | true | 写章落盘后自动给本章新块补语义标签（后台执行，封顶 4 块）；false 整体关掉 |
 | ledgerExtract.enabled | false | 批量起草后**自动抽取账本行**（盲区强方案）：每章落盘后后台抽「正文里确实发生的状态变化」→ 证据双校验 → 落 pending 事实行，并把该章 `batch-no-ledger` 债自动换成 `ledger-pending`（待你复核）；关了走 lite（只记 `batch-no-ledger` major 债、零模型成本） |
@@ -351,7 +360,8 @@ novel_project init → novel_project phase（看九阶段看板，按提示补�
 | 细纲覆盖率 0% 但场景写了 | 覆盖率按细纲「必写场景」标题词面匹配（启发式），把场景标题措辞对齐细纲条目即可 |
 | 「一键写章」按钮 501 | 设计如此：写章要走 briefing + 多道落盘门禁，只能在会话里做 |
 | 「继续上次批量」报 409 `BATCH_RUNNING` | 上次批量可能还在跑：等它结束，或启动已超过 10 分钟再续（防双跑守卫；web 重启残留的检查点超时后自动放行） |
-| 面板报 403 `FORBIDDEN_HOST` | 访问地址不是本机（用了局域网 IP 或域名）——面板 API 只限 localhost/127.0.0.1/[::1]，用本机地址打开 DSH web（安全模型见「已知边界」）。经自有域名访问：在插件配置 `allowedHosts` 数组里加入你的裸主机名（如 `"forge.example.cn"`，不带端口，大小写不敏感；Origin 共用同一集合；默认空 = 只许本机）。SSH 隧道/换端口始终免配置 |
+| 面板报 403 `FORBIDDEN_HOST` | 访问地址不是本机（用了局域网 IP 或域名）——插件 API 只限 localhost/127.0.0.1/[::1]，用本机地址打开 DSH web（安全模型见「已知边界」）。经自有域名访问要两处同时放行：插件配置 `allowedHosts` 加裸主机名（如 `"forge.example.cn"`，不带端口，大小写不敏感；默认空 = 只许本机）**并且**宿主启动加 `--trusted-host <host[:port]>`。SSH 隧道/换端口始终免配置 |
+| 面板报 401 `UNAUTHORIZED` / 403 `FORBIDDEN_BY_HOST` | 请求没带宿主认证的浏览器会话（v1.14.1 起 REST 由宿主准入把关）：用 `dsh web` 打印的带 token 地址打开面板即可铸 cookie；`FORBIDDEN_BY_HOST` = 宿主不认这个 Host，按上一行补 `--trusted-host` |
 | 面板 tab 每次加载都自动弹开 | 设计如此（锻炉是右侧栏常驻 tab）。不想要自动打开：插件配置 `autoOpenPanel: false`——tab 仍在右侧栏，只是不再自动弹出；配置读取失败按 true 兜底（自动打开是锦上添花，不被服务可用性绑架） |
 | 列表里少了一本书，console 有「扫描根不可读」warn | 某个工作区根被 `readdir` 拒了（SELinux/chmod 000/挂载点抖动），本进程已把它剔除——检查该目录的读权限，而不是排查插件。权限类（EACCES/EPERM）会被持续剔除到进程重启；存储抖动类（EIO/EBUSY）下一请求自动重验恢复；目录被删（ENOENT）要等宿主重建该工作区 |
 | 写到几十章后整轮报 400 `CONTEXT_WINDOW_EXCEEDED` / 模型 token 超限 | 会话历史只增不减：每章草稿全文（tool call + 回执两份）+ 每章简报包 + 各类回执全留在历史里（真机实证 42 章 ≈ 49 万 input tokens）。**书没坏**——面板点「创建新会话并交接」（或复制交接摘要开新会话）直接续写下一章；原会话不要重试。疲劳横幅与写章回执会按体量估算提前硬警告（默认按 256k 预算的 60% 判死；估算偏保守，实际历史只会更大） |
@@ -373,10 +383,11 @@ node scripts/demo.mjs   # 端到端演示：init→细纲→写章→账本→�
 
 ## 已知边界
 
-- **面板 REST 只限本机访问**（安全模型，2026-10-09 起）：API 靠两条浏览器不可伪造的防线——`x-dsh-novel-forge` fence 头挡普通跨域，`Host`/`Origin` 白名单（`localhost`/`127.0.0.1`/`[::1]`）挡 DNS rebinding。代价是**本机限定**：换端口没问题（端口不在校验范围），SSH 隧道没问题（Host 仍是 127.0.0.1），但若把 DSH web 暴露到局域网用别的机器访问，锻炉面板的 API 会 403（`FORBIDDEN_HOST`）。fence 对本机其他进程零防护——这是设计假设（威胁模型是浏览器里的恶意网页，不是本机进程）。需要自有域名时，插件配置 `allowedHosts` 可显式追加主机名（issue #7）：**默认空数组 = 行为与未配置前逐字相同**；只有显式配置才放宽，且不收通配符（通配符会把 DNS rebinding 防线整条拆掉，校验直接拒绝）。
+- **面板 REST 由宿主准入把关**（安全模型，v1.14.1 起）：API 先过插件自有两道防线——`x-dsh-novel-forge` fence 头挡普通跨域，`Host`/`Origin` 白名单（`localhost`/`127.0.0.1`/`[::1]`）挡 DNS rebinding；随后交给宿主判定**浏览器会话**（`connection.requestRejection`，0.2.3+ 为 `connection.admit`，与 DSH 自身 `/api` 同口径）。因此请求须携带用 `dsh web` 打印的带 token 地址登录后拿到的会话 cookie——**本机其他进程仅凭 fence 头不再能调用写端点**。宿主不提供准入服务（dsh < 0.2.2）时面板 API 一律 503（fail-closed，宁可不开也不裸奔）。换端口/SSH 隧道仍免配置；经自有域名访问要两处同时放行：插件配置 `allowedHosts` 加入裸主机名（issue #7；默认空数组 = 行为逐字不变，不收通配符），**并且**宿主启动加 `--trusted-host <host[:port]>`（否则宿主闸返回 403 `FORBIDDEN_BY_HOST`）。
 - **REST 请求错误明确分流**：非法 JSON 返回 `400 BAD_BODY`，请求体超过 4 MiB 返回 `413 BODY_TOO_LARGE`；真正的服务/IO 异常才回 `500 IO_FAILURE`，调用方可按错误码重试或修正请求。
 - **导入素材先自查一遍**（提示注入）：`novel_import` / `novel_library` 吃进的外部文本会进检索索引与续写上下文，文本里内嵌的指令性文字可能操纵写作模型。既有缓解：检索语料硬编码隔离（外部素材永远进不了本书语料 `project` 桶）、全部写路径过工具门禁——最坏后果是内容污染，不是文件系统逃逸；但素材本身请先过目再导入。
 - 去 AI 味词库与阈值是**启发式**，只能抓显性病，不承诺"根治"——结构性指标（节奏方差/信息稀释）是它比纯词库强的地方。
+- **写法规则/对白机械度是确定性词面匹配，不是语义判读**：拦的是你在台账里登记过的那串字（换个说法就漏），对白因果完整性（"这句的根没立住"）与拟人/精确度这类语义病，词面原理上够不到——靠世界书设定位+认知账本+人审兜。病句发现 → 登记 ⑭ 词面 → 强制拦截，这条闭环需要你喂真书实证。
 - `novel_audit` 只产出确定性证据，「模型审」在会话里进行；旁路引擎只服务内部工序（润色/校对/打标/起草），不改变「审计工具不调模型」这条线。
 - 批量起草并发上限 **4**（默认 1；书里没有场景契约时强制降为 1）；并发只作用于起草，提交始终串行。
 - `novel_search` 是**词法检索 + LLM 标签增强 + 弱查询自动扩写**，不是 embedding 语义检索（宿主无 embedding 模态）；索引单文件 sqlite，十万块级超大书未压测。token 成本有两处：`annotate` 手动动作为每次最多 20 块；写章落盘后的**自动打标**每次封顶 4 块（`search.autoAnnotate: false` 可整体关）；query 弱结果时扩写是 1 次短调用（512 tok / 60s 档）。

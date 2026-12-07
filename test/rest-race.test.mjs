@@ -13,6 +13,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { registerServerApi } from '../lib/server-api.js';
 import { createNodeFsBackend } from '../lib/mcp-standalone.js';
+/** 宿主准入假体（v1.14.1）：真机由 dsh 的 connection 服务判定浏览器会话，这里放行；
+ *  拒绝 / 缺服务 / admit-only 三条路径由 test/host-admission.test.mjs 单独钉住。 */
+const PASS_ADMISSION = { requestRejection: () => undefined };
+const withAdmission = (c) => (c?.connection === undefined ? { ...c, connection: PASS_ADMISSION } : c);
+
 
 test('REST 并发双存同一章：真 backend 上 3 组全 2xx，版本单调、无丢更新', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nf-race-'));
@@ -22,7 +27,7 @@ test('REST 并发双存同一章：真 backend 上 3 组全 2xx，版本单调�
         const ctx = {
             fs: createNodeFsBackend(root),
             emit() {}, logger: { info() {} },
-            inject: (_d, fn) => { fn(ctx); },
+            inject: (_deps, fn) => { fn(withAdmission(ctx)); },
             effect: (fn) => { const c = fn(); return typeof c === 'function' ? c : () => {}; },
             webServer: { register: (def) => { registrations.push(def); return () => {}; } },
         };

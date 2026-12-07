@@ -83,7 +83,9 @@ function makeWebProfile() {
 async function layerWeb() {
     console.log('\n== WEB 层：真 dsh 容器 + 真 HTTP 面板全流程 ==');
     makeWebProfile();
-    const child = spawn(process.execPath, [DSH_BIN, '--profile', 'web', '--port', '0', '--no-open'], {
+    const child = spawn(process.execPath, [DSH_BIN, '--profile', 'web', '--port', '0', '--no-open',
+        // 宿主准入（v1.14.1）：插件 REST 走 connection.requestRejection，自定义 Host 还需宿主认可
+        '--trusted-host', 'forge.probe.example'], {
         cwd: decoy,
         env: { ...process.env, HOME: home, DSH_HOME: dshHome, DSH_PERMISSION_MODE: 'workspace-write' },
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -93,10 +95,13 @@ async function layerWeb() {
     child.stderr.on('data', (d) => { buf += d; if (VERBOSE) process.stderr.write(d); });
 
     let baseUrl = null;
+    let launchToken = null;
     const deadline = Date.now() + 60_000;
     while (!baseUrl && Date.now() < deadline) {
         const m = buf.match(/http:\/\/127\.0\.0\.1:(\d+)/);
         if (m) baseUrl = `http://127.0.0.1:${m[1]}`;
+        const t = buf.match(/[?&]token=([A-Za-z0-9._~-]+)/);
+        if (t) launchToken = t[1];
         else if (!child.exitCode) await new Promise((r) => setTimeout(r, 250));
         else break;
     }
@@ -108,10 +113,32 @@ async function layerWeb() {
     check('容器启动并打出监听地址', true);
 
     const FENCE = { 'x-dsh-novel-forge': '1' };
+    // 宿主准入闸（v1.14.1）：REST 现在要求宿主认证过的浏览器会话同一口径的 cookie。
+    // 真机口径 = 打开 `dsh web` 打印的带 token 地址 → 303 + Set-Cookie（与浏览器一致）。
+    if (launchToken === null) throw new Error('没从启动日志里抓到 launch token，无法铸宿主会话 cookie');
+    // 自定义 authority 不能走 fetch（会真去解析域名）；node:http 直连 127.0.0.1、Host 头写 authority，
+    // 与浏览器「按 Host 铸 cookie」的同一条路径（cookie 名与载荷都绑定 authority）。
+    const mint = async (authority) => new Promise((resolve, reject) => {
+        const port = Number(new URL(baseUrl).port);
+        const r = http.request({
+            hostname: '127.0.0.1', port, path: `/?token=${launchToken}`, method: 'GET',
+            headers: authority ? { Host: authority } : {},
+        }, (res) => {
+            const raw = res.headers['set-cookie']?.[0] ?? '';
+            const first = String(raw).split(';')[0].trim();
+            res.resume();
+            if (first === '') reject(new Error(`铸 cookie 失败：authority=${authority ?? 'default'} → ${res.statusCode}`));
+            else resolve(first);
+        });
+        r.on('error', reject);
+        r.end();
+    });
+    const COOKIE = await mint(null);
+    const COOKIE_BY_HOST = { 'forge.probe.example': await mint('forge.probe.example') };
     const req = async (method, p, { body, fence = true } = {}) => {
         const res = await fetch(baseUrl + p, {
             method,
-            headers: fence ? { ...FENCE, ...(body ? { 'content-type': 'application/json' } : {}) } : {},
+            headers: fence ? { ...FENCE, cookie: COOKIE, ...(body ? { 'content-type': 'application/json' } : {}) } : {},
             body: body === undefined ? undefined : JSON.stringify(body),
         });
         const text = await res.text();
@@ -123,7 +150,7 @@ async function layerWeb() {
     const reqRaw = async (method, p, rawBody) => {
         const res = await fetch(baseUrl + p, {
             method,
-            headers: { ...FENCE, ...(rawBody ? { 'content-type': 'application/json' } : {}) },
+            headers: { ...FENCE, cookie: COOKIE, ...(rawBody ? { 'content-type': 'application/json' } : {}) },
             body: rawBody,
         });
         const text = await res.text();
@@ -148,7 +175,10 @@ async function layerWeb() {
         const reqHost = (host, p) => new Promise((resolve) => {
             const r = http.request({
                 hostname: '127.0.0.1', port: Number(probePort), path: p, method: 'GET',
-                headers: { Host: host, 'x-dsh-novel-forge': '1' },
+                headers: {
+                    Host: host, 'x-dsh-novel-forge': '1',
+                    ...(COOKIE_BY_HOST[host] ? { cookie: COOKIE_BY_HOST[host] } : {}),
+                },
             }, (res) => {
                 let body = ''; res.on('data', (c) => { body += c; });
                 res.on('end', () => { let json = null; try { json = JSON.parse(body); } catch { /* 原文 */ } resolve({ status: res.statusCode, json, body }); });
@@ -665,12 +695,16 @@ async function layerMcp() {
 
         // ── M11 v1.9.0 真机组：写法规则 / 样稿轮转 / 世界书双键 / 细纲预检+相关章节 ──
         // M11a 写法规则三动作：add 带坏行（errors 留痕不炸整批）→ rules 读回 → noai_scan book 模式 bookRules 段。
+        // init 已按「只补空书」落默认种子（6 条），读回数 = 种子 + 本次 2 条——不写死绝对值。
+        m7r.rulesBefore = await m7('novel_style', { action: 'rules', book: BK });
         m7r.rulesAdd = await m7('novel_style', { action: 'rules_add', book: BK, text: '禁词腔|forbidden|high|某禁写词|改用具体动作\n坏行缺竖线\n鼓励短句|encourage|low||' });
         check('M11a-1 rules_add 坏行进 errors 不炸整批（2 好行入库）',
             !m7r.rulesAdd.isError && (m7r.rulesAdd.out?.rules?.added?.length ?? 0) === 2 && (m7r.rulesAdd.out?.rules?.errors ?? []).length === 1,
             m7r.rulesAdd.text.slice(0, 200));
         m7r.rulesRead = await m7('novel_style', { action: 'rules', book: BK });
-        check('M11a-2 rules 读回 count=2 且坏行不出工具面', !m7r.rulesRead.isError && (m7r.rulesRead.out?.rules?.count ?? 0) === 2, m7r.rulesRead.text.slice(0, 160));
+        check('M11a-2 rules 读回 = 种子数 + 2 且坏行不出工具面', !m7r.rulesRead.isError
+            && (m7r.rulesRead.out?.rules?.count ?? 0) === (m7r.rulesBefore.out?.rules?.count ?? 0) + 2,
+            m7r.rulesRead.text.slice(0, 160));
         m7r.rulesScan = await m7('novel_noai_scan', { book: BK, chapter: 1 });
         check('M11a-3 noai_scan book 路径 bookRules 段在（写法规则随扫描注入）',
             !m7r.rulesScan.isError && typeof m7r.rulesScan.out?.bookRules === 'object', m7r.rulesScan.text.slice(0, 160));
