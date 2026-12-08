@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.15.1 (2026-12-08)
+
+- 修复：**护栏派生把阶梯台账写脏的根因**（`lib/guardrail-seed.js` / `lib/tools/guardrail.js`，v1.12.0 起）——① 卷头章号区间括注剥不干净：正则不认「第」字，只剥掉「1–80章）」，残留「某卷（第」再与相邻节点 join 成碎句，现整段剥除（含未闭合的半开括号）；② 同批派生多条新线时 id 全部撞车：`map` 里 `nextSuffixedId` 读的是原数组，新行此刻尚未回填 id，于是每条都算出同一个序号，改顺序逐条写回、前一条的 id 对后一条可见；③ 非数值弧线误抽卷内设定 bullet：命中关键词但没有「从X到Y」结构的行此前走 `slice(0,40)` 兜底，派生出带 `-`/`＝` 前缀的截断垃圾线，现无结构即跳过。三条均带回归钉（卷头括注 / 设定行不误抽 / 阶梯 id 唯一）。存量已写脏的台账不会自愈（派生只补缺不覆盖）：删掉垃圾线后再跑一次 `novel_project guardrail_seed`。
+
+- 修复：**MCP Registry 发布工作流与 npm 发布竞态**（`.github/workflows/registry-publish.yml`）——tag 推送先于 `npm publish`，registry 校验包时版本尚未在 npm 可见即 404 失败。发布前先有界轮询 npm 版本（≤10 分钟），发布侧再退避重试 5 次。
+
 ## v1.15.0 (2026-12-07)
 
 - 新增：**可控旋钮家底表 `lib/knobs.js`（纯函数，单一事实源）**——可控项此前「没人知道存在、知道也不知道何时该改」，现把 host/书两层旋钮的「作用域 + 人话名 + 何时该动 + 在哪改」收成 `KNOB_CATALOG`，`readKnobs()` 统一算「当前值 / 是否缺省 / 有没有值」，三处消费同一份不再抄第二份：`GET /panel-config` 下发 `hostKnobs` + `platformOptions`（设置页渲染宿主级可调项）、`novel_project status` 回执带 `knobs`（查设置的第一站；preferences 从台账读条数、读不出标 unknown 不当 0）、字数类机审文案挂 `CHAR_PIN`（卡线/超限时指路到字数区间旋钮）。host 缺省值表 `HOST_DEFAULTS` 与 `lib/index.js` 的 zod 默认由测试逐项对钉（`requireHuman*` 两键不在 schema，按豁免名单核「schema 侧 undefined + 家底表 false」）。

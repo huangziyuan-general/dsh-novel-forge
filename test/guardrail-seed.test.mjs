@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 
 import {
     seedLadderFromOutline, seedLadderFromWorldbook, seedPromiseTermLines,
-    seedArcBaselines, mergeSeedLadders, mergeSeedArcRows, mergeSeedTermLines,
+    seedArcBaselines, seedNonNumericLadder, mergeSeedLadders, mergeSeedArcRows, mergeSeedTermLines,
 } from '../lib/guardrail-seed.js';
 
 const OUTLINE = [
@@ -113,4 +113,44 @@ test('★ 合并：条款行段缺失 → 追段（带自动生成标记）；�
     assert.deepEqual(c.added, ['另一条']);
     assert.match(c.md, /另一条\|词A\|1/);
     assert.match(c.md, /常驻设定·dual-system/, '旧条款保留');
+});
+
+// ── seed_ladders 把阶梯写脏的回归钉（2026-12-07 真实书稿三处根因）────────────────
+
+test('★ 主线 label：卷头章区间括注必须整段剥掉（不留「（第」碎句）', () => {
+    // 真实书稿实证：「## 卷一·某卷（第1–80章）」→ 节点文本「某卷（第1–80章）」，
+    // 旧正则只剥「1–80章）」残留「某卷（第」，join 下一条成「某卷（第；节点…」。
+    const { lines } = seedLadderFromOutline([
+        '# 大纲',
+        '## 卷一·某卷（第1–80章）',
+        '- 主角＝某机构编外技术顾问。',
+        '## 卷二·另一卷（第81–160章）',
+        '- 主角被清算离局。',
+    ].join('\n'));
+    const main = lines.find((l) => l.name === '主线');
+    assert.ok(main, '主线线在场');
+    for (const rung of main.rungs) {
+        assert.ok(!/\（第/.test(rung.label), `label 不许留半开括号碎句：${rung.label}`);
+        assert.ok(!rung.label.includes('1–80') && !rung.label.includes('81–160'), `label 不许留章号区间：${rung.label}`);
+    }
+});
+
+test('★ 非数值弧线：有关键词但无「从X到Y」结构的设定 bullet 不派生（不误抽）', () => {
+    // 真实书稿实证：卷内设定 bullet「主角＝某机构顾问…身份错位反复立威」「入某派为外门杂役…」
+    // 命中 NON_NUMERIC_LINE 的关键词（身份/打脸）但没有弧线结构，旧实现走
+    // slice(0,40) 兜底派生出带「-」「＝」前缀的截断垃圾线。修复后：无结构不派生。
+    const { lines } = seedNonNumericLadder([
+        '# 大纲',
+        '## 卷一·某卷（第1–80章）',
+        '- 主角＝某机构编外技术顾问，初版能力、可控八刃；体制内特勤轻视编外的身份错位反复立威。',
+        '- 配角＝情报分析员，从盯他的测试数据到盯他这个人，感情线在搭档里长出来。',
+        '## 卷二·另一卷（第81–160章）',
+        '- 入某派为外门杂役（身份错位第三次打脸）。',
+    ].join('\n'));
+    assert.equal(lines.length, 1, '只有真弧线 1 条');
+    assert.match(lines[0].name, /从盯他的测试数据到盯他这个人线/, '抽到的是配角的感情线');
+    for (const l of lines) {
+        assert.ok(!/^[-＝]/.test(l.name), `线名不许带 bullet/全等号前缀：${l.name}`);
+        assert.ok(l.name.length <= 30, `线名不该是截断长句：${l.name}`);
+    }
 });

@@ -54,6 +54,10 @@ test('★ guardrail_seed：从本书源文件派生三面护栏（词表 100% �
         // 落盘形状对（ladder 行 id 合法 / 基线行章 1）
         const ladders = readJson(`${B}/账本/阶梯.json`);
         assert.ok(ladders.every((l) => typeof l.id === 'string' && l.id.startsWith('L')), '阶梯线 id 走 L 前缀');
+        // 真实书稿实证（L4×5）：多条新线同批派生时 id 必须递增不撞——旧实现 map 里读原数组
+        // （新行还没填 id），每条都算出同一个 id，台账按 id 查就全乱了
+        const ids = ladders.map((l) => l.id);
+        assert.equal(new Set(ids).size, ids.length, `阶梯 id 全局唯一（实际 ${ids.join(' ')}）`);
         const arcs = readJson(`${B}/账本/arcs.json`);
         assert.ok(arcs.every((a) => a.chapter === 1 && a.trend === 'flat' && a.note.includes('自动生成')));
         // P0 金手指形态诊断：guardrail_seed 回执顺带出（升级触发×可计数共现风险档）
