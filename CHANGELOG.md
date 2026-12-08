@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.15.2 (2026-12-08)
+
+- 修复：**旁路引擎消息用了会话格式 v3 的 `source` wrapper，进 v4 会话即被拒**（`lib/engine-core.js`，发布线长期存在）——`buildUserMessage()` 还在产出 `{ kind: 'plugin', plugin: 'dsh-novel-forge' }`。DSH 会话格式 v4 起 `source.kind` 必须是「产出方自有 kind」，该形状会被宿主持久化层硬拒（`format v4 message requires a producer-owned source kind`，`dsh-session-format-v3-to-v4` 的 `source()` 与 `assertV4RowAdmission`）。现改为 `{ kind: `plugin:<插件名>` }`，与宿主 v3→v4 迁移函数 `producerKind()` 的口径一致（`plugin` 字段随迁移丢弃）。当前只在开启「会话归属」（`engine.attachSession` 带 sessionId 写会话日志）时会触发，属潜伏缺陷，但宿主一收紧 `messages` 准入就是硬失败，故先改。新增 `test/engine-source-v4.test.mjs`：直接拿宿主真实准入函数验产物，并用退役形状做反向对照（宿主包缺失时用例自动 skip）。
+
 ## v1.15.1 (2026-12-08)
 
 - 修复：**护栏派生把阶梯台账写脏的根因**（`lib/guardrail-seed.js` / `lib/tools/guardrail.js`，v1.12.0 起）——① 卷头章号区间括注剥不干净：正则不认「第」字，只剥掉「1–80章）」，残留「某卷（第」再与相邻节点 join 成碎句，现整段剥除（含未闭合的半开括号）；② 同批派生多条新线时 id 全部撞车：`map` 里 `nextSuffixedId` 读的是原数组，新行此刻尚未回填 id，于是每条都算出同一个序号，改顺序逐条写回、前一条的 id 对后一条可见；③ 非数值弧线误抽卷内设定 bullet：命中关键词但没有「从X到Y」结构的行此前走 `slice(0,40)` 兜底，派生出带 `-`/`＝` 前缀的截断垃圾线，现无结构即跳过。三条均带回归钉（卷头括注 / 设定行不误抽 / 阶梯 id 唯一）。存量已写脏的台账不会自愈（派生只补缺不覆盖）：删掉垃圾线后再跑一次 `novel_project guardrail_seed`。
