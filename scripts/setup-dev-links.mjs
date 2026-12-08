@@ -19,7 +19,11 @@ if (!fs.existsSync(sdkDir)) {
     process.exit(1);
 }
 
-const needed = ['dsh-tools', 'dsh-fs', 'schemastery', 'cordis', 'cosmokit', 'dsh-llm'];
+const needed = [
+    'dsh-tools', 'dsh-fs', 'schemastery', 'cordis', 'cosmokit', 'dsh-llm',
+    // 会话格式迁移包：engine 消息 source 形状按它做准入回归（缺包时用例自动 skip）。
+    'dsh-session-format-v3-to-v4',
+];
 const targetRoot = path.join(projectRoot, 'node_modules', '@deepseek-ai');
 fs.mkdirSync(targetRoot, { recursive: true });
 

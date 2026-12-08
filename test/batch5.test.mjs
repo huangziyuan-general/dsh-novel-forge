@@ -154,12 +154,15 @@ test('engine: retryDelayMs 指数退避、带抖动、封顶', () => {
     assert.ok(retryDelayMs(1, { rand: () => 0.5 }) > retryDelayMs(1, { rand: () => 0 }));
 });
 
-test('engine: buildUserMessage 带插件归因（消息级 source）', () => {
+test('engine: buildUserMessage 带插件归因（消息级 source，DSH v4 产出方 kind）', () => {
     const m = buildUserMessage('正文', 'my-plugin');
     assert.equal(m.role, 'user');
     assert.equal(m.content[0].type, 'text');
     assert.equal(m.content[0].text, '正文');
-    assert.deepEqual(m.source, { kind: 'plugin', plugin: 'my-plugin' });
+    // 会话格式 v4：kind 必须是产出方自有 kind（plugin:<名>），plugin 字段随迁移丢弃；
+    // 旧 wrapper { kind: 'plugin', plugin } 会被宿主持久化层硬拒。
+    assert.deepEqual(m.source, { kind: 'plugin:my-plugin' });
+    assert.equal('plugin' in m.source, false, 'v4 不再携带 plugin 字段');
     assert.equal(typeof m.id, 'string');
     assert.notEqual(buildUserMessage('a').id, buildUserMessage('b').id, 'id 必须唯一，否则宿主会判重复消息');
 });
