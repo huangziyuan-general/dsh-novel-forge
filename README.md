@@ -2,45 +2,56 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
-  <img src="assets/logo-light.svg" width="128" alt="小说锻炉" />
+  <img src="assets/logo-light.svg" width="420" alt="小说锻炉" />
 </picture>
 
 # 小说锻炉 · Novel Forge
 
 **让 AI 写长篇，代码替你把关。**
 
-DeepSeek Harness（DSH）中文长篇写作插件——一致性、门禁、审计全做进工具层与数据层，模型只管动笔。
+![npm](https://img.shields.io/npm/v/dsh-novel-forge?label=npm&color=cb3837) ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge?color=2ea44f) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests&color=2c8a55)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge?color=8250df) ![node.js](https://img.shields.io/badge/node.js-%E2%89%A522.19-43853d?logo=node.js&logoColor=white)
 
-![npm](https://img.shields.io/npm/v/dsh-novel-forge?label=npm&color=cb3837) ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge?color=2ea44f) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests&color=2c8a55)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge?color=8250df)
-
-[English](./README.en.md) · 简体中文 · [30 秒装好](#30-秒装好)
-
-<img src="assets/mockups/png/real-1-项目列表.png" width="420" alt="锻炉面板 · 项目列表（真实渲染）" />
+[English](./README.en.md) · 简体中文 · [30 秒装好](#安装方式) · [界面一览](#界面一览)
 
 </div>
 
-## 30 秒装好
+## 一张图看懂锻炉
 
-**前提**：已装 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）并跑通模型；Node ≥ 22。
+> 模型只管动笔；**写前 / 写中 / 写后**三道关卡全部由本地确定性引擎把守——零模型费用、可对着源码核。
 
-```bash
-dsh plugin --profile web add npm:dsh-novel-forge   # 装插件
-dsh web                                            # 启动，右侧栏出现「🔨 锻炉」tab
-```
+<table>
+  <tr>
+    <th align="center">📐 写前<br/><sub>九阶段 + 雪花放大</sub></th>
+    <th align="center">⚙️ 写中<br/><sub>多道落盘门禁</sub></th>
+    <th align="center">📊 写后<br/><sub>零 token 审计</sub></th>
+  </tr>
+  <tr>
+    <td align="center">
+      <b>一句话立意 → 五句摘要 → 角色弧三元组 → 场景三要素 → 细纲 beat</b><br/>
+      每层放大都进写前简报，动笔前就看见「这本书讲什么、这场要什么、什么在挡」
+    </td>
+    <td align="center">
+      <b>机审 / 账本冲突 / 内容门禁 / 细纲契约 / 熔断</b><br/>
+      同章改值=冲突拒绝；隐藏人物=正文出现其名即拦；旧版永不覆盖
+    </td>
+    <td align="center">
+      <b>死人复活 / 账本矛盾 / 伏笔逾期 / 章号缺口 / 平台审稿</b><br/>
+      逐章数字全部本地算出，不经过模型之手；五平台表带行号改法
+    </td>
+  </tr>
+</table>
 
-在会话里说一句「用 novel_project init 建一本书」，跟着九阶段看板走即可开写。
+<sub>浅色 / 深色主题自动跟随宿主 · 截图为 <code>lib/client.js</code> 真实渲染</sub>
 
-> **让 Agent 帮你装**（复制整段发给 dsh 会话）：
-> ```text
-> 请帮我在本机安装 dsh-novel-forge 插件并建第一本书：
-> 1. 核对 dsh 已安装且模型已跑通；Node ≥ 22。
-> 2. 执行 dsh plugin --profile web add npm:dsh-novel-forge，然后 dsh web 重启。
-> 3. 右侧栏应出现「锻炉」tab；在会话里让模型执行 novel_project init 建一本新书，
->    一句话立意你来定（例如「废柴觉醒了不该属于他的力量」）。
-> 4. 装完不要自动写章——按九阶段看板逐步推进，写章前先 novel_outline approve 细纲。
-> ```
+<br/>
 
-完整安装（三种来源 / 硬刷新 / 验证 / Agent 预设部署）见 [安装方式](#安装方式)。
+<table>
+  <tr>
+    <td align="center"><img src="assets/mockups/png/real-1-项目列表.png" width="300" alt="项目列表"/></td>
+    <td align="center"><img src="assets/mockups/png/real-2-详情-写作台.png" width="300" alt="详情 · 写作台"/></td>
+    <td align="center"><img src="assets/mockups/png/real-5-润色守卫拦下.png" width="300" alt="润色守卫拦下"/></td>
+  </tr>
+</table>
 
 ---
 
