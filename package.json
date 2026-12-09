@@ -44,7 +44,7 @@
     "lib",
     "mcp",
     "skills",
-    "docs/INSTALL-MCP.md"
+    "docs"
   ],
   "peerDependencies": {
     "@deepseek-ai/dsh-fs": "*",
