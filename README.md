@@ -1,18 +1,46 @@
 <div align="center">
 
-# dsh-novel-forge · 小说锻炉
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
+  <img src="assets/logo-light.svg" width="128" alt="小说锻炉" />
+</picture>
 
-### DeepSeek Harness（DSH）中文长篇写作插件
+# 小说锻炉 · Novel Forge
 
-**九阶段建书 · 落盘门禁 · 事实账本 · 隐藏人物 · 细纲契约 · 全书体检 · 平台审稿 · 批量起草 · 长篇检索 · 去 AI 味 · 提案审批 · 章节听书**
+**让 AI 写长篇，代码替你把关。**
 
-**<i>全部由本地确定性引擎计算——一致性、门禁、审计零模型推演，模型只负责动笔。</i>**
+DeepSeek Harness（DSH）中文长篇写作插件——一致性、门禁、审计全做进工具层与数据层，模型只管动笔。
 
-![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml)
+![npm](https://img.shields.io/npm/v/dsh-novel-forge?label=npm&color=cb3837) ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge?color=2ea44f) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests&color=2c8a55)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge?color=8250df)
 
-[English](./README.en.md) · 简体中文
+[English](./README.en.md) · 简体中文 · [30 秒装好](#30-秒装好)
+
+<img src="assets/mockups/png/real-1-项目列表.png" width="420" alt="锻炉面板 · 项目列表（真实渲染）" />
 
 </div>
+
+## 30 秒装好
+
+**前提**：已装 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）并跑通模型；Node ≥ 22。
+
+```bash
+dsh plugin --profile web add npm:dsh-novel-forge   # 装插件
+dsh web                                            # 启动，右侧栏出现「🔨 锻炉」tab
+```
+
+在会话里说一句「用 novel_project init 建一本书」，跟着九阶段看板走即可开写。
+
+> **让 Agent 帮你装**（复制整段发给 dsh 会话）：
+> ```text
+> 请帮我在本机安装 dsh-novel-forge 插件并建第一本书：
+> 1. 核对 dsh 已安装且模型已跑通；Node ≥ 22。
+> 2. 执行 dsh plugin --profile web add npm:dsh-novel-forge，然后 dsh web 重启。
+> 3. 右侧栏应出现「锻炉」tab；在会话里让模型执行 novel_project init 建一本新书，
+>    一句话立意你来定（例如「废柴觉醒了不该属于他的力量」）。
+> 4. 装完不要自动写章——按九阶段看板逐步推进，写章前先 novel_outline approve 细纲。
+> ```
+
+完整安装（三种来源 / 硬刷新 / 验证 / Agent 预设部署）见 [安装方式](#安装方式)。
 
 ---
 
@@ -393,6 +421,13 @@ node scripts/demo.mjs   # 端到端演示：init→细纲→写章→账本→�
 - `novel_search` 是**词法检索 + LLM 标签增强 + 弱查询自动扩写**，不是 embedding 语义检索（宿主无 embedding 模态）；索引单文件 sqlite，十万块级超大书未压测。token 成本有两处：`annotate` 手动动作为每次最多 20 块；写章落盘后的**自动打标**每次封顶 4 块（`search.autoAnnotate: false` 可整体关）；query 弱结果时扩写是 1 次短调用（512 tok / 60s 档）。
 - 跨章重复检测是滑动窗口（默认前 10 章，可调）——超出窗口的复读抓不到；世界书递归激活限 2 轮。
 - 面板听书用 Web Speech 合成，正文切块防 Chrome 长文本停摆；无语音引擎的环境给可读报错。
+
+## 社区 / 反馈
+
+- ⭐ Star：[huangziyuan-general/dsh-novel-forge](https://github.com/huangziyuan-general/dsh-novel-forge)（安装量计入 dshmarket「Most installed」榜）。
+- Issue：安装 / 门禁 / 审计 / 面板任一类问题，直接 [开 issue](https://github.com/huangziyuan-general/dsh-novel-forge/issues)；报「按钮点了没反应」时附 console 里 `[novel-forge]` 日志。
+- 建议与讨论：同走 issue（label 选 enhancement / discussion 即可）。
+- 贡献：改工具先读 [AGENTS.md](./AGENTS.md) 架构不变量；改 `src/client/` 后必须 `npm run build`，提交前 `npm test && npm run audit` 归零。
 
 ## License
 

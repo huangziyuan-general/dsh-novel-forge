@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <!-- 锻炉品牌标：铁砧 + 上方火苗。品牌橙 #e0890f，浅色底用版。
+       与 src/client/icons.js 的 forge 几何同源（铁砧体 / 砧顶 / 火苗），放大 32 倍。 -->
+  <!-- 火苗（品牌橙渐变：顶亮 #f6b042 → 底深 #c9740a） -->
+  <defs>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6b042"/>
+      <stop offset="1" stop-color="#e0890f"/>
+    </linearGradient>
+  </defs>
+  <!-- 火苗外焰 -->
+  <path d="M262 60c0 46-40 60-40 100 0 26 18 40 38 46-8-40 26-60 26-92 42 34 52 74 36 110 42-22 56-60 44-104-16-56-74-84-104-60z"
+        fill="url(#flame)"/>
+  <!-- 铁砧体（深棕 #5b3a1a，与浅色底对比） -->
+  <path d="M96 300h320l-56 112h-112v112H216V412H152l-56 0z"
+        fill="#5b3a1a"/>
+  <!-- 砧顶台面（稍亮一档，出立体） -->
+  <path d="M96 300h320l-14 34H110z" fill="#7a4f24"/>
+  <!-- 砧身底座 -->
+  <path d="M216 412h160v64H216z" fill="#4a2f15"/>
+</svg>
