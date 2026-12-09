@@ -1,5 +1,4 @@
-> Extracted from the [main README](../../README.en.md) verbatim.
-> For installation see [INSTALL.md](INSTALL.md); for tools see [TOOLS.md](TOOLS.md).
+> Extracted from the [main README](../../README.en.md).
 
 ## Installation
 
@@ -81,11 +80,11 @@ No DSH required (Node ≥ 20). Put the following config into your client's MCP s
 }
 ```
 
-- **Claude Desktop**: write it into `~/Library/Application Support/Claude/claude_desktop_config.json` (Windows: `%APPDATA%\Claude\claude_desktop_config.json`), then restart.
-- **Cursor**: write it into `~/.cursor/mcp.json`, then restart.
-- **Claude Code**: one line — `claude mcp add novel-forge -e NOVEL_FORGE_ROOT=/your/novel/workspace -- npx -y dsh-novel-forge@latest` (add `-s user` for all projects; keep the explicit `@latest` — npm 11 mis-resolves the bare package name on direct run, failing with command not found / connection closed).
+- **Claude Code**: `claude mcp add novel-forge -s user -e NOVEL_FORGE_ROOT=/your/novel/workspace -- npx -y dsh-novel-forge@latest`
+- **Claude Desktop**: write the JSON above into `~/Library/Application Support/Claude/claude_desktop_config.json`, then restart
+- **Cursor**: write the JSON above into `~/.cursor/mcp.json`, then restart
 
-`NOVEL_FORGE_ROOT` is the novel workspace root (one novel = one directory in the workspace); GUI clients have an uncontrollable cwd, so always set it explicitly.
+`NOVEL_FORGE_ROOT` must be set explicitly (one novel = one directory in the workspace).
 
 **Hand the MCP setup to an Agent** (copy the whole block into any MCP-capable client session — Claude Code / Cursor / Codex / generic stdio):
 
@@ -101,7 +100,7 @@ No DSH required (Node ≥ 20). Put the following config into your client's MCP s
 > 4. Do not auto-write chapters — novel_outline approve the outline before each chapter.
 > ```
 
-For Codex / any stdio client setup, global-install and source-path variants, the environment variables and troubleshooting: see **[INSTALL-MCP.md](../zh/INSTALL-MCP.md)**.
+For Codex / any stdio client setup, global-install and source-path variants, `NOVEL_FORGE_ROOT` notes, capability boundaries and troubleshooting: see **[INSTALL-MCP.md](../zh/INSTALL-MCP.md)** (Chinese).
 
 ---
 

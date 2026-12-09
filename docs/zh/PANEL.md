@@ -1,5 +1,4 @@
-> 本文从 [主 README](../../README.md) 拆出，内容保持原样。
-> 需要安装请看 [安装方式](INSTALL.md)，需要工具清单看 [TOOLS.md](TOOLS.md)。
+> 本文从 [主 README](../../README.md) 拆出。
 
 ## 会话与面板的分工
 

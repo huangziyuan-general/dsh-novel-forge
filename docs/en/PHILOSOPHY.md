@@ -1,5 +1,4 @@
-> Extracted from the [main README](../../README.en.md) verbatim.
-> For installation see [INSTALL.md](INSTALL.md); for tools see [TOOLS.md](TOOLS.md).
+> Extracted from the [main README](../../README.en.md).
 
 ## Why this isn't another "prompt collection"
 
