@@ -1,18 +1,45 @@
 <div align="center">
 
-# dsh-novel-forge · Novel Forge
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
+  <img src="assets/logo-light.svg" width="128" alt="Novel Forge" />
+</picture>
 
-### A long-form novel-writing plugin for DeepSeek Harness (DSH)
+# Novel Forge
 
-**Nine-phase setup · Commit gates · Fact ledger · Hidden characters · Outline contracts · Whole-book health checks · Platform review · Batch drafting · Long-form search · De-AI scan · Proposal approval · Chapter listening**
+**Let AI write the long form — code keeps the guardrails.**
 
-**<i>Everything computed by local deterministic engines — consistency, gating and auditing carry zero model inference; the model only writes.</i>**
+A long-form novel-writing plugin for DeepSeek Harness (DSH): consistency, gating, and auditing live in the tool/data layer; the model only writes.
 
-![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml)
+![npm](https://img.shields.io/npm/v/dsh-novel-forge?label=npm&color=cb3837) ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge?color=2ea44f) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests&color=2c8a55)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge?color=8250df)
 
-English · [简体中文](./README.md)
+English · [简体中文](./README.md) · [Install in 30 s](#install-in-30-seconds)
+
+<img src="assets/mockups/png/real-1-项目列表.png" width="420" alt="Novel Forge panel · project list (real render)" />
 
 </div>
+
+## Install in 30 seconds
+
+**Prereqs**: [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) installed with a working model; Node ≥ 22.
+
+```bash
+dsh plugin --profile web add npm:dsh-novel-forge   # install the plugin
+dsh web                                            # start; a "Forge" tab appears in the right sidebar
+```
+
+Then tell the model "use novel_project init to create a book" and follow the nine-phase board.
+
+> **Let the Agent install it** (paste the whole block into a dsh chat):
+> ```text
+> Install the dsh-novel-forge plugin on this machine and start my first book:
+> 1. Confirm dsh is installed and the model is working; Node ≥ 22.
+> 2. Run dsh plugin --profile web add npm:dsh-novel-forge, then dsh web to restart.
+> 3. A "Forge" tab should appear in the right sidebar; ask the model to run novel_project init for a new book — you supply the one-line premise.
+> 4. Do not auto-write chapters after install — advance through the nine-phase board; novel_outline approve the outline before each chapter.
+> ```
+
+Full install (three sources / hard refresh / verification / agent-preset deploy) is under [Installation](#installation).
 
 ---
 
@@ -380,6 +407,13 @@ the three-step panel-entry contract, etc.) are in [AGENTS.md](./AGENTS.md).
 - `novel_search` is **lexical retrieval + LLM label enhancement**, not embedding semantic retrieval; the index is a single-file sqlite, not stress-tested on 100k-block mega-books; `annotate` incurs real token cost (default at most 20 blocks per run).
 - Cross-chapter repetition detection is a sliding window (default previous 10 chapters, adjustable) — repetition beyond the window isn't caught; worldbook recursive activation is capped at 2 rounds.
 - Panel TTS uses Web Speech synthesis, with body chunking to prevent Chrome long-text stalls; environments without a speech engine return a readable error.
+
+## Community / feedback
+
+- ⭐ Star: [huangziyuan-general/dsh-novel-forge](https://github.com/huangziyuan-general/dsh-novel-forge) (install count feeds the dshmarket Most installed board).
+- Issues: install / gate / audit / panel problems — [open an issue](https://github.com/huangziyuan-general/dsh-novel-forge/issues). For button no-op reports, attach the `[novel-forge]` console log.
+- Suggestions and discussion: same channel, just pick the enhancement / discussion label.
+- Contributing: read the architecture invariants in [AGENTS.md](./AGENTS.md) before touching tools; after changing src/client/ run npm run build, and keep npm test + npm run audit clean before submitting.
 
 ## License
 
