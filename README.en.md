@@ -2,44 +2,56 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
-  <img src="assets/logo-light.svg" width="128" alt="Novel Forge" />
+  <img src="assets/logo-light.svg" width="420" alt="Novel Forge" />
 </picture>
 
 # Novel Forge
 
 **Let AI write the long form — code keeps the guardrails.**
 
-A long-form novel-writing plugin for DeepSeek Harness (DSH): consistency, gating, and auditing live in the tool/data layer; the model only writes.
+![npm](https://img.shields.io/npm/v/dsh-novel-forge?label=npm&color=cb3837) ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge?color=2ea44f) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests&color=2c8a55)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge?color=8250df) ![node.js](https://img.shields.io/badge/node.js-%E2%89%A522.19-43853d?logo=node.js&logoColor=white)
 
-![npm](https://img.shields.io/npm/v/dsh-novel-forge?label=npm&color=cb3837) ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge?color=2ea44f) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests&color=2c8a55)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge?color=8250df)
-
-English · [简体中文](./README.md) · [Install in 30 s](#install-in-30-seconds)
-
-<img src="assets/mockups/png/real-1-项目列表.png" width="420" alt="Novel Forge panel · project list (real render)" />
+[English](./README.en.md) · [简体中文](./README.md) · [Install in 30 s](#installation) · [UI Tour](#ui-tour)
 
 </div>
 
-## Install in 30 seconds
+## Novel Forge in one picture
 
-**Prereqs**: [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) installed with a working model; Node ≥ 22.
+> The model only writes; **pre-write / mid-write / post-write** gates are all held by local deterministic engines — zero model cost, verifiable against source.
 
-```bash
-dsh plugin --profile web add npm:dsh-novel-forge   # install the plugin
-dsh web                                            # start; a "Forge" tab appears in the right sidebar
-```
+<table>
+  <tr>
+    <th align="center">📐 Pre-write<br/><sub>nine phases + snowflake</sub></th>
+    <th align="center">⚙️ Mid-write<br/><sub>commit gates</sub></th>
+    <th align="center">📊 Post-write<br/><sub>zero-token audit</sub></th>
+  </tr>
+  <tr>
+    <td align="center">
+      <b>One-line premise → five-sentence synopsis → character-arc triad → scene triad → beat sequence</b><br/>
+      Each layer flows into the pre-write briefing, so the model sees "what this book is about, what this scene wants, what blocks it" before it starts
+    </td>
+    <td align="center">
+      <b>Mechanical check / ledger conflict / content gate / outline contract / circuit breaker</b><br/>
+      Same-chapter value change = conflict rejection; hidden character = name appearing in body is blocked; old versions never overwritten
+    </td>
+    <td align="center">
+      <b>Resurrected characters / ledger contradictions / overdue foreshadowing / chapter gaps / platform review</b><br/>
+      All numbers computed locally, never through the model; five platform tables with line-numbered fixes
+    </td>
+  </tr>
+</table>
 
-Then tell the model "use novel_project init to create a book" and follow the nine-phase board.
+<sub>Light / dark theme follows the host · screenshots are real <code>lib/client.js</code> renders</sub>
 
-> **Let the Agent install it** (paste the whole block into a dsh chat):
-> ```text
-> Install the dsh-novel-forge plugin on this machine and start my first book:
-> 1. Confirm dsh is installed and the model is working; Node ≥ 22.
-> 2. Run dsh plugin --profile web add npm:dsh-novel-forge, then dsh web to restart.
-> 3. A "Forge" tab should appear in the right sidebar; ask the model to run novel_project init for a new book — you supply the one-line premise.
-> 4. Do not auto-write chapters after install — advance through the nine-phase board; novel_outline approve the outline before each chapter.
-> ```
+<br/>
 
-Full install (three sources / hard refresh / verification / agent-preset deploy) is under [Installation](#installation).
+<table>
+  <tr>
+    <td align="center"><img src="assets/mockups/png/real-1-项目列表.png" width="300" alt="Project list"/></td>
+    <td align="center"><img src="assets/mockups/png/real-2-详情-写作台.png" width="300" alt="Detail · Writing"/></td>
+    <td align="center"><img src="assets/mockups/png/real-5-润色守卫拦下.png" width="300" alt="Polish guard rejects"/></td>
+  </tr>
+</table>
 
 ---
 

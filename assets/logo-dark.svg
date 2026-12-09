@@ -1,15 +1,112 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
-  <!-- 锻炉品牌标·深色底用版：铁砧 + 火苗。与 logo-light.svg 同源几何，
-       铁砧改深一档（#3a2612）配深底，火苗不变（橙在深底上更跳）。 -->
-  <defs>
-    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f6b042"/>
-      <stop offset="1" stop-color="#f3a62a"/>
-    </linearGradient>
-  </defs>
-  <path d="M262 60c0 46-40 60-40 100 0 26 18 40 38 46-8-40 26-60 26-92 42 34 52 74 36 110 42-22 56-60 44-104-16-56-74-84-104-60z"
-        fill="url(#flame)"/>
-  <path d="M96 300h320l-56 112h-112v112H216V412H152l-56 0z" fill="#3a2612"/>
-  <path d="M96 300h320l-14 34H110z" fill="#5b3a1a"/>
-  <path d="M216 412h160v64H216z" fill="#2a1c0d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="960" height="340" role="img" aria-label="NovelForge 小说锻炉">
+<title>NovelForge — Dark Forge v2</title>
+<defs>
+  <radialGradient id="bg" cx="23%" cy="50%" r="80%">
+    <stop offset="0%" stop-color="#1F2A3A"/><stop offset="55%" stop-color="#111825"/><stop offset="100%" stop-color="#080C14"/>
+  </radialGradient>
+  <radialGradient id="halo">
+    <stop offset="0%" stop-color="#FF7A2F" stop-opacity="0.38"/><stop offset="55%" stop-color="#D94E15" stop-opacity="0.10"/><stop offset="100%" stop-color="#D94E15" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="lava" x1="0" y1="0" x2="0.1" y2="1">
+    <stop offset="0%" stop-color="#FFE7A8"/><stop offset="28%" stop-color="#FFB04D"/><stop offset="62%" stop-color="#F26A1E"/><stop offset="100%" stop-color="#A32E06"/>
+  </linearGradient>
+  <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#D6E0EC"/><stop offset="28%" stop-color="#8898AE"/><stop offset="58%" stop-color="#46566E"/><stop offset="100%" stop-color="#1B2536"/>
+  </linearGradient>
+  <linearGradient id="steelHead" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#F5F8FC"/><stop offset="18%" stop-color="#B4C2D4"/><stop offset="45%" stop-color="#66768D"/><stop offset="80%" stop-color="#39475C"/><stop offset="100%" stop-color="#1B2536"/>
+  </linearGradient>
+  <linearGradient id="anvil" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#4C5A72"/><stop offset="14%" stop-color="#38455B"/><stop offset="100%" stop-color="#121A28"/>
+  </linearGradient>
+  <linearGradient id="tNovel" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFE9B8"/><stop offset="45%" stop-color="#FFA552"/><stop offset="100%" stop-color="#E85B1C"/>
+  </linearGradient>
+  <linearGradient id="tForge" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFFFFF"/><stop offset="65%" stop-color="#D6E0EE"/><stop offset="100%" stop-color="#93A3BA"/>
+  </linearGradient>
+  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+    <feGaussianBlur stdDeviation="2.6" result="b1"/><feGaussianBlur stdDeviation="7" result="b2"/>
+    <feMerge><feMergeNode in="b2"/><feMergeNode in="b1"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+<rect width="960" height="340" fill="url(#bg)"/>
+<ellipse cx="180" cy="162" rx="230" ry="185" fill="url(#halo)"/>
+<g transform="translate(180 162) scale(1.24) translate(-180 -162)">
+  <!-- 挥锤轨迹 -->
+  <path d="M302 26 A174 174 0 0 0 148 166" fill="none" stroke="#FF9444" stroke-width="2.6" stroke-linecap="round" opacity="0.4"/>
+  <path d="M284 40 A158 158 0 0 0 146 158" fill="none" stroke="#FFD9A8" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
+  <!-- 砧座 -->
+  <path d="M82 256 H278 L262 232 H98 Z" fill="url(#anvil)"/>
+  <path d="M98 232 H262" stroke="#7C8CA6" stroke-width="2" opacity="0.6"/>
+  <path d="M74 256 H286 V270 H74 Z" fill="#0E1624"/>
+  <path d="M82 258 H278" stroke="#3C4A61" stroke-width="1.6" opacity="0.7"/>
+  <!-- 火舌（在锤子下层） -->
+  <g filter="url(#softGlow)">
+    <path d="M226 176 C212 150 224 136 218 112 C240 132 248 154 236 176 Z" fill="#FF8E3A" opacity="0.95"/>
+    <path d="M229 174 C222 154 231 142 228 126 C242 144 244 158 237 174 Z" fill="#FFE3A2" opacity="0.9"/>
+    <path d="M248 178 C244 160 255 148 251 136 C264 152 264 168 256 178 Z" fill="#FF6A22" opacity="0.8"/>
+    <path d="M210 176 C202 160 210 150 207 138 C220 152 220 166 216 176 Z" fill="#FFB860" opacity="0.7"/>
+  </g>
+  <!-- 书：合拢的熔岩书册，横向页纹 -->
+  <g transform="rotate(-8 180 202)">
+    <rect x="118" y="175" width="126" height="48" rx="3" fill="url(#lava)" filter="url(#softGlow)"/>
+    <rect x="118" y="175" width="126" height="48" rx="3" fill="url(#lava)"/>
+    <path d="M120 177 H242" stroke="#FFF0C4" stroke-width="2" opacity="0.9"/>
+    <!-- 横向页纹：柔和单线 -->
+    <g stroke="#A94818" stroke-width="2.6" stroke-linecap="round" opacity="0.5">
+      <path d="M144 188 H236"/>
+      <path d="M144 200 H236"/>
+      <path d="M144 212 H214"/>
+    </g>
+    <!-- 书脊 -->
+    <rect x="118" y="175" width="20" height="48" fill="#17202F"/>
+    <path d="M123 179 V219" stroke="#FFB066" stroke-width="2" opacity="0.85"/>
+    <path d="M131 179 V219" stroke="#0C1320" stroke-width="1.4" opacity="0.8"/>
+  </g>
+  <!-- 锤子 -->
+  <path d="M256 54 L201 146 L216 154 L271 62 Z" fill="url(#steel)"/>
+  <path d="M259 58 L207 147" stroke="#EDF3FA" stroke-width="2.2" opacity="0.75"/>
+  <path d="M266 64 L214 151" stroke="#16202F" stroke-width="1.6" opacity="0.7"/>
+  <g transform="rotate(29 208 150)">
+    <rect x="174" y="136" width="68" height="28" rx="3" fill="url(#steelHead)"/>
+    <path d="M179 141 H237" stroke="#FFFFFF" stroke-width="2" opacity="0.8"/>
+    <path d="M179 159 H237" stroke="#111A29" stroke-width="2" opacity="0.75"/>
+    <rect x="238" y="138" width="8" height="24" rx="2" fill="#223047"/>
+    <path d="M240 140 V160" stroke="#8292AA" stroke-width="1.2" opacity="0.8"/>
+  </g>
+  <!-- 火星：射线 + 亮点 + 星芒 -->
+  <g stroke-linecap="round" filter="url(#glow)">
+    <g stroke="#FF8A3D" stroke-width="4.6">
+      <path d="M200 166 L166 116"/><path d="M212 162 L250 112"/><path d="M218 172 L278 150"/>
+      <path d="M192 174 L142 150"/><path d="M204 158 L204 108"/><path d="M222 164 L262 190"/>
+    </g>
+    <g stroke="#FFE8B0" stroke-width="1.8">
+      <path d="M200 166 L166 116"/><path d="M212 162 L250 112"/><path d="M204 158 L204 108"/>
+    </g>
+  </g>
+  <g fill="#FFD27A" filter="url(#glow)">
+    <circle cx="164" cy="112" r="5"/><circle cx="254" cy="108" r="5"/><circle cx="282" cy="148" r="5"/>
+    <circle cx="138" cy="148" r="5"/><circle cx="204" cy="104" r="5"/><circle cx="266" cy="194" r="4.2"/>
+  </g>
+  <g stroke="#FFE9B4" stroke-width="1.8" stroke-linecap="round" opacity="0.9">
+    <path d="M164 102 V122 M154 112 H174"/><path d="M254 98 V118 M244 108 H264"/>
+    <path d="M204 94 V114 M194 104 H214"/><path d="M282 138 V158 M272 148 H292"/>
+  </g>
+  <g fill="#FFB861">
+    <circle cx="186" cy="96" r="2.8"/><circle cx="232" cy="90" r="2.8"/><circle cx="158" cy="130" r="2.8"/>
+    <circle cx="292" cy="176" r="2.8"/><circle cx="124" cy="126" r="2.8"/><circle cx="244" cy="184" r="2.8"/>
+  </g>
+</g>
+<!-- 字标 -->
+<g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="700">
+  <text x="344" y="130" font-size="54" letter-spacing="16" fill="url(#tNovel)" filter="url(#softGlow)">NOVEL</text>
+  <text x="340" y="226" font-size="100" letter-spacing="2" fill="url(#tForge)" filter="url(#softGlow)">FORGE</text>
+</g>
+<text x="348" y="266" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="23" letter-spacing="10" fill="#93A3BA">小说锻炉</text>
+<path d="M348 282 H434" stroke="#FF8A3D" stroke-width="2.5" opacity="0.75"/>
+<circle cx="442" cy="282" r="2" fill="#FF8A3D" opacity="0.75"/>
 </svg>
