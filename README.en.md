@@ -30,7 +30,7 @@ Long books don't die at chapter 300 from bad prose. They die from a bad ledger.
 
 It is not a longer prompt. Gates, audits and the ledger live in the tool and data layers; the model only writes. Gates and audits cost zero tokens, and every rule can be checked against the source.
 
-**Who it's for:** authors who treat a long serial as a business, not an experiment — many characters, many volumes, tens to hundreds of chapters, stuck on broken continuity, "forgotten" earlier chapters, leaked twists, or a heavy AI voice.
+**Who it's for:** the person who wants to write a novel of their own and hasn't started yet — and the serial author already at chapter 300, stuck on broken continuity, "forgotten" earlier chapters, leaked twists, or a heavy AI voice. On your first long book it stands in front of the traps; by your 100th chapter it remembers the other 99.
 
 ## Install in 30 seconds
 
