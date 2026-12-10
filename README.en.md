@@ -20,13 +20,17 @@ English · [简体中文](./README.md) · [Install in 30 s](#install-in-30-secon
 
 ---
 
-By chapter 60, the protagonist's brother suddenly becomes an only child. You go back through the draft — three versions, and nobody remembers which one is canon.
+By chapter 60 the protagonist's brother has vanished from the book — the protagonist got rewritten as an only child.
 
-The model won't tell you it lost track. Novel Forge turns that into an error code can detect: **same-chapter value change → conflict rejection**, old versions never overwritten.
+You read back. Three revisions. Nobody remembers which one is canon.
 
-It's not a prompt collection — consistency, gating, and auditing live in the tool and data layers. The model only writes. Zero model cost, verifiable against the source.
+A model never admits it lost track; it keeps writing, and the crack widens. Forge keeps the ledger instead: who was in what state, in which chapter. Before a new chapter it runs a point-in-time check (the leg broken in ch. 40 — can he still run in ch. 50?); after it, a full-book audit (characters back from the dead, foreshadowing paid before it was planted, missing chapter numbers). Change the same value twice in one chapter and it is rejected outright; text is versioned, old drafts are never overwritten — the canonical version is provable.
 
-**Who it's for:** authors of multi-character, multi-volume serials running tens or hundreds of chapters, stuck on broken continuity, "forgotten" earlier chapters, leaked twists, or a heavy AI voice.
+Long books don't die at chapter 300 from bad prose. They die from a bad ledger.
+
+It is not a longer prompt. Gates, audits and the ledger live in the tool and data layers; the model only writes. Gates and audits cost zero tokens, and every rule can be checked against the source.
+
+**Who it's for:** authors who treat a long serial as a business, not an experiment — many characters, many volumes, tens to hundreds of chapters, stuck on broken continuity, "forgotten" earlier chapters, leaked twists, or a heavy AI voice.
 
 ## Install in 30 seconds
 
