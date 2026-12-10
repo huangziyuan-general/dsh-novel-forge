@@ -2,18 +2,20 @@
 
 ## Data layout (one book = one directory in the session workspace)
 
+Fixed paths and prefixes (`大纲/`, `人物/`, `设定/`, `正文/`, `账本/`, `.novel/`, `第N章`) are written by the plugin and stay Chinese on disk; only names the author chooses vary — the book directory, the character name, and the chapter title.
+
 ```text
-我的书/
+My Book/
 ├─ novel.json            # machine state: nine stages / approvals / chapter index / cast / proposal index / circuit-breaker count
 ├─ 大纲/全书大纲.md
 ├─ 大纲/细纲/第3章.md
-├─ 人物/测试角色.md           # character card (Markdown, injected verbatim into briefing)
+├─ 人物/Aria.md           # character card (Markdown, injected verbatim into briefing)
 ├─ 设定/世界书.json        # [{id, keywords[], content, always, priority}]
 ├─ 设定/术语表.json        # [{term, definition}]
 ├─ 设定/场景契约.json      # per-chapter cast / hidden characters / worldbook whitelist / forbidden items
 ├─ 设定/语言基因.json      # per-character: sentence length / logic / catchphrases / never-says / small gestures / register
 ├─ 设定/故事承诺书.md      # free-form pledge or local genre template, injected into chapter context
-├─ 正文/第3章-雨夜来客-v2.md   # versioned, never overwritten
+├─ 正文/第3章-Rainy-Night-Visitor-v2.md   # versioned, never overwritten
 ├─ 账本/facts.json        # [{entity, key, value, chapter, note}]
 ├─ 账本/伏笔.json          # [{id, setup, chapter, plan, payoffChapter}]
 ├─ 账本/relations.json     # between-entity relation state lines (ally/enemy/mentor/trust…)
