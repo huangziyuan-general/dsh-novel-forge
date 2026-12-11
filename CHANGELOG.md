@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.15.3 (2026-12-11)
+
+- 新增：**召回质量评测 `npm run recall-eval`（`lib/recall-eval.js` + `scripts/recall-eval.mjs`，纯本地零 token）**——检索调参此前只能靠手感，现按「问题 + 期望引文」出题：题集自检（凭印象写的假引文、归一化后不足 5 字、缺字段，一律在跑分前报出）→ 按 `upto` 分组模拟「写到第 N 章当日」的语料上限 → 检索 → **块全文**判分（不用 120 字 snippet：引文落在块后半段会被误判成未命中）。报告给逐题 pass 率与逐引文命中率双口径、按 category 分桶、跨章复现清单，失败题另报 bestRank 与「期望章是否被召回」——用来区分召回缺口与排序缺口。`--json` 落盘报告便于改参前后对比；缺省纯报告模式（跑通即 0），`--fail-under` 才做 CI 门禁。判分逐块进行：引文跨两个块的边界不算命中（旧实现把召回块拼接后 `includes`，会把来自不同章的两半拼成假命中）。仓库内只带 6 章合成样本与 13 题冒烟题集；真实书稿的题集用 `--suite` / `--corpus-dir` 指向仓库外——评测不需要也不应该把稿件搬进公开仓库。
+- 维护：测试夹具与代码注释里的书稿片段、人物名全部替换为合成素材——测试样例不得取自作者私有稿子（仓库公开可见），历史入库的残留一并清掉。
+
 ## v1.15.2 (2026-12-08)
 
 - 修复：**旁路引擎消息用了会话格式 v3 的 `source` wrapper，进 v4 会话即被拒**（`lib/engine-core.js`，发布线长期存在）——`buildUserMessage()` 还在产出 `{ kind: 'plugin', plugin: 'dsh-novel-forge' }`。DSH 会话格式 v4 起 `source.kind` 必须是「产出方自有 kind」，该形状会被宿主持久化层硬拒（`format v4 message requires a producer-owned source kind`，`dsh-session-format-v3-to-v4` 的 `source()` 与 `assertV4RowAdmission`）。现改为 `{ kind: `plugin:<插件名>` }`，与宿主 v3→v4 迁移函数 `producerKind()` 的口径一致（`plugin` 字段随迁移丢弃）。当前只在开启「会话归属」（`engine.attachSession` 带 sessionId 写会话日志）时会触发，属潜伏缺陷，但宿主一收紧 `messages` 准入就是硬失败，故先改。新增 `test/engine-source-v4.test.mjs`：直接拿宿主真实准入函数验产物，并用退役形状做反向对照（宿主包缺失时用例自动 skip）。

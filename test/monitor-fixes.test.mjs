@@ -42,9 +42,9 @@ test('sceneMatched：3+ 字别名仍要连续词面（共现只放宽到 2 字�
 });
 
 test('detectHookKind：预告式收尾（真机样本C6/6 漏检样例）', () => {
-    assert.equal(detectHookKind('明日，第三位客人的日子，就到了。'), 'foreshadow');
-    assert.equal(detectHookKind('“他的账，”沈九说，“簿子也在等。”'), 'foreshadow');
-    assert.equal(detectHookKind('是簿子还没落笔。'), 'foreshadow');
+    assert.equal(detectHookKind('明日，收盐车进镇的日子，就到了。'), 'foreshadow');
+    assert.equal(detectHookKind('“他的账，”账房说，“账本也在等。”'), 'foreshadow');
+    assert.equal(detectHookKind('是账本还没落笔。'), 'foreshadow');
     assert.equal(detectHookKind('一封旧账。他说，还没到还的日子。'), 'foreshadow');
     assert.equal(detectHookKind('明日一结的账，讨账的先到了。'), 'foreshadow');
 });

@@ -1,0 +1,124 @@
+{
+  "book": "驿站手记",
+  "note": "合成语料样本：6 章虚构短篇，只用于验证评测管线可用（题集自检、检索、引文判分、报告）。真实书稿的题集请放仓库外，用 --suite / --corpus-dir 指过去，不要提交进仓库。",
+  "cases": [
+    {
+      "id": "q01",
+      "q": "头一位客人登的名字和来处",
+      "category": "entity",
+      "expectChapter": 1,
+      "expectQuotes": [
+        "顾长庚，贩盐的，从青石镇来"
+      ]
+    },
+    {
+      "id": "q02",
+      "q": "驿站的柜台是什么木头做的",
+      "category": "entity",
+      "expectChapter": 1,
+      "expectQuotes": [
+        "柜台是老榆木的"
+      ]
+    },
+    {
+      "id": "q03",
+      "q": "阿枣抱来的木箱上的锁有什么异样",
+      "category": "event",
+      "expectChapter": 2,
+      "expectQuotes": [
+        "锁孔里有半截断了铜丝"
+      ]
+    },
+    {
+      "id": "q04",
+      "q": "老顾取箱子时把什么按在柜台上",
+      "category": "event",
+      "expectChapter": 2,
+      "expectQuotes": [
+        "只把一枚铜钱按在柜台上"
+      ]
+    },
+    {
+      "id": "q05",
+      "q": "老顾和这条路是什么关系",
+      "category": "relation",
+      "expectChapter": 3,
+      "expectQuotes": [
+        "十年前也走过这条路"
+      ]
+    },
+    {
+      "id": "q06",
+      "q": "那年丢的那批盐是不是腊月",
+      "category": "timeline",
+      "expectChapter": 3,
+      "expectQuotes": [
+        "那年丢的那批盐，是不是也是腊月"
+      ]
+    },
+    {
+      "id": "q07",
+      "q": "第二天清早铜铃出了什么事",
+      "category": "event",
+      "expectChapter": 4,
+      "expectQuotes": [
+        "铜铃被人摘了"
+      ]
+    },
+    {
+      "id": "q08",
+      "q": "后山脚印断处留下了什么",
+      "category": "event",
+      "expectChapter": 4,
+      "expectQuotes": [
+        "断处有一小块盐粒"
+      ]
+    },
+    {
+      "id": "q09",
+      "q": "老顾留在羊皮袄口袋里的纸背面写了什么",
+      "category": "pledge",
+      "expectChapter": 5,
+      "expectQuotes": [
+        "纸背面是半句话：若我不回"
+      ]
+    },
+    {
+      "id": "q10",
+      "q": "沈九看见名单之后告诉了谁",
+      "category": "cognition",
+      "expectChapter": 5,
+      "expectQuotes": [
+        "没告诉阿枣"
+      ]
+    },
+    {
+      "id": "q11",
+      "q": "白掌柜说顾长庚怎么了",
+      "category": "entity",
+      "expectChapter": 6,
+      "expectQuotes": [
+        "顾长庚去年腊月就死了"
+      ]
+    },
+    {
+      "id": "q12",
+      "q": "簿子第三页页脚最后显出的字是什么",
+      "category": "timeline",
+      "expectChapter": 6,
+      "expectQuotes": [
+        "腊月初七，顾长庚，盐三车，未验"
+      ]
+    },
+    {
+      "id": "q13",
+      "q": "头一位客人登的名字和来处",
+      "category": "entity",
+      "expectChapter": 1,
+      "upto": 5,
+      "expectQuotes": [
+        "顾长庚，贩盐的，从青石镇来"
+      ]
+    }
+  ]
+}
