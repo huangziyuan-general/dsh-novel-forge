@@ -3255,15 +3255,15 @@ test('hook 1.0.1：拟声/省略/宣告/在场四类收尾检出（真机 9 例�
     assert.equal(detectHookKind('账要有人守。这一天，终于来了。'), 'announce');
     assert.equal(detectHookKind('灶上冒了热气。菜来了。'), null, '「菜来了」是日常陈述不是钩子');
     assert.equal(detectHookKind('推窗一看，雪到了。'), null, '天气排除');
-    // ④ 在场型（真机第 15 章「簿子还在写。他就在。」）
-    assert.equal(detectHookKind('簿子还在写。他就在。'), 'presence');
+    // ④ 在场型
+    assert.equal(detectHookKind('灯还亮着。他就在。'), 'presence');
     assert.equal(detectHookKind('门缝又合严了。它还在。'), 'presence');
     // 真机 ch19 比喻收尾仍漏检——正则分不出比喻与平叙，宁可漏检不误伤
     assert.equal(detectHookKind('像很远很远的地方，有一扇门，轻轻落下了闩。'), null);
 });
 
 test('hook 1.0.1：旧六类与 0.20.0 行为不回归', () => {
-    assert.equal(detectHookKind('明日，第三位客人的日子，就到了。'), 'foreshadow');
+    assert.equal(detectHookKind('明日，收盐车进镇的日子，就到了。'), 'foreshadow');
     assert.equal(detectHookKind('他数到第三声，钟停了。'), 'countdown');
     assert.equal(detectHookKind('话音未落，门被敲响。'), 'interrupt');
     assert.equal(detectHookKind('井里，忽然传来水声。'), 'suspense');
@@ -3276,12 +3276,12 @@ test('content-gate 1.0.1：结账回看句的死者提及降级 warning，真复
         { entity: '赵擎', key: '状态', value: '重伤', chapter: 2 },
     ];
     // 回看段：死者名只出现在含「讫」的句子里 → 不阻断，warning 请人工确认
-    const recap = '他从头翻起。一页，一页——周老栓，抵命一笔，讫；画师，一像如实，讫。';
+    const recap = '他从头翻起。一页，一页——周老栓，病殁，讫；账房，辞工，讫。';
     const g1 = contentGate({ content: recap, chapter: 20, facts, actorNames: ['周老栓'] });
     assert.ok(!g1.blocking.some((b) => b.code === 'dead-character-present'), '回看提及不再拦章');
     assert.ok(g1.warnings.some((w) => w.code === 'dead-character-mention'), '降级 warning 留人工确认');
     // 任一次出现不在结词句里 → 维持阻断（真复活）
-    const revived = '他从头翻起。一页，一页——周老栓，抵命一笔，讫。门开了，周老栓站在门外。';
+    const revived = '他从头翻起。一页，一页——周老栓，病殁，讫。门开了，周老栓站在门外。';
     const g2 = contentGate({ content: revived, chapter: 20, facts, actorNames: ['周老栓'] });
     assert.ok(g2.blocking.some((b) => b.code === 'dead-character-present'), '结词句外出现仍拦');
     // 死者状态旧值在回看句出现（stale-state 维度不受豁免影响，仍是 warning）
