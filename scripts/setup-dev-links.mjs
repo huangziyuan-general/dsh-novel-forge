@@ -7,11 +7,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..');
 const checkout = process.env.DSH_CHECKOUT
-    ?? '/Users/user/.npm-global/lib/node_modules/@deepseek-ai/dsh';
+    ?? path.join(execFileSync('npm', ['root', '-g']).toString().trim(), '@deepseek-ai/dsh');
 const sdkDir = path.join(checkout, 'node_modules', '@deepseek-ai');
 
 if (!fs.existsSync(sdkDir)) {

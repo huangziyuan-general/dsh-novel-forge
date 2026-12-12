@@ -1,7 +1,7 @@
 const { chromium } = require('playwright-core');
 const path = require('path');
 
-const ROOT = '/Users/user/Documents/other/dsh-novel-forge';
+const ROOT = path.resolve(__dirname, '..', '..');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const file = 'file://' + path.join(ROOT, 'preview', 'forge-ui.html');
 const OUT = path.join(ROOT, 'assets', 'mockups', 'png');
