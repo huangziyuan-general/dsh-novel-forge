@@ -10,8 +10,8 @@
 # 挂成 pending（真机实证 2026-10-12）——该依赖改成嵌套 fiber 之前，这个跑法拿不到 novel_* 工具。
 set -uo pipefail
 
-SRC="/Users/user/Documents/novel/<你的书目录>"
-REPO="/Users/user/Documents/other/dsh-novel-forge"
+SRC="$HOME/Documents/novel/<你的书目录>"
+REPO="$HOME/Documents/other/dsh-novel-forge"
 BK="$REPO/真机测试备份"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 ROOT="$BK/ws-$STAMP"
@@ -25,7 +25,7 @@ cp -R "$SRC" "$ROOT/$BOOK"
 echo "[prep] STAMP=$STAMP 复制 $(du -sh "$ROOT/$BOOK" | cut -f1)，章数 $(node -e "
 const j=require('$ROOT/$BOOK/novel.json');console.log(Object.keys(j.chapters).length)")"
 
-export PATH=/Users/user/.npm-global/bin:$PATH
+export PATH="$HOME/.npm-global/bin:$PATH"
 cd "$ROOT"
 # --patch：给 headless 补 arkcoding 路由（不给 providers 就没有 openai-completions
 # 适配器，光切默认模型必报 NO_ADAPTER；不给 patch 则走默认 deepseek-official —— 那把
