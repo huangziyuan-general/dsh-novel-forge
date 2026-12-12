@@ -31,6 +31,9 @@ test('★ derivedWriteDenial：宿主写工具命中书数据面即拒', () => {
         'rm -f 某书/.novel/index.db',
         'printf a > 某书/facts.json',
         'cp 备份 某书/伏笔.json',
+        // cd 进书目录后写（cd 不算豁免，写段仍拒）
+        'cd 某书 && rm -f novel.json',
+        'cd 某书/大纲/细纲 && touch 第13章.md',
     ]) {
         const d = derivedWriteDenial({ name: 'bash', arguments: { command: target } });
         assert.ok(d !== undefined && typeof d.reason === 'string', `必须拒：${target}`);
@@ -48,6 +51,14 @@ test('★ derivedWriteDenial：不命中书数据面放行（宁漏勿误拒）'
         'echo 夜色落进纸里 > 手稿.md',
         'mkdir -p ~/notes && touch ~/notes/a.txt',
         'cat 某书/正文/第1章.md', // 只读正文 Markdown 不在守卫面（守卫只管数据面）
+        // cd 链式只读（0.13.x 误拦修复）：cd 进书目录 + ls/tail 全只读，必须放行
+        'cd 某书/大纲/细纲 && ls | tail -5',
+        'cd 某书 && ls 账本',
+        'cd 某书/.novel && wc -l audit.jsonl',
+        // 引号里的 | 是检索词（不是管道）；|| true 是无副作用的兜底 —— 均属只读
+        'grep -E "第|章" 某书/正文/第1章.md',
+        'cat 某书/账本/facts.json || true',
+        'grep -rl "a|b" 某书/大纲/细纲',
     ]) {
         assert.equal(
             derivedWriteDenial({ name: 'bash', arguments: { command: target } }),
