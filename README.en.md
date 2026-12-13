@@ -9,7 +9,7 @@
 
 **Let AI write the long form — code keeps the guardrails.**
 
-![npm](https://img.shields.io/npm/v/dsh-novel-forge?label=npm&color=cb3837) ![downloads](https://img.shields.io/npm/dm/dsh-novel-forge?label=downloads&color=2c8a55) ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge?color=2ea44f) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests&color=2c8a55)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge?color=8250df) ![node.js](https://img.shields.io/badge/node.js-%E2%89%A522.19-43853d?logo=node.js&logoColor=white) ![MCP](https://img.shields.io/badge/Protocol-MCP-007ec6)
+![npm](https://img.shields.io/npm/v/dsh-novel-forge?label=npm&color=cb3837) ![downloads](https://img.shields.io/npm/dt/dsh-novel-forge?label=downloads&color=2c8a55) ![release](https://img.shields.io/github/v/release/huangziyuan-general/dsh-novel-forge?color=2ea44f) [![tests](https://img.shields.io/github/actions/workflow/status/huangziyuan-general/dsh-novel-forge/ci.yml?branch=main&label=tests&color=2c8a55)](https://github.com/huangziyuan-general/dsh-novel-forge/actions/workflows/ci.yml) ![license](https://img.shields.io/github/license/huangziyuan-general/dsh-novel-forge?color=8250df) ![node.js](https://img.shields.io/badge/node.js-%E2%89%A522.19-43853d?logo=node.js&logoColor=white) ![MCP](https://img.shields.io/badge/Protocol-MCP-007ec6)
 
 English · [简体中文](./README.md) · [Install in 30 s](#install-in-30-seconds) · [UI tour](#ui-tour) · [Full docs](#full-documentation)
 
