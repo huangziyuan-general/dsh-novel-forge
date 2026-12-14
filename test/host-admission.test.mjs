@@ -5,6 +5,9 @@
 // 因此写端点必须由宿主判定「这是不是它认证过的浏览器会话」：
 //   · 0.2.2-：connection.requestRejection({ headers }) → 401/403/undefined
 //   · 0.2.3+：connection.admit(request) → { peer } | { rejection }
+//   · 0.3.0-rc.1+：webServer 路由 handler 第三参 peer 就是宿主 authorize 的产物（issue #12）——
+//     有 peer 即已认证，插件不再二次 admit（桌面 dsh-app 通道下重建事实会误判 403）；
+//     无 peer（老宿主）才退回准入门。
 //   · 服务缺席 → 503 fail-closed（不裸奔）
 // 本文件钉住四条路径，并锁死「自家 Host 检查先于宿主闸」（FORBIDDEN_HOST 文案不变）。
 import { test } from 'node:test';
@@ -82,7 +85,7 @@ async function mount(root, connection, injectMode = 'pass') {
 async function drive(handler, opts = {}) {
     const req = makeReq(opts);
     const res = makeRes();
-    await handler(req, res);
+    await handler(req, res, opts.peer);
     assert.equal(res.ended, true, 'handler 必须写响应');
     return res;
 }
@@ -149,5 +152,36 @@ test('A6 宿主闸自身抛错 → 403（不猜、不静默放行）', async () 
         const { handler } = await mount(root, { requestRejection: () => { throw new Error('boom'); } });
         const res = await drive(handler, { url: `${PREFIX}/projects` });
         assert.equal(res.statusCode, 403);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('A7 rc.1 路由已传 peer（宿主 authorize 产物）→ 跳过插件二次 admit，直接派发', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nf-adm-'));
+    try {
+        // admit 一旦被调用就炸：证明有 peer 时不走旧闸。
+        const { handler } = await mount(root, { admit: () => { throw new Error('admit must not be called when peer is present'); } });
+        const res = await drive(handler, { url: `${PREFIX}/projects`, peer: { id: 'host-admitted' } });
+        assert.equal(res.statusCode, 200);
+        assert.equal(res.json?.ok, true);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('A8 有 peer 也过不了自家 Host 检查：白名单外 Host → FORBIDDEN_HOST', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nf-adm-'));
+    try {
+        const { handler } = await mount(root, { admit: () => ({ peer: {} }) });
+        const res = await drive(handler, { url: `${PREFIX}/projects`, peer: {}, headers: { host: 'evil.probe.example' } });
+        assert.equal(res.statusCode, 403);
+        assert.equal(res.json?.error?.code, 'FORBIDDEN_HOST');
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('A9 有 peer 也过不了 fence header：缺 x-dsh-novel-forge → FORBIDDEN', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nf-adm-'));
+    try {
+        const { handler } = await mount(root, { admit: () => ({ peer: {} }) });
+        const res = await drive(handler, { url: `${PREFIX}/projects`, peer: {}, headers: { [FENCE]: undefined } });
+        assert.equal(res.statusCode, 403);
+        assert.equal(res.json?.error?.code, 'FORBIDDEN');
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
