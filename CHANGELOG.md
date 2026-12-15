@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.15.8 (2026-12-15)
+
+五项结构性修复，来自一次代码评审的四部分结论（预算两本账 / 版本保留 / 三条写入路径的账本盲区 / 提示词三处重复 / 导出缺口）。
+
+- 修复：**上下文预算是两本账**（`lib/briefing.js`）——核心包受 `contextBudgetChars` 约束，但推在包之后的二十来段追加内容既不裁剪也不计数，模型实收常达默认值的 1.5–2 倍。现在追加段有独立硬预算（核心包的一半、下限 1200 字）：必需段（本章字数目标 / 全书方向 / 认知边界 / 待批提案）永远装，其余超预算即丢且**点名进 `dropped` 与 warnings**；`buildBriefing` 返回 `budget`（核心包/追加段/合计），简报快照新增「预算报账」行，`totalChars` 仍是真实注入量（口径不改）。
+- 修复：**版本保留策略把自己的历史当孤儿**（`lib/store.js` + 新增 `lib/repair-scan.js`）——`files` 只留 20 条，第 21 次修订后 v1 仍在盘上却掉出索引，`novel_project repair` 于是报「未被索引引用的正文文件」。现在上限抬到 100（`DEFAULT_VERSION_KEEP`），被裁条目记进 `rec.pruned`（带版本号与路径，`pruned` 自身封顶 200 条）；孤儿判据收口成纯函数 `scanChapterFiles`（`files[]` / `rec.path` / `rec.pruned[]` 都算在用，真孤儿照报），repair 另报「已归档历史版本 N 个」。
+- 修复：**改稿与批量路径切断记忆链**（`lib/proposals.js` + `lib/server-routes/{chapters,proposals}.js` + `lib/batch-draft.js`）——提案 apply 与面板保存都只写正文、账本不动，把「某人死了」改成「没死」后账本仍是死的（下一章门禁按旧世界线拦人，且无法自愈）；批量起草的自动抽取又默认关。现在：① 提案应用与面板保存都接受与写章链同形的 `facts_updates` / `facts_evidence` / `cognition_updates`（解析收口到 `lib/ledger.js`，与工具面共用一份），证据逐字校验、冲突拒绝、证据随行落账；② 不带账本入参时回执明确提示「账本可能停在旧世界线」，并在 `ledgerExtract.enabled`（现默认**开**）下后台排一次抽取（批量/面板/提案同一实现）；③ 批量起草默认开抽取（显式 `enabled:false` 才回到只记 `batch-no-ledger` 债的 lite 档）。
+- 维护：**纪律正文收敛到单一来源**（新增 `lib/discipline.js`；`lib/index.js` / `skills/novel/SKILL.md` / `lib/preset/novel-forge/agent.cordis.yml`）——同一条纪律此前写在三处（措辞各不相同），改一处忘两处必然漂移。现在正文只在 `lib/discipline.js`，常驻 systemPrompt 由它渲染，技能与 persona 只留指针 + 各自独有的内容（工作流步骤 / 创作方法论）。其中为**补偿宿主缺陷**而写的条目（present 交付退化、回合输出预算被前置说明吃掉）标为 `compensation` 并**默认不下发**，需要时用 `includeHostCompensation: true` 一键开回（原文保留，不丢知识）。
+- 新增：**导出补齐 docx / epub / 分卷**（`lib/export.js` + 新增 `lib/zip-write.js` + `lib/fsio.js#writeBytes`）——`novel_export` 的 `format` 扩到 `md|txt|docx|epub`，新增 `split_volumes`（卷区间读全书大纲，与阶段门禁同一份 `gate.volumeRange` 解析；区间外的章归「未分卷」，不静默丢章）。docx 是 Word/WPS 可开的最小 OOXML 包（含 `styles.xml`，标题不靠悬空样式引用），与 `lib/docx.js` 的导入器闭环（写出去的字节能被读回章名与正文）；epub 是 EPUB 3 最小包（`mimetype` 首条不压缩）。二进制落盘走宿主 `FileSystem.writeFile`（守卫语义与 `writeText` 同构），宿主不支持时响亮报错而不是退回文本通道。
+- 新增：**面板两块补齐**（`src/client/*` + `lib/server-routes/*`）——① 写作台加「账本变更（可选）」输入区（`facts_updates` / `facts_evidence` / `cognition_updates`，格式与写章链同形），随「保存」一起提交：证据逐字校验、同章改值冲突拒绝、坏格式 400；**留空 = 一个字段都不发**（沿用后台抽取，旧行为不回归）；成功回执写「账本 +N 条事实」或服务端给的冲突原因；成功落账后输入区随回执清空（非受控 textarea 用 key 重挂载，避免「界面还显示旧行、实际不再提交」），落账失败时保留输入不误清。② 导出按钮加格式选择（TXT / Markdown / Word / EPUB）与「按卷拆分」：REST `POST /projects/:id/export` 与 `novel_export` 共用同一条渲染路径（`export.exportOne`），二进制回 `files[].base64`（面板解回 Blob 逐个下载），旧 `format` 缺省仍是 txt + `value.content`（旧面板/脚本不受影响），下载名剔除路径分隔符。
+- 新增：**提案面板补上同一套账本入口**（新增 `src/client/views/ledger-fields.js`；`src/client/views/project-detail.js`、`controllers/{events,proposals}.js`、`state.js`）——「应用」与「应用合并稿」两条路径共用写作台那份「账本变更（可选）」组件（三段折叠、默认收起），随本次应用一起提交；**留空则请求体一个账本字段都不带**，服务端沿用后台抽取。草稿按提案 id 分桶（给第 3 章提案敲的行不会粘到第 5 章），回执报落账条数（`账本 +N 条事实 / +M 条认知`）；证据不符或同章改值冲突时**输入原样保留**，并把服务端原因与账本旧值拼进回执（正文已应用，账本可由用户照提示修正后重试）。陈旧/文件缺失提案不渲染该输入区（它们没有可用的提交入口）。新增 5 条客户端行为用例：apply/merge 的 body 形状、留空不发、失败保留输入、视图分桶与 data-pid 契约。
+
 ## v1.15.7 (2026-12-14)
 
 - 修复：**DSH 0.3.0-rc.1 桌面与 Web 面板 REST 全部 403（`FORBIDDEN_BY_HOST`）**（`lib/server-api.js`，1.14.1 起）——插件在路由内二次调用 `connection.admit()` 重建宿主准入判定；0.3.0-rc.1 起路由 handler 的第三参 `peer` 就是宿主 `authorize` 的产物，桌面 `dsh-app` 通道下二次判定所见的请求事实与宿主不一致，于是宿主放行的请求被插件自己拒掉。现在 `peer` 存在即视为宿主已认证、不再二次准入，`peer` 缺失（0.2.x 老宿主）仍走原准入门；自家 Host/Origin 白名单与 fence header 检查仍前置。带回归钉：有 peer 时准入服务不被调用、有 peer 也过不了自家 Host 与 fence 检查。

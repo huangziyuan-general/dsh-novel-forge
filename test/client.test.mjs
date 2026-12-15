@@ -2359,3 +2359,397 @@ test('★ 详情请求带会话 + 疲劳横幅数据落 state；copy-handoff 无
     await controller.handleAction('copy-handoff', { dataset: {} });
     assert.ok(controller.state.error.includes('剪贴板不可用'), '无剪贴板要给可见错误');
 });
+
+// ── 账本变更入口（P3 面板侧）与导出格式/分卷（P5 面板侧）─────────────────
+
+test('★ 面板保存把账本变更随正文一起提交：填了就发、成功后清空输入区', async () => {
+    const { controller, requests } = bootBook();
+    await controller.handleAction('open', { dataset: { id: '示例书' } });
+    controller.state.chapterNo = 1;
+    controller.state.draft = '第一章正文'.repeat(20);
+    // 三段与写章链 / REST 完全同形的入参（面板只是把它们一起 POST 出去）
+    controller.state.ledgerFacts = '张三|境界|筑基三层';
+    controller.state.ledgerEvidence = '张三|境界|他报出境界：筑基三层';
+    controller.state.ledgerCognition = '读者|知道|主角已筑基';
+
+    await controller.handleAction('save');
+
+    const post = requests.find((r) => r.init?.method === 'POST' && /\/chapters\/1(\?|$)/.test(r.url));
+    assert.ok(post, '★ 保存必须真的打到 POST /chapters/1');
+    const body = JSON.parse(post.init.body);
+    assert.equal(body.facts_updates, '张三|境界|筑基三层', '★ 事实变更必须随保存提交');
+    assert.equal(body.facts_evidence, '张三|境界|他报出境界：筑基三层', '证据同批提交（服务端逐字校验）');
+    assert.equal(body.cognition_updates, '读者|知道|主角已筑基', '认知账本同批提交');
+    assert.ok(String(body.text).includes('第一章正文'), '正文仍在同一个 body 里（不拆两次请求）');
+    assert.equal(controller.state.ledgerFacts, '', '成功后清空输入区，避免下一章误粘');
+    assert.equal(controller.state.ledgerEvidence, '');
+    assert.equal(controller.state.ledgerCognition, '');
+    assert.ok(controller.state.notice.includes('已保存'), '回执照旧给');
+});
+
+test('★ 账本留空 = 一个字段都不发（沿用服务端后台抽取，旧行为不回归）', async () => {
+    const { controller, requests } = bootBook();
+    await controller.handleAction('open', { dataset: { id: '示例书' } });
+    controller.state.chapterNo = 1;
+    controller.state.draft = '第一章正文'.repeat(20);
+    // 全是空白：与「没打开账本输入区」等价
+    controller.state.ledgerFacts = '   ';
+    controller.state.ledgerEvidence = '';
+    controller.state.ledgerCognition = '\n';
+
+    await controller.handleAction('save');
+
+    const post = requests.find((r) => r.init?.method === 'POST' && /\/chapters\/1(\?|$)/.test(r.url));
+    const body = JSON.parse(post.init.body);
+    assert.ok(!('facts_updates' in body), '★ 空值不得发送 facts_updates（发了会让服务端按「显式提交 0 行」处理，不走后台抽取）');
+    assert.ok(!('facts_evidence' in body));
+    assert.ok(!('cognition_updates' in body));
+});
+
+test('★ 保存被门禁拦下时账本原文必须留着（清空等于把用户刚敲的一屏白丢）', async () => {
+    const dom = createDom();
+    const requests = [];
+    const mod = loadClient(dom, BUNDLE, {
+        fetch: (url, init) => {
+            requests.push({ url, init });
+            if (init?.method === 'POST' && /\/chapters\/1(\?|$)/.test(url)) {
+                return Promise.resolve({ json: () => Promise.resolve({ ok: false, error: { code: 'GATE_FAILED', message: '字数不足：1200/2000' } }) });
+            }
+            if (/\/chapters\/1(\?|$)/.test(url)) return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: '正文' }) });
+            if (/\/chapters(\?|$)/.test(url)) return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: [{ chapter: 1, title: '第一章' }] }) });
+            return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: { title: '示例书', chapters: {} } }) });
+        },
+    });
+    const controller = mod.exports.__internals.createForgeController({ sessionId: 's1' });
+    controller.loadProposals = async () => {};
+    await controller.handleAction('open', { dataset: { id: '示例书' } });
+    controller.state.chapterNo = 1;
+    controller.state.draft = '短稿';
+    controller.state.ledgerFacts = '张三|境界|筑基三层';
+    await controller.handleAction('save');
+    assert.equal(controller.state.ledgerFacts, '张三|境界|筑基三层', '★ 失败时账本输入必须保留（用户要照着改）');
+});
+
+test('★ 导出按所选格式与分卷走 REST，多文件逐个下载（docx/epub 用 base64）', async () => {
+    const dom = createDom();
+    const requests = [];
+    const created = [];
+    const realBlob = globalThis.Blob;
+    const mod = loadClient(dom, BUNDLE, {
+        fetch: (url, init) => {
+            requests.push({ url, init });
+            if (/\/export(\?|$)/.test(url)) {
+                return Promise.resolve({
+                    json: () => Promise.resolve({
+                        ok: true,
+                        value: {
+                            format: 'docx', fileName: '示例书-第一卷.docx', volumes: 2,
+                            files: [
+                                { fileName: '示例书-第一卷.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', base64: 'UEsDBAo=' },
+                                { fileName: '示例书-第二卷.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', base64: 'UEsDBAo=' },
+                            ],
+                        },
+                    }),
+                });
+            }
+            if (/\/chapters(\?|$)/.test(url)) return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: [{ chapter: 1, title: '第一章' }, { chapter: 2, title: '第二章' }] }) });
+            if (/\/proposals(\?|$)/.test(url)) return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: { proposals: [] } }) });
+            return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: { title: '示例书', chapters: {} } }) });
+        },
+        sandboxExtra: {
+            Blob: realBlob,
+            atob: (b64) => Buffer.from(b64, 'base64').toString('binary'),
+            URL: {
+                createObjectURL: (blob) => { created.push(blob); return `blob:fake-${created.length}`; },
+                revokeObjectURL: () => {},
+            },
+        },
+    });
+    const controller = mod.exports.__internals.createForgeController({ sessionId: 's1' });
+    controller.loadProposals = async () => {};
+    await controller.handleAction('open', { dataset: { id: '示例书' } });
+    controller.state.exportFormat = 'docx';
+    controller.state.exportSplit = true;
+    await controller.handleAction('export');
+
+    const post = requests.find((r) => /\/export(\?|$)/.test(r.url));
+    assert.ok(post, '★ 导出必须打到 REST /export');
+    const body = JSON.parse(post.init.body);
+    assert.equal(body.format, 'docx', '★ 所选格式必须传给服务端（面板不再写死 txt）');
+    assert.equal(body.split_volumes, true, '★ 分卷开关必须传');
+    assert.equal(created.length, 2, '★ 分卷两个文件要逐个下载');
+    assert.ok(controller.state.notice.includes('2 个文件'), `回执要点明文件数：${controller.state.notice}`);
+    assert.equal(controller.state.exporting, false, '导出结束要复位');
+});
+
+test('★ 导出兼容旧响应（只有 content 没有 files）：回落单文件，不静默没反应', async () => {
+    const dom = createDom();
+    const created = [];
+    const realBlob = globalThis.Blob;
+    const mod = loadClient(dom, BUNDLE, {
+        fetch: () => Promise.resolve({ json: () => Promise.resolve({ ok: true, value: { fileName: '示例书.txt', content: '正文' } }) }),
+        sandboxExtra: {
+            Blob: realBlob,
+            URL: { createObjectURL: (blob) => { created.push(blob); return 'blob:x'; }, revokeObjectURL: () => {} },
+        },
+    });
+    const controller = mod.exports.__internals.createForgeController({ sessionId: 's1' });
+    controller.state.selected = '示例书';
+    await controller.handleAction('export');
+    assert.equal(created.length, 1, '旧响应也要能导出');
+    assert.ok(controller.state.notice.includes('示例书.txt'));
+});
+
+test('★ 服务端账本告警必须出现在回执里（只报「+0」等于让用户猜为什么没落账）', async () => {
+    const dom = createDom();
+    const mod = loadClient(dom, BUNDLE, {
+        fetch: (url, init) => {
+            if (init?.method === 'POST' && /\/chapters\/1(\?|$)/.test(url)) {
+                return Promise.resolve({
+                    json: () => Promise.resolve({
+                        ok: true,
+                        value: {
+                            chapter: { latest: 2, chars: 40 }, text: 'x', chars: 40, version: 2, forced: false, impact: null,
+                            ledger: { facts: 0, cognition: 0, provided: true },
+                            warnings: ['账本未回写：同章改值被拒绝：「境界」在第 1 章已是「炼气九层」，本次要改成「筑基三层」'],
+                        },
+                    }),
+                });
+            }
+            if (/\/chapters(\?|$)/.test(url)) return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: [{ chapter: 1, title: '第一章' }] }) });
+            if (/\/proposals(\?|$)/.test(url)) return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: { proposals: [] } }) });
+            if (/\/chapters\/1(\?|$)/.test(url)) return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: '正文' }) });
+            return Promise.resolve({ json: () => Promise.resolve({ ok: true, value: { title: '示例书', chapters: {} } }) });
+        },
+    });
+    const controller = mod.exports.__internals.createForgeController({ sessionId: 's1' });
+    controller.loadProposals = async () => {};
+    await controller.handleAction('open', { dataset: { id: '示例书' } });
+    controller.state.chapterNo = 1;
+    controller.state.draft = '正文正文正文正文正文正文正文正文正文正文';
+    controller.state.ledgerFacts = '张三|境界|筑基三层';
+    await controller.handleAction('save');
+    assert.ok(controller.state.notice.includes('账本未回写'), `冲突原因必须进回执：${controller.state.notice}`);
+    assert.ok(controller.state.notice.includes('炼气九层'), '要带上账本里的旧值，用户才知道跟哪一行冲突');
+    assert.equal(controller.state.ledgerFacts, '张三|境界|筑基三层', '落账失败但保存成功：输入保留，方便改完再存');
+});
+
+test('★ 视图：账本输入区默认收起、展开后三段都在，导出控件是「格式 + 分卷 + 按钮」', () => {
+    const dom = createDom();
+    const mod = loadClient(dom, BUNDLE, { fetch: () => Promise.resolve({ json: () => Promise.resolve({ ok: true, value: [] }) }) });
+    const controller = mod.exports.__internals.createForgeController({ sessionId: 's1' });
+    Object.assign(controller.state, {
+        selected: '书A', detailTab: 'write', chapterNo: 1,
+        chapterList: [{ no: 1, title: '一', chars: 100 }], detail: { chapters: { 1: {} } },
+        draft: '正文', draftVersion: 0, ledgerOpen: false,
+    });
+    const render = () => mod.exports.__internals.ProjectDetailView({ state: controller.state });
+
+    // 收起态：只有开关，不占版面（写章界面已经很长）
+    const closed = render();
+    assert.ok(collect(closed, (e) => e.props?.['data-field'] === 'ledger-open').length === 1, '必须有账本开关');
+    assert.equal(collect(closed, (e) => e.props?.['data-field'] === 'ledger-facts').length, 0, '收起时不渲染三个输入框');
+
+    // 展开态：三段输入齐全（复选事件走真代理）
+    const root = new dom.El('div'); controller.attach(root);
+    const toggle = new dom.El('input');
+    toggle.dataset.field = 'ledger-open'; toggle.checked = true;
+    root.append(toggle); toggle.dispatch('change');
+    assert.equal(controller.state.ledgerOpen, true, '★ 勾上开关必须真的展开（state.ledgerOpen）');
+    const open = render();
+    for (const field of ['ledger-facts', 'ledger-evidence', 'ledger-cognition']) {
+        assert.equal(collect(open, (e) => e.props?.['data-field'] === field).length, 1, `展开后必须有 ${field}`);
+    }
+
+    // 打字走 input 代理 → 进 state（保存时据此拼 body）
+    const facts = new dom.El('textarea');
+    facts.dataset.field = 'ledger-facts'; facts.value = '张三|境界|筑基三层';
+    root.append(facts); facts.dispatch('input');
+    assert.equal(controller.state.ledgerFacts, '张三|境界|筑基三层');
+
+    // 导出控件：格式下拉（四档）+ 分卷开关 + 导出按钮
+    const select = collect(open, (e) => e.props?.['data-field'] === 'export-format')[0];
+    assert.ok(select, '必须有导出格式下拉');
+    // Array.from：children 是沙箱 realm 的数组，直接 .map 会产出跨 realm 数组，
+    // deepStrictEqual 比较原型 → 明明内容相同也判不等（踩过一次）。
+    const values = Array.from(select.props.children ?? [], (o) => o.props?.value);
+    assert.deepEqual(values, ['txt', 'md', 'docx', 'epub'], '★ 四档格式都必须在（含 docx/epub）');
+    assert.equal(collect(open, (e) => e.props?.['data-field'] === 'export-split').length, 1, '必须有「按卷拆分」开关');
+    assert.equal(collect(open, (e) => e.props?.['data-action'] === 'export').length, 1, '导出按钮仍在');
+
+    // 分卷开关走 change 代理
+    const split = new dom.El('input');
+    split.dataset.field = 'export-split'; split.checked = true;
+    root.append(split); split.dispatch('change');
+    assert.equal(controller.state.exportSplit, true, '★ 勾上「按卷拆分」必须进 state（导出请求据此带 split_volumes）');
+});
+
+// ── 提案卡账本入口（「应用 / 合并」两条路径共用一份草稿）────────────────────
+
+/** 装一个已选中书的控制器，/proposals/:id/apply|merge 回包由调用方指定。 */
+function bootProposal({ apply = {}, merge = {} } = {}) {
+    const requests = [];
+    const dom = createDom();
+    const mod = loadClient(dom, BUNDLE, {
+        fetch: (url, init) => {
+            const u = decodeURIComponent(String(url));
+            requests.push({ url: u, init });
+            const respond = (value) => Promise.resolve({ json: () => Promise.resolve({ ok: true, value }) });
+            if (/\/proposals\/[^/]+\/apply(\?|$)/.test(u)) return respond(apply);
+            if (/\/proposals\/[^/]+\/merge(\?|$)/.test(u)) return respond(merge);
+            if (/\/proposals(\?|$)/.test(u)) return respond({ proposals: [] });
+            if (/\/chapters\/\d+(\?|$)/.test(u)) return respond('正文');
+            if (/\/chapters(\?|$)/.test(u)) return respond([{ no: 1, title: '一', chars: 10 }]);
+            return respond({ title: '示例书', chapters: {} });
+        },
+    });
+    const controller = mod.exports.__internals.createForgeController({ sessionId: 's1' });
+    controller.state.selected = '示例书';
+    controller.state.chapterNo = 1;
+    return { controller, requests, dom, mod };
+}
+
+test('★ 提案「应用」带账本三段：随 body 提交、回执报落账条数、成功才清空输入', async () => {
+    const { controller, requests } = bootProposal({
+        apply: {
+            book: '示例书', chapter: 1, version: 2, path: '正文/第1章.md',
+            warnings: [], gate: null, impact: null,
+            ledger: { facts: 2, cognition: 1, provided: true },
+        },
+    });
+    controller.state.proposalLedger = {
+        P1: { facts: '张三|境界|筑基三层', evidence: '张三|境界|他报出境界：筑基三层', cognition: '读者|知道|主角已筑基' },
+        P2: { facts: '李四|境界|炼气一层' }, // 另一条提案的草稿：不许被这单带走，也不许被清掉
+    };
+
+    await controller.handleAction('proposal-apply', { dataset: { id: 'P1' } });
+
+    const post = requests.find((r) => /\/proposals\/P1\/apply(\?|$)/.test(r.url));
+    assert.ok(post, '★ 应用必须真的打到 POST /proposals/P1/apply');
+    const body = JSON.parse(post.init.body);
+    assert.equal(body.facts_updates, '张三|境界|筑基三层', '★ 事实变更随应用一起提交（与写章链同形）');
+    assert.equal(body.facts_evidence, '张三|境界|他报出境界：筑基三层', '证据同批提交（服务端逐字校验）');
+    assert.equal(body.cognition_updates, '读者|知道|主角已筑基', '认知同批提交');
+    assert.ok(controller.state.notice.includes('账本 +2 条事实 / +1 条认知'), `回执要报落账条数：${controller.state.notice}`);
+    assert.deepEqual(controller.state.proposalLedgerResult.P1, { facts: 2, cognition: 1, provided: true }, '回执要留档（卡片上显示「上次：事实 +N」）');
+    assert.equal(controller.state.proposalLedger.P1, undefined, '★ 落账成功才清空本条提案的草稿');
+    assert.equal(controller.state.proposalLedger.P2.facts, '李四|境界|炼气一层', '别的提案的草稿不许被误清（按 id 分桶）');
+});
+
+test('★ 提案账本留空 = 一个字段都不发；服务端「未带账本更新」的常规提示不许当告警显示', async () => {
+    const { controller, requests } = bootProposal({
+        apply: {
+            chapter: 1, version: 2, warnings: ['本次应用未带账本更新（facts_updates）：若这版正文改了人物状态，账本仍停在旧世界线——用 novel_ledger update 补，或开 ledgerExtract 让后台抽取。'],
+            ledger: { facts: 0, cognition: 0, provided: false }, gate: null, impact: null,
+        },
+    });
+    controller.state.proposalLedger = { P1: { facts: '  ', evidence: '', cognition: '\n' } };
+
+    await controller.handleAction('proposal-apply', { dataset: { id: 'P1' } });
+
+    const post = requests.find((r) => /\/proposals\/P1\/apply(\?|$)/.test(r.url));
+    assert.equal(post.init.body, undefined, '★ 三段全空时不带 body（服务端沿用后台抽取，旧行为不回归）');
+    assert.ok(controller.state.notice.includes('已应用提案'), '回执照旧给');
+    assert.ok(!controller.state.notice.includes('账本'), `留空时不该冒账本告警：${controller.state.notice}`);
+    assert.equal(controller.state.proposalLedgerResult.P1, undefined, '没提交就不该写回执');
+});
+
+test('★ 证据不符 / 同章冲突：保留输入，并把服务端给的原因与旧值摆进回执', async () => {
+    const { controller, requests } = bootProposal({
+        apply: {
+            chapter: 1, version: 2, gate: null, impact: null,
+            warnings: ['账本未回写：同章改值被拒绝：「境界」在第 1 章已是「炼气九层」，本次要改成「筑基三层」——正文已应用，请用 novel_ledger update 手工对齐'],
+            ledger: { facts: 0, cognition: 0, provided: true },
+        },
+    });
+    const draft = { facts: '张三|境界|筑基三层', evidence: '张三|境界|他报出境界：筑基三层', cognition: '' };
+    controller.state.proposalLedger = { P1: draft };
+
+    await controller.handleAction('proposal-apply', { dataset: { id: 'P1' } });
+
+    assert.equal(requests.find((r) => /\/proposals\/P1\/apply(\?|$)/.test(r.url))?.init.body.includes('筑基三层'), true, '输入本来就随请求提交了');
+    assert.ok(controller.state.notice.includes('账本未回写'), `原因必须进回执：${controller.state.notice}`);
+    assert.ok(controller.state.notice.includes('炼气九层'), '要带账本里的旧值，用户才知道跟哪一行冲突');
+    assert.equal(controller.state.proposalLedger.P1, draft, '★ 未落账时输入必须原样保留（照原因改一行就能重试）');
+    assert.deepEqual(controller.state.proposalLedgerResult.P1, { facts: 0, cognition: 0, provided: true }, '回执留档：事实 +0 / 认知 +0');
+});
+
+test('★ 提案「应用合并稿」同样带账本：body 里与 content/版本/哈希并存', async () => {
+    const { controller, requests } = bootProposal({
+        merge: {
+            chapter: 1, version: 3, warnings: [], gate: null, impact: null,
+            ledger: { facts: 1, cognition: 0, provided: true },
+        },
+    });
+    controller.state.proposalMerge = {
+        id: 'P1', currentVersion: 2, currentHash: 'h1', conflicts: 0,
+        rows: [{ id: 'p1', status: 'changed', base: ['原稿'], proposal: ['提案稿'], current: ['当前稿'], defaultChoice: 'proposal' }],
+        selections: {},
+    };
+    controller.state.proposalLedger = { P1: { facts: '张三|境界|筑基三层' } };
+
+    await controller.handleAction('proposal-merge-apply', { dataset: { id: 'P1' } });
+
+    const post = requests.find((r) => /\/proposals\/P1\/merge(\?|$)/.test(r.url));
+    assert.ok(post, '★ 合并应用必须打到 /merge');
+    const body = JSON.parse(post.init.body);
+    assert.equal(body.content, '提案稿', '合并稿仍在');
+    assert.equal(body.currentVersion, 2, '并发守卫字段不能被账本覆盖');
+    assert.equal(body.currentHash, 'h1');
+    assert.equal(body.facts_updates, '张三|境界|筑基三层', '★ 合并路径的账本与 apply 同形');
+    assert.ok(controller.state.notice.includes('已应用逐段合并稿'), '合并回执的口径不变');
+    assert.ok(controller.state.notice.includes('账本 +1 条事实 / +0 条认知'), `合并回执也要报落账条数：${controller.state.notice}`);
+    assert.equal(controller.state.proposalLedger.P1, undefined, '落账成功才清空');
+});
+
+test('★ 视图：提案卡账本区默认收起、按提案 id 分桶、陈旧提案不显示（没有提交入口就别摆输入框）', () => {
+    const { dom, mod } = bootProposal();
+    const controller = mod.exports.__internals.createForgeController({ sessionId: 's1' });
+    Object.assign(controller.state, {
+        selected: '书A', detailTab: 'proposals', chapterNo: 1,
+        chapterList: [{ no: 1, title: '一', chars: 100 }], detail: { chapters: { 1: {} } },
+        proposals: [
+            { id: 'P1', chapter: 1, status: 'pending', reason: '补章末钩子' },
+            { id: 'P2', chapter: 2, status: 'pending', reason: '改对话' },
+            { id: 'P3', chapter: 3, status: 'superseded', reason: '陈旧' },
+        ],
+    });
+    const render = () => mod.exports.__internals.ProjectDetailView({ state: controller.state });
+
+    // 收起态：每张「还能应用」的卡片都有一个开关，但不渲染输入框
+    const closed = render();
+    assert.equal(collect(closed, (e) => e.props?.['data-field'] === 'proposal-ledger-open').length, 2,
+        '★ 待处理提案各一个开关；陈旧提案没有应用入口，不摆空输入框');
+    assert.equal(collect(closed, (e) => e.props?.['data-field'] === 'proposal-ledger-facts').length, 0, '收起时不渲染三段');
+
+    // 展开 P1：只有 P1 的输入区出现，且字段带 data-pid（事件代理据此分桶）
+    controller.state.proposalLedgerOpen = { P1: true };
+    controller.state.proposalLedger = { P1: { facts: '张三|境界|筑基三层' } };
+    const open = render();
+    const facts = collect(open, (e) => e.props?.['data-field'] === 'proposal-ledger-facts');
+    assert.equal(facts.length, 1, '★ 只展开被勾开的那条提案');
+    assert.equal(facts[0].props['data-pid'], 'P1', '★ 字段必须带 data-pid（否则输入粘到别的提案）');
+    assert.equal(facts[0].props.defaultValue, '张三|境界|筑基三层', '回显本条提案的草稿');
+    for (const field of ['proposal-ledger-evidence', 'proposal-ledger-cognition']) {
+        assert.equal(collect(open, (e) => e.props?.['data-field'] === field).length, 1, `展开后必须有 ${field}`);
+    }
+
+    // 真事件代理：输入进 P2 的桶、开关切换 P1、缺 pid 报错不静默
+    const root = new dom.El('div'); controller.attach(root);
+    const evidence = new dom.El('textarea');
+    evidence.dataset.field = 'proposal-ledger-evidence'; evidence.dataset.pid = 'P2';
+    evidence.value = '李四|境界|他说自己炼气一层';
+    root.append(evidence); evidence.dispatch('input');
+    assert.equal(controller.state.proposalLedger.P2.evidence, '李四|境界|他说自己炼气一层', '★ 输入按 data-pid 落到对应提案');
+    assert.equal(controller.state.proposalLedger.P1.evidence, undefined, '不许串到别的提案');
+
+    const toggle = new dom.El('input');
+    toggle.dataset.field = 'proposal-ledger-open'; toggle.dataset.pid = 'P1'; toggle.checked = false;
+    root.append(toggle); toggle.dispatch('change');
+    assert.equal(controller.state.proposalLedgerOpen.P1, false, '★ 开关按 data-pid 切换');
+
+    const orphan = new dom.El('textarea');
+    orphan.dataset.field = 'proposal-ledger-facts';
+    root.append(orphan); orphan.dispatch('input');
+    assert.match(controller.state.error, /data-pid/, '缺提案号必须报错（静默丢输入最难查）');
+});

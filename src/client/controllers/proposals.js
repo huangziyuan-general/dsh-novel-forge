@@ -86,9 +86,58 @@ export function createProposalsController(ctx) {
 		finally { if (state.selected === bookId) { state.extractionBusy = null; notify(); } }
 	};
 
-	const finishApply = async (bookId, proposalId, value, { merged = false } = {}) => {
+	/**
+	 * 提案卡的账本草稿 → 请求体字段（与写章链 / REST 入参**完全同形**）。
+	 * 三段全空/全空白 → 返回空对象，请求体不带任何账本字段 = 服务端沿用后台抽取
+	 * （与加这个入口之前的行为逐字一致）。注意只 trim 判空、按原文提交——
+	 * 「实体|键|值」里的首尾空格可能是用户特意保留的。
+	 */
+	const ledgerPayloadFor = (proposalId) => {
+		const draft = state.proposalLedger?.[proposalId] ?? {};
+		const body = {};
+		for (const [key, field] of [['facts', 'facts_updates'], ['evidence', 'facts_evidence'], ['cognition', 'cognition_updates']]) {
+			const value = draft?.[key];
+			if (typeof value === 'string' && value.trim() !== '') body[field] = value;
+		}
+		return body;
+	};
+
+	/**
+	 * 应用结果里的账本回执：把「落账条数」或「服务端拒绝原因 + 旧值」放进 notice。
+	 * 只在**本次确实带了账本段**时才说话——留空提交时服务端固定回一条
+	 * 「本次应用未带账本更新」，那是常规提示不是失败，显示出来只会每天吓人一次。
+	 */
+	const applyLedgerReceipt = (proposalId, value, { ledgerSent = false } = {}) => {
+		const ledger = value?.ledger ?? null;
+		if (!ledgerSent) return null;
+		state.proposalLedgerResult = { ...(state.proposalLedgerResult ?? {}), [proposalId]: ledger };
+		// 老服务端没有 ledger 回执：不敢断言落账成功，输入原样保留（可重试或手抄）。
+		if (ledger === null) {
+			state.notice += '；服务端未回账本回执，输入已保留';
+			return false;
+		}
+		// 服务端把账本失败降级成 warning（正文已经应用成功）：证据不符/同章冲突的
+		// 原因与旧值就在这几句里，是用户唯一能据以改输入重试的线索。
+		const warns = (value?.warnings ?? []).filter((w) => typeof w === 'string' && /^(认知)?账本/.test(w));
+		if (warns.length > 0) {
+			state.notice += ` ⚠ ${warns.join('；')}`;
+			return false; // 未落账：保留输入，让作者照原因改
+		}
+		state.notice += `；账本 +${ledger?.facts ?? 0} 条事实 / +${ledger?.cognition ?? 0} 条认知`;
+		return true;
+	};
+
+	const finishApply = async (bookId, proposalId, value, { merged = false, ledgerSent = false } = {}) => {
 		if (state.selected !== bookId) return; // 已切书：结果作废，不污染新书状态
 		state.notice = `已${merged ? '应用逐段合并稿' : '应用提案'} ${proposalId}：第${value.chapter}章 v${value.version}（旧版保留）`;
+		// 账本回执先算：成功才清草稿——失败时保留输入，用户改一行就能重试。
+		const landed = applyLedgerReceipt(proposalId, value, { ledgerSent });
+		if (landed === true) {
+			const next = { ...(state.proposalLedger ?? {}) };
+			delete next[proposalId];
+			state.proposalLedger = next;
+			state.proposalLedgerEpoch = { ...(state.proposalLedgerEpoch ?? {}), [proposalId]: (state.proposalLedgerEpoch?.[proposalId] ?? 0) + 1 };
+		}
 			// 服务端已把这版正文过了一遍内容门禁（lib/proposals.js）：应用是用户主权不拦，
 			// 但「改出了死人复活/隐藏人物泄底」必须当场看见。gate 为 null = 门禁输入读不到，跳过。
 		const gate = value.gate;
@@ -145,9 +194,16 @@ export function createProposalsController(ctx) {
 		finally { state.proposalBusy = null; notify(); }
 	};
 
-	/** 应用提案：生成新版本（旧版保留），审计 actor 记 'user'。 */
-	const applyProposalAction = async (proposalId) => runApply(proposalId,
-		(bookId) => apiFetch(`/projects/${encodeURIComponent(bookId)}/proposals/${encodeURIComponent(proposalId)}/apply`, { method: 'POST' }));
+	/** 应用提案：生成新版本（旧版保留），审计 actor 记 'user'。
+	 *  账本三段可选：带了就随本次应用一起落账，留空则一个字段都不提交（后台抽取兜底）。 */
+	const applyProposalAction = async (proposalId) => {
+		const ledger = ledgerPayloadFor(proposalId);
+		const ledgerSent = Object.keys(ledger).length > 0;
+		await runApply(proposalId, (bookId) => apiFetch(
+			`/projects/${encodeURIComponent(bookId)}/proposals/${encodeURIComponent(proposalId)}/apply`,
+			{ method: 'POST', ...(ledgerSent ? { body: JSON.stringify(ledger) } : {}) },
+		), { ledgerSent });
+	};
 
 	const prepareProposalMerge = async (proposalId) => {
 		const detail = state.proposalDetail;
@@ -184,10 +240,14 @@ export function createProposalsController(ctx) {
 		}
 		const content = mergedText(merge.rows, merge.selections);
 		if (content.trim() === '') { state.error = '合并稿为空，未提交'; notify(); return; }
+		// 账本段与合并 body 合并提交：服务端 /merge 同样接受三段（与 /apply 同形）。
+		// 追溯输入仍按提案 id 分桶（合并只是这条提案的另一条应用路径）。
+		const ledger = ledgerPayloadFor(proposalId);
+		const ledgerSent = Object.keys(ledger).length > 0;
 		await runApply(proposalId, (bookId) => apiFetch(
 			`/projects/${encodeURIComponent(bookId)}/proposals/${encodeURIComponent(proposalId)}/merge`,
-			{ method: 'POST', body: JSON.stringify({ content, currentVersion: merge.currentVersion, currentHash: merge.currentHash }) },
-		), { merged: true });
+			{ method: 'POST', body: JSON.stringify({ content, currentVersion: merge.currentVersion, currentHash: merge.currentHash, ...ledger }) },
+		), { merged: true, ledgerSent });
 	};
 
 	/** 丢弃提案：正文不动，提案转 discarded（同样只从面板触发）。 */

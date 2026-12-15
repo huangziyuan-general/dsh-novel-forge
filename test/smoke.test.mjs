@@ -906,32 +906,43 @@ test('client 结构契约：package.json 声明 ./client + dsh.client，产物�
     assert.ok(!/^\s*(import|export)\s/m.test(src), '产物不得含 ESM 语法——dsh 按经典脚本执行，混入 import/export 会整包 syntax error');
 });
 
-test('节奏铁律（融合 F2）：preset 与工具描述都写死「一次只写一章」', () => {
-    // 治「一句话就写到章节结束」：persona 层 + 工具描述层 + 系统提示层，三处都有。
-    const base = path.join(import.meta.dirname, '..');
-    const preset = fs.readFileSync(path.join(base, 'lib', 'preset', 'novel-forge', 'agent.cordis.yml'), 'utf8');
-    assert.ok(preset.includes('节奏铁律'), 'preset persona 必须有节奏铁律');
-    assert.ok(preset.includes('一次只写一章'), 'preset 必须写明「一次只写一章」');
-    assert.ok(preset.includes('绝不擅自连写第二章'), 'preset 必须写明不许连写下一章');
+test('节奏铁律（融合 F2）：纪律单一来源在 lib/discipline.js，工具描述仍写死', async () => {
+    // 2026-12 收敛：persona / SKILL.md 不再各抄一份（三处措辞必然漂移），纪律正文集中到
+    // lib/discipline.js；常驻 systemPrompt 由它渲染，工具描述仍按模型最容易看到的位置重复一次。
+    const { DISCIPLINE_RULES, renderDiscipline } = await import('../lib/discipline.js');
+    const text = renderDiscipline();
+    assert.ok(text.includes('节奏铁律'), '常驻纪律必须含节奏铁律');
+    assert.ok(text.includes('一次只写一章'), '必须写明「一次只写一章」');
+    assert.ok(text.includes('绝不擅自连写第二章'), '必须写明不许连写下一章');
+    assert.ok(DISCIPLINE_RULES.some((r) => r.id === 'pacing' && r.compensation !== true), '节奏铁律属于常规纪律，不是可关闭的补偿项');
 
-    const wt = fs.readFileSync(path.join(base, 'lib', 'tools', 'writing-tools.js'), 'utf8');
+    const wt = fs.readFileSync(path.join(import.meta.dirname, '..', 'lib', 'tools', 'writing-tools.js'), 'utf8');
     assert.ok(wt.includes('节奏铁律'), 'novel_write_chapter 工具描述应带节奏铁律');
 
-    const idx = fs.readFileSync(path.join(base, 'lib', 'index.js'), 'utf8');
-    assert.ok(idx.includes('节奏铁律'), 'systemPrompt 纪律清单应含节奏铁律');
+    // 反向钉（去重）：技能与 persona 不得再抄「首要原则/节奏铁律」正文——抄了就会漂移。
+    const skill = fs.readFileSync(path.join(import.meta.dirname, '..', 'skills', 'novel', 'SKILL.md'), 'utf8');
+    assert.ok(!skill.includes('一次只写一章'), 'SKILL.md 不应重复纪律正文（只留指针）');
+    const persona = fs.readFileSync(path.join(import.meta.dirname, '..', 'lib', 'preset', 'novel-forge', 'agent.cordis.yml'), 'utf8');
+    assert.ok(!persona.includes('一次只写一章'), 'persona 不应重复纪律正文（只留指针）');
 });
 
-// 回合预算纪律为什么必须在 systemPrompt，而不是只在 SKILL.md / 简报里：
-// 技能正文是**按需加载**的（宿主 dsh-tool-skill 常驻只有目录里的 name+description，
-// 模型要先调 skill 工具才拿到正文），而写前简报要等 novel_briefing 返回才进上下文——
-// 两者都晚于「回合开头先写一大段前置说明」这个病发时刻。只有常驻段拦得住第一个动作。
-// 与「节奏铁律」三处同步（smoke:731）同一族纪律：多面投放要有人钉，掉了不会有人发现。
-test('★ 回合预算纪律常驻：systemPrompt 清单必须管住「回合第一个动作之前」', () => {
-    const src = fs.readFileSync(path.join(import.meta.dirname, '..', 'lib', 'index.js'), 'utf8');
-    assert.ok(src.includes('回合预算纪律'), 'systemPrompt 纪律清单必须有这条');
-    assert.ok(src.includes('直接发起第一个 novel_* 调用'), '必须给出可执行动作：开头直接调工具');
-    assert.ok(src.includes('不要整章 read 正文'), '必须点名禁止整章 read（in_tok 爆掉的来源）');
-    assert.ok(/第 21 条/.test(src) || src.includes("            '21."), '这条必须是清单里的第 21 条（编号断号=被覆盖过）');
+
+// 补偿类纪律为什么必须**可关**：present 交付退化、回合输出预算被前置说明吃掉，都是宿主/
+// 协议侧的问题被转嫁成模型自律。它们默认不下发（照常驻 token 的成本也是真金白银），
+// 旧宿主仍撞形状时用 includeHostCompensation 一键开回来——原文留在 discipline.js，不丢知识。
+test('★ 补偿类纪律默认不下发，includeHostCompensation 可开回', async () => {
+    const { renderDiscipline, DISCIPLINE_RULES, HOST_COMPENSATION_SECTIONS } = await import('../lib/discipline.js');
+    const off = renderDiscipline();
+    const on = renderDiscipline({ includeCompensation: true });
+    assert.ok(!off.includes('回合预算纪律'), '默认不下发「回合预算纪律」（补偿项）');
+    assert.ok(!off.includes('不要整章 read 正文'), '默认不下发配套禁令');
+    assert.ok(on.includes('回合预算纪律'), '开了必须回来');
+    assert.ok(on.includes('直接发起第一个 novel_* 调用'), '必须给出可执行动作：开头直接调工具');
+    assert.ok(on.includes('不要整章 read 正文'), '必须点名禁止整章 read（in_tok 爆掉的来源）');
+    const turn = DISCIPLINE_RULES.find((r) => r.id === 'turn-budget');
+    assert.equal(turn?.compensation, true, '回合预算纪律必须是 compensation 条目');
+    assert.equal(HOST_COMPENSATION_SECTIONS.length, 2, '简报侧的两段补偿纪律（present / 输出预算）也在同一来源');
+    assert.ok(HOST_COMPENSATION_SECTIONS.every((s) => s.name !== '' && s.content !== ''), '两段必须有名字与正文');
 });
 
 // ── headless 挂载事故（真机 2026-10-12）回归钉 ─────────────────────────────
@@ -2397,11 +2408,15 @@ test('★ novelSkillDefinition：从插件包内 SKILL.md 组装宿主可校验�
     assert.equal(d.name, 'novel');
     assert.ok(d.description.length > 0 && d.description.length <= 300, 'description 非空且不超 300');
     assert.ok(d.content.includes('小说锻炉'), '正文来自插件包内 SKILL.md');
-    assert.ok(d.content.includes('禁止 present'), 'SKILL.md 必须带收尾交付纪律（standard 预设会话靠技能/工具输出拿到纪律）');
-    // 输出预算两条（0.16.2 后新增）：SKILL.md 是 standard 预设会话唯一能稳定拿到的纪律文本，
-    // 掉了不会有人发现——所以逐条钉住，别只钉 present。
-    assert.ok(d.content.includes('工具回合零前置说明'), 'SKILL.md 必须带「工具回合零前置说明」（防写章回合被前置说明挤爆输出预算）');
-    assert.ok(d.content.includes('回溯用摘录不整章读'), 'SKILL.md 必须带「回溯用摘录不整章读」（防整章 read 把 in_tok 堆高）');
+    // 2026-12 收敛（P4）：present / 回合零前置说明 这两条是**宿主补偿类**纪律，原件已收进
+    // lib/discipline.js 并默认不下发。SKILL.md 的职责变成「指路 + 工作流」，不再复述纪律正文——
+    // 这里钉两件事：① SKILL.md 明确指向单一来源；② 补偿原文仍在（可配置开回），没被删丢。
+    assert.ok(d.content.includes('lib/discipline.js'), 'SKILL.md 必须指明纪律的单一来源（不然读者以为技能里就是全部纪律）');
+    const { DISCIPLINE_RULES, HOST_COMPENSATION_SECTIONS } = await import('../lib/discipline.js');
+    assert.ok(DISCIPLINE_RULES.some((r) => r.id === 'turn-budget' && r.compensation === true),
+        '回合预算纪律作为补偿条目留在单一来源里（默认不下发、可配置开回）');
+    assert.ok(HOST_COMPENSATION_SECTIONS.some((s) => s.content.includes('present')),
+        'present 交付纪律的原文必须仍在（不是删掉了，是默认不下发）');
     assert.match(d.source, /^plugin:/);
     assert.ok(d.path.endsWith('skills/novel/SKILL.md'));
     // 技法语料（references/*.md）随包发行，宿主靠 resourceBase 给模型注「Base directory」

@@ -65,6 +65,8 @@ const GLOBALS = new Set([
 	'String', 'Number', 'Boolean', 'Object', 'Array', 'Map', 'Set', 'Promise', 'Error', 'TypeError',
 	'JSON', 'Math', 'Date', 'RegExp', 'URL', 'URLSearchParams', 'Infinity', 'NaN', 'AbortController',
 	'Blob', 'FormData', 'TextEncoder', 'TextDecoder', 'Intl', 'Symbol', 'WeakMap', 'WeakSet', 'Function',
+	// 导出下载要用到的二进制/解码原语（Uint8Array 承接 atob 的结果，ArrayBuffer 给 Blob）
+	'Uint8Array', 'ArrayBuffer', 'atob',
 ]);
 
 console.log('── ① 导入 / 调用一致性');

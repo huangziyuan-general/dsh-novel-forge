@@ -94,6 +94,13 @@ export function initialState() {
 		proposalMerge: null,
 		// 正在处理的提案 id（应用/丢弃中，按钮禁用以防重复点）；null = 空闲
 		proposalBusy: null,
+		// 提案账本变更（可选，随「应用 / 应用合并稿」一并提交）：字段与写作台同形，
+		// 按提案 id 分桶——给第 3 章提案敲的行不能粘到第 5 章。
+		//   proposalLedger = {[id]: {facts, evidence, cognition}}（空 = 没填）
+		//   proposalLedgerOpen = {[id]: boolean}（只控输入区展开）
+		//   proposalLedgerResult = {[id]: {facts, cognition, provided}}（上次提交的回执）
+		// 三段全空则不提交 → 服务端沿用后台抽取（ledgerExtract），与加这个入口前一致。
+		proposalLedger: {}, proposalLedgerOpen: {}, proposalLedgerResult: {},
 		// 应用提案时服务端跑出的内容门禁提示：{ok, blocking[], warnings[]} | null。
 		// 应用是用户主权（不拦），但「这版改出了死人复活/隐藏人物泄底」必须当场看见，
 		// 不能等下一次写章才在别的章节冒出来。
@@ -103,7 +110,14 @@ export function initialState() {
 		// loreDeleteId：待确认删除的世界书条目 id（字符串，与 dataset.id 同形）| null
 		loreDeleteId: null,
 		// 导出 / 删除
-		exporting: false, deleteState: null,
+		// 导出格式与 novel_export 工具同口径（md/txt/docx/epub）；split 按全书大纲的卷区间一卷一文件。
+		// 默认 txt = 1.15.x 的既有行为（面板以前只会出 txt）。
+		exporting: false, exportFormat: 'txt', exportSplit: false, deleteState: null,
+		// 账本变更（可选，随「保存」一并提交）：三段多行文本，格式与写章链 / REST 入参**完全同形**
+		// （「实体|键|值[|备注][|状态]」/「实体|键|正文原句」/「谁|知道|信息」）。
+		// 留空 = 不提交 → 服务端沿用后台抽取（ledgerExtract），与以前行为一致。
+		// ledgerOpen 只控制输入区展开；ledgerResult 是上次保存的回执 {facts, cognition, provided}。
+		ledgerFacts: '', ledgerEvidence: '', ledgerCognition: '', ledgerOpen: false, ledgerResult: null,
 		// 撤销栈与基线（保存判定依据）
 		undoStack: [], baseline: '', draftModified: false,
 		// 未保存离开确认：null | {kind:'back'} | {kind:'chapter', no:number}

@@ -835,7 +835,12 @@ test('batch-draft: 上下文超限只重建一次，缩减后成功再提交', a
         },
     };
     const p = pathsFor(book);
-    const result = await runDraftBatch({ engine, config: TEST_CFG, io, p, book, novel: JSON.parse(io.files.get(meta)), from: 1, count: 1 });
+    const result = await runDraftBatch({
+        // 本用例数的是**起草**调用次数（重建一次 → 共 2 次），账本抽取默认开会多一次，
+        // 显式关掉才能让 prompts 数组只反映起草。
+        engine, config: { ...TEST_CFG, ledgerExtract: { enabled: false } }, io, p, book,
+        novel: JSON.parse(io.files.get(meta)), from: 1, count: 1,
+    });
     assert.equal(prompts.length, 2, '只允许一次缩减重建');
     assert.ok(prompts[1].length < prompts[0].length, '第二次必须真的减载，不是原样重试');
     assert.equal(result.results[0].committed, true);
@@ -875,7 +880,9 @@ test('★ batch-draft: 会话纪律段不进起草提示词（旁路引擎没有
         },
     };
     await runDraftBatch({
-        engine, config: TEST_CFG, io, p: pathsFor(book), book,
+        // 本用例数的是**起草**调用次数：账本抽取默认开，会多一次 ledger 通道调用，
+        // 与「受众门控」无关，显式关掉以保持计数语义（默认行为由 batch5 的 P3 用例覆盖）。
+        engine, config: { ...TEST_CFG, ledgerExtract: { enabled: false } }, io, p: pathsFor(book), book,
         novel: JSON.parse(files[`${book}/novel.json`]), from: 1, count: 1, concurrency: 1,
     });
     assert.equal(prompts.length, 1, '一章一次起草调用');
@@ -1345,7 +1352,9 @@ test('batch-draft: 并发>1 时父锚定只发生一次（防多章并发 resume
         },
     };
     const result = await runDraftBatch({
-        engine, config: TEST_CFG, io, p: pathsFor(book), book,
+        // 本用例数的是**起草**调用（seenParents.length），账本抽取默认开会多一次
+        // 无 parent 的 ledger 调用，与「锚定只发生一次」无关——显式关掉。
+        engine, config: { ...TEST_CFG, ledgerExtract: { enabled: false } }, io, p: pathsFor(book), book,
         novel: JSON.parse(files[`${book}/novel.json`]), from: 1, count: 2, concurrency: 2,
         sessionId: 'sess-anchor',
     });
@@ -1704,9 +1713,9 @@ test('★ P2 强方案端到端：ledgerExtract.enabled → 批量提交后抽�
     assert.equal(ledgerCalls.length, 2, '两章各抽一次（按书串行链不漏章）');
 });
 
-test('★ P2 强方案默认关：不传 ledgerExtract → 不抽（零模型成本），batch-no-ledger 债保留', async () => {
+test('★ P3：批量抽取默认开——不传 ledgerExtract 也抽（记忆链不再断在批量路径）', async () => {
     const { pendingLedgerExtract } = await import('../lib/ledger-extract.js');
-    const book = '批量默认关书';
+    const book = '批量默认开书';
     const files = {
         [`${book}/novel.json`]: JSON.stringify({
             title: book, genre: '仙侠', logline: '', stage: 'chapter', phases: {},
@@ -1732,13 +1741,54 @@ test('★ P2 强方案默认关：不传 ledgerExtract → 不抽（零模型成
         },
     };
     const novel = JSON.parse(files[`${book}/novel.json`]);
+    // P3：默认翻成**开**——不传 ledgerExtract 也抽（记忆链不能因为「没显式开」就断）
     const result = await runDraftBatch({ engine, config: TEST_CFG, io, p, book, novel, from: 1, count: 1 });
     assert.equal(result.stats.committed, 1);
-    assert.equal(ledgerCalls.length, 0, '★ 默认关：ledger 通道一次都不调（零模型成本）');
+    await pendingLedgerExtract(book);
+    assert.equal(ledgerCalls.length, 1, '★ 默认开：每章调一次 ledger 通道抽账本');
+    const saved = JSON.parse(io.files.get(p.meta));
+    const codes = (saved.quality?.debts?.['1'] ?? []).map((d) => d.code);
+    assert.ok(!codes.includes('batch-no-ledger'), '抽成功 → 不再欠「账本盲区」的 major 债');
+});
+
+test('P2 强方案可显式关：enabled:false → 不抽（零模型成本），batch-no-ledger 债保留', async () => {
+    const { pendingLedgerExtract } = await import('../lib/ledger-extract.js');
+    const book = '批量显式关书';
+    const files = {
+        [`${book}/novel.json`]: JSON.stringify({
+            title: book, genre: '仙侠', logline: '', stage: 'chapter', phases: {},
+            approvals: { outline: { 1: true } },
+            chapters: {}, cast: [], proposals: [], gateFailures: {},
+        }),
+        [`${book}/设定/场景契约.json`]: JSON.stringify({
+            1: { scene: '码头', participants: [], hidden: [], settings: [], forbidden: [], notes: '' },
+        }),
+        [`${book}/大纲/细纲/第1章.md`]: '# 第1章 雪夜\n\n- 码头相遇：她在雾里认出暗号。',
+    };
+    const io = memIo(files);
+    const p = pathsFor(book);
+    const ledgerCalls = [];
+    const engine = {
+        async run(channel, { prompt }) {
+            if (channel === 'ledger') { ledgerCalls.push(1); return { ok: true, attempts: 1, route: null, text: '' }; }
+            const n = Number(prompt.match(/【第 (\d+) 章/)[1]);
+            return {
+                ok: true, finishKind: 'stop', attempts: 1, route: null,
+                usage: { inputTokens: 1, outputTokens: 1 }, text: CHAPTER_TEXTS[1],
+            };
+        },
+    };
+    const novel = JSON.parse(files[`${book}/novel.json`]);
+    const result = await runDraftBatch({
+        engine, config: { ...TEST_CFG, ledgerExtract: { enabled: false, maxLines: 8 } },
+        io, p, book, novel, from: 1, count: 1,
+    });
+    assert.equal(result.stats.committed, 1);
+    assert.equal(ledgerCalls.length, 0, '★ 显式关：ledger 通道一次都不调（零模型成本）');
     // 债保留：batch-no-ledger major 还在（盲区可见可结清）
     const saved = JSON.parse(io.files.get(p.meta));
     assert.ok((saved.quality?.debts?.['1'] ?? []).some((d) => d.code === 'batch-no-ledger'));
-    assert.equal(pendingLedgerExtract(book), null, '没开 enabled → 没有抽取链');
+    assert.equal(pendingLedgerExtract(book), null, 'enabled:false → 没有抽取链');
     // 批次警示走 P2-lite 口径（「没有账本通道」）
     assert.ok(result.warnings.some((w) => w.includes('没有账本通道')));
 });

@@ -2867,3 +2867,159 @@ test('REST 请求错误分类：非法 JSON=400，超大请求体=413，均先�
     assert.equal(oversized.statusCode, 413, oversized.body);
     assert.equal(oversized.json.error?.code, 'BODY_TOO_LARGE');
 });
+
+// ── 面板导出（P5 REST 侧）：docx / epub / 分卷 ────────────────────────────
+//
+// 面板以前只会出 txt（REST 写死 format:'txt'），而导出按钮要能出 Word 与电子书。
+// 这里钉住三件事：① 二进制格式回 base64 而不是文本；② 字节真的是合法 docx/epub
+// （用我们自己的 docx 读侧 + ZIP 头验证，不是"有返回就算过"）；③ 分卷与工具同口径，
+// 且绝不静默丢章。
+
+function seedExportBook(book, chapterCount, outline = null) {
+    const dir = path.join(root, book);
+    fs.mkdirSync(path.join(dir, '正文'), { recursive: true });
+    const chapters = {};
+    for (let n = 1; n <= chapterCount; n += 1) {
+        const rel = `${book}/正文/第${n}章-试-v1.md`;
+        fs.writeFileSync(path.join(root, rel), `第${n}章的正文。他推门进去，屋里没人。\n`);
+        chapters[String(n)] = {
+            title: `第${n}章`, versions: [1], latest: 1, chars: 20,
+            files: [{ version: 1, file: rel }], path: rel,
+        };
+    }
+    if (outline !== null) {
+        fs.mkdirSync(path.join(dir, '大纲'), { recursive: true });
+        fs.writeFileSync(path.join(dir, '大纲', '全书大纲.md'), outline);
+    }
+    fs.writeFileSync(path.join(dir, 'novel.json'), JSON.stringify({
+        id: `nb_${book}`, title: book, author: '某作者', stage: 'writing', sessions: [], chapters,
+    }));
+    return chapters;
+}
+
+test('★ REST 导出 docx：回 base64 二进制，且字节能被我们自己的 docx 读侧读回正文', async () => {
+    const book = '导出docx书';
+    seedExportBook(book, 2);
+    const res = await drive({ method: 'POST', url: `${PREFIX}/projects/${book}/export`, body: { format: 'docx' } });
+    assert.equal(res.statusCode, 200, res.body);
+    const value = JSON.parse(res.body).value;
+    assert.equal(value.format, 'docx');
+    assert.equal(value.files.length, 1, '整本导出 = 一个文件');
+    assert.match(value.files[0].fileName, /\.docx$/);
+    assert.match(value.files[0].mime, /wordprocessingml\.document/);
+    assert.equal(value.content, undefined, '二进制不返回 content（返回了就等于把字节丢进文本通道）');
+    const bytes = Buffer.from(value.files[0].base64, 'base64');
+    assert.equal(bytes.toString('utf8', 0, 2), 'PK', 'docx 是 ZIP 容器');
+    const { docxToMarkdown } = await import('../lib/docx.js');
+    const md = docxToMarkdown(bytes);
+    assert.ok(md.includes('第1章'), `文档里必须有章标题：${md.slice(0, 120)}`);
+    assert.ok(md.includes('他推门进去'), '正文逐字进文档');
+});
+
+test('★ REST 导出 epub：mimetype 首条不压缩 + 章节齐全（OCF 硬要求）', async () => {
+    const book = '导出epub书';
+    seedExportBook(book, 2);
+    const res = await drive({ method: 'POST', url: `${PREFIX}/projects/${book}/export`, body: { format: 'epub' } });
+    assert.equal(res.statusCode, 200, res.body);
+    const value = JSON.parse(res.body).value;
+    assert.equal(value.format, 'epub');
+    assert.match(value.files[0].mime, /application\/epub\+zip/);
+    const bytes = Buffer.from(value.files[0].base64, 'base64');
+    assert.equal(bytes.readUInt32LE(0), 0x04034b50, 'ZIP local header');
+    assert.equal(bytes.readUInt16LE(8), 0, 'mimetype 必须 STORED');
+    assert.equal(bytes.toString('utf8', 38, 58), 'application/epub+zip');
+    const { unzipEntry } = await import('../lib/docx.js');
+    const opf = unzipEntry(bytes, 'OEBPS/content.opf').toString('utf8');
+    assert.match(opf, /<spine>[\s\S]*ch001[\s\S]*ch002[\s\S]*<\/spine>/, '两章都要进 spine');
+});
+
+test('★ REST 导出分卷：卷区间读全书大纲，一卷一文件，章数不丢', async () => {
+    const book = '导出分卷书';
+    seedExportBook(book, 4, [
+        '# 全书大纲',
+        '## 第一卷《风起》第 1–2 章',
+        '- 少年出海',
+        '## 第二卷《潮落》（第 3-4 章）',
+    ].join('\n'));
+    const res = await drive({ method: 'POST', url: `${PREFIX}/projects/${book}/export`, body: { format: 'md', split_volumes: true } });
+    assert.equal(res.statusCode, 200, res.body);
+    const value = JSON.parse(res.body).value;
+    assert.equal(value.volumes, 2, '两卷 → 两个文件');
+    assert.equal(value.files.length, 2);
+    assert.ok(value.files[0].fileName.includes('第一卷'), `卷名要进文件名：${value.files[0].fileName}`);
+    assert.ok(value.files[1].fileName.includes('第二卷'));
+    assert.ok(value.files[0].content.includes('第1章') && !value.files[0].content.includes('第3章'), '卷一只有前两章');
+    assert.ok(value.files[1].content.includes('第3章') && !value.files[1].content.includes('第1章'), '卷二只有后两章');
+    // 分卷时不给「整本 content」（给了会诱导外部脚本把半本当整本）
+    assert.equal(value.content, undefined);
+});
+
+test('★ REST 导出兼容旧形状：不传 format = txt + value.content（旧面板/脚本不崩）', async () => {
+    const book = '导出兼容书';
+    seedExportBook(book, 1);
+    const res = await drive({ method: 'POST', url: `${PREFIX}/projects/${book}/export`, body: {} });
+    const value = JSON.parse(res.body).value;
+    assert.equal(value.format, 'txt');
+    assert.match(value.fileName, /\.txt$/);
+    assert.ok(typeof value.content === 'string' && value.content.includes('第1章'), '旧字段 content 仍在');
+    assert.equal(value.files.length, 1, '同时给新形状 files（面板按它下载）');
+    assert.equal(value.files[0].content, value.content);
+});
+
+test('★ REST 导出：书名里的路径分隔符不会带进下载名', async () => {
+    const book = '导出危险名书';
+    seedExportBook(book, 1);
+    const meta = path.join(root, book, 'novel.json');
+    const novel = JSON.parse(fs.readFileSync(meta, 'utf8'));
+    novel.title = '卷一/卷二：风起';
+    fs.writeFileSync(meta, JSON.stringify(novel));
+    const res = await drive({ method: 'POST', url: `${PREFIX}/projects/${book}/export`, body: { format: 'txt' } });
+    const value = JSON.parse(res.body).value;
+    assert.ok(!value.fileName.includes('/'), `文件名不得含 /：${value.fileName}`);
+    assert.ok(value.fileName.includes('：'), '全角冒号是合法文件名字符，不该被误删');
+});
+
+test('★ 面板保存带账本：REST 落事实行（证据逐字校验），回执 ledger 可见', async () => {
+    const book = '面板账本书';
+    fs.mkdirSync(path.join(root, book, '正文'), { recursive: true });
+    fs.writeFileSync(path.join(root, book, 'novel.json'), JSON.stringify({
+        id: `nb_${book}`, title: book, stage: 'writing', sessions: [], chapters: {},
+    }));
+    const text = '他在阵前报出境界：筑基三层。\n风把旗子吹得直响，没人接话，远处有马在叫。\n对岸的灯一盏盏灭下去，像是有人在数。';
+    const res = await drive({
+        method: 'POST', url: `${PREFIX}/projects/${book}/chapters/1`,
+        body: {
+            text,
+            facts_updates: '某某|境界|筑基三层',
+            facts_evidence: '某某|境界|他在阵前报出境界：筑基三层',
+        },
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const value = JSON.parse(res.body).value;
+    assert.equal(value.ledger?.provided, true, '★ 带了账本就报 provided');
+    assert.equal(value.ledger.facts, 1, '★ 面板保存必须真的写进事实账本（P3 的核心）');
+    const factsPath = path.join(root, book, '账本', 'facts.json');
+    assert.ok(fs.existsSync(factsPath), '账本文件应当出现');
+    const rows = JSON.parse(fs.readFileSync(factsPath, 'utf8'));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].entity, '某某');
+    assert.equal(rows[0].chapter, 1);
+    assert.ok(String(rows[0].evidence ?? '').includes('筑基三层'), '证据随行落账');
+});
+
+test('★ 面板保存不带账本：provided=false，正文照常保存（旧行为不回退）', async () => {
+    const book = '面板无账本书';
+    fs.mkdirSync(path.join(root, book, '正文'), { recursive: true });
+    fs.writeFileSync(path.join(root, book, 'novel.json'), JSON.stringify({
+        id: `nb_${book}`, title: book, stage: 'writing', sessions: [], chapters: {},
+    }));
+    const res = await drive({
+        method: 'POST', url: `${PREFIX}/projects/${book}/chapters/1`,
+        body: { text: '他推门进去，屋里没人。\n灯还亮着，桌上有一只冷掉的碗，碗边结了一圈干掉的汤。\n窗外有人咳了一声，然后是脚步走远。' },
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const value = JSON.parse(res.body).value;
+    assert.equal(value.ledger?.provided, false);
+    assert.equal(value.ledger.facts, 0);
+    assert.equal(fs.existsSync(path.join(root, book, '账本', 'facts.json')), false, '没带账本就不该凭空造账本文件');
+});

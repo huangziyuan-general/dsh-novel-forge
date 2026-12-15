@@ -20,7 +20,7 @@
 | `novel_style` | 文笔六维基线（μ±σ 带）+ **氛围光谱 12 轴**：build 建基线 / check 对照（含主导氛围漂移）；`whitelist` / `whitelist_add` / `whitelist_remove` 管理**本书文风白名单**（作者登记的「这是我，别拦」字面串，去 AI 味扫描前掩码）；`rules` / `rules_add` / `rules_remove` 管理**书级写法规则台账**（「禁止/风险/鼓励」三态：禁用词面命中 ≥1 进**写章提交链拒稿**（force 可放行并记审计+硬债），风险成片出警告+批次债，鼓励只进简报推荐位——台账空时整维静默，旧书零回归；新书 `novel_project init` 自动落一份默认种子台账，可删可改） | 纯本地零费用；只报数不贴标签；白名单按书隔离、逐字匹配，只影响 AI 味证据面与简报注入（不产生门禁）；写法规则是本书纪律位——命中判据是确定性词面匹配，拦的是「你登记过的那串字」，不是它理解的语言 |
 | `novel_propose` | 提案 / 列表 | 修订走提案，用户在面板应用；旧版永不覆盖 |
 | `novel_import` | 本地书籍导入（preview/import/**backfill 门禁回补**；file 支持 `.md`/`.txt`/`.docx`——docx 按 Word 标题样式与「第N章」规则切分） | 纯函数切分章节；建书+版本化落盘；docx 走 `readBytes` 字节通道（文本通道会解坏二进制），拒 zip64、48MB 解压上限 |
-| `novel_export` | 导出整本（md/txt + stats） | 按版本顺序拼装，写 `导出/` |
+| `novel_export` | 导出整本（md/txt/docx/epub + stats；`split_volumes` 按卷拆分） | 按版本顺序拼装，写 `导出/` |
 | `novel_diagnose` | 黄金三章四维诊断（钩子/开场/冲突/灌输） | 确定性数字，机审与模型审分离 |
 | `novel_polish` | 段落级病灶定位 + 润色提案提交 + 审稿引文 grounding（`review_quotes`） | 润色也走提案制，永不覆盖旧稿；引文必须逐字（忽略空白）在原文里找到，太短/找不到即整章拒收 |
 | `novel_search` | 长篇检索（build / query / annotate / status）：返回章号+摘录+命中比例；query 弱结果时**自动查询扩写**（改写多路候选重查合并），写章落盘后**新块自动补语义标签** | 索引是**派生物**（`书/.novel/index.db`），删了重跑即得；无 sqlite 自动退化 |
