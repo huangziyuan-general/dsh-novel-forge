@@ -10,6 +10,10 @@ export function createChaptersController(ctx) {
 		if (!state.selected) return;
 		const mine = ++seq.chapter;
 		state.chapterNo = no; state.discardPending = null; state.saveBlocked = '';
+		// 账本输入区随章切换清空：上一章的事实行粘到这一章会写进错误的章号
+		// （服务端按「本次提交的章号」落账，粘错就是静默写错账）。
+		state.ledgerFacts = ''; state.ledgerEvidence = ''; state.ledgerCognition = ''; state.ledgerResult = null;
+		state.ledgerEpoch = (state.ledgerEpoch ?? 0) + 1; // 非受控 textarea 靠 key 重挂载才会清空
 		state.reviewVisible = false; state.reviewIssues = []; state.reviewSelectedIssueIds = []; state.reviewChapter = null; state.reviewVersion = null; state.reviewGuidance = '';
 		state.impact = null; state.impactChapter = null; state.impactError = ''; state.proposalMerge = null; notify();
 		try {
@@ -34,21 +38,58 @@ export function createChaptersController(ctx) {
 		const bookId = state.selected;
 		const no = state.chapterNo;
 		const snapshot = state.draft;
+		// 账本变更与正文同一次提交（P3 面板侧）：留空则不发这三个字段——服务端据此沿用
+		// 后台抽取，行为与旧面板完全一致（旧面板根本不发 body 里的账本段）。
+		// 非空时服务端按写章链同一套校验：证据逐字、同章改值冲突拒绝、坏格式 400 BAD_LEDGER。
+		const ledger = {
+			facts_updates: state.ledgerFacts,
+			facts_evidence: state.ledgerEvidence,
+			cognition_updates: state.ledgerCognition,
+		};
+		const ledgerSent = Object.fromEntries(Object.entries(ledger).filter(([, v]) => String(v ?? '').trim() !== ''));
 		try {
 			const value = await apiFetch(`/projects/${encodeURIComponent(bookId)}/chapters/${no}`, {
 				// title 不再送占位值：服务端缺省时沿用索引里的原标题（旧实现每次 POST
 				// 都写「第 N 章」，存一次就把真标题抹掉一次）。
-				method: 'POST', body: JSON.stringify({ text: snapshot, ...(force ? { force: true } : {}) }),
+				method: 'POST',
+				body: JSON.stringify({ text: snapshot, ...(force ? { force: true } : {}), ...ledgerSent }),
 			});
 			const affectedCount = value?.impact?.affected?.length ?? 0;
+			const ledgerView = value?.ledger ?? null;
 			if (state.selected === bookId && state.chapterNo === no) {
 				state.impact = value?.impact ?? null; state.impactChapter = value?.impact ? no : null;
+				state.ledgerResult = ledgerView;
 				state.reviewVisible = false; state.reviewIssues = []; state.reviewSelectedIssueIds = []; state.reviewChapter = null; state.reviewVersion = null;
 			}
 			if (state.selected === bookId && state.chapterNo === no && state.draft === snapshot) {
 				state.saveBlocked = '';
-				state.notice = `已保存：第 ${no} 章${affectedCount > 0 ? `；${affectedCount} 个后章需要复核（不会自动重写）` : ''}`;
+				// 回执把「账本动了没」说清楚：没带就明说沿用后台抽取，带了就报落了几行——
+				// 面板静默吞掉账本结果，用户会以为「填了没用」，下次就不填了。
+				// 服务端对账本给出的告警（证据没对上 / 同章改值冲突 / 抽取排队失败）优先展示：
+				// 那是「为什么一行都没落」的唯一解释，只报 +0 等于让用户自己猜。
+				const ledgerWarn = (Array.isArray(value?.warnings) ? value.warnings : [])
+					.find((w) => typeof w === 'string' && w.startsWith('账本'));
+				const ledgerNote = ledgerWarn !== undefined
+					? `；${ledgerWarn}`
+					: (ledgerView === null
+						? ''
+						: (ledgerView.provided
+							? `；账本 +${ledgerView.facts} 条事实 / +${ledgerView.cognition} 条认知`
+							: '；账本未提交（后台抽取，待复核）'));
+				state.notice = `已保存：第 ${no} 章${affectedCount > 0 ? `；${affectedCount} 个后章需要复核（不会自动重写）` : ''}${ledgerNote}`;
 				state.baseline = snapshot; state.draftModified = false; state.undoStack = [];
+				// 提交成功才清空输入区：失败（门禁 409 / 格式 400）时必须留着原文让用户改，
+				// 清空等于把刚敲的一屏账本行白丢掉。正文存进去了但**账本一行没落**（证据没对上 /
+				// 同章改值冲突）同样保留——那正是用户要照着回执改的那几行。
+				const ledgerLanded = ledgerView === null || ledgerView.provided !== true
+					|| (ledgerView.facts + ledgerView.cognition) > 0;
+				if (ledgerLanded
+					&& state.ledgerFacts === ledger.facts_updates
+					&& state.ledgerEvidence === ledger.facts_evidence
+					&& state.ledgerCognition === ledger.cognition_updates) {
+					state.ledgerFacts = ''; state.ledgerEvidence = ''; state.ledgerCognition = '';
+					state.ledgerEpoch = (state.ledgerEpoch ?? 0) + 1;
+				}
 			} else {
 				state.notice = `已保存：第 ${no} 章——但编辑器已切走或继续改动，当前改动仍未保存`;
 			}
@@ -98,17 +139,50 @@ export function createChaptersController(ctx) {
 		}
 	};
 
+	/**
+	 * 下载一个导出文件。文本走 UTF-8 Blob（txt 加 BOM，保持旧行为——Excel/记事本开中文不乱码），
+	 * 二进制走 base64 → Uint8Array。
+	 *
+	 * 为什么不直接让浏览器请求二进制端点：REST 层所有响应统一 {ok,value} 包装（错误码体系靠它），
+	 * 混一条二进制流会把这层约定撕开；base64 多 33% 传输，但一本书的 docx 也就几 MB，本地回环无感。
+	 */
+	const downloadOne = ({ fileName, content, base64, mime }) => {
+		if (typeof document === 'undefined') return;   // headless（无 DOM）：只做请求，不做下载
+		let blob;
+		if (typeof base64 === 'string' && base64 !== '') {
+			const bin = typeof atob === 'function' ? atob(base64) : '';
+			const bytes = new Uint8Array(bin.length);
+			for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+			blob = new Blob([bytes], { type: mime || 'application/octet-stream' });
+		} else {
+			const text = String(content ?? '');
+			const withBom = (mime ?? '').startsWith('text/plain') ? `\uFEFF${text}` : text;
+			blob = new Blob([withBom], { type: mime || 'text/plain;charset=utf-8' });
+		}
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url; a.download = fileName;
+		document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+	};
+
 	const exportProject = async () => {
 		if (!state.selected) return;
+		const format = state.exportFormat ?? 'txt';
+		const splitVolumes = state.exportSplit === true;
 		state.exporting = true; notify();
 		try {
-			const result = await apiFetch(`/projects/${encodeURIComponent(state.selected)}/export`, { method: 'POST', body: JSON.stringify({ format: 'txt' }) });
-			const blob = new Blob(['\uFEFF' + result.content], { type: 'text/plain;charset=utf-8' });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url; a.download = result.fileName;
-			document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-			state.notice = `已导出：${result.fileName}`;
+			const result = await apiFetch(`/projects/${encodeURIComponent(state.selected)}/export`, {
+				method: 'POST', body: JSON.stringify({ format, split_volumes: splitVolumes }),
+			});
+			// 新响应带 files[]（多文件 = 分卷）；老服务端只回 content，回落到单文件，
+			// 免得面板与旧后端错版本时「点了没反应」。
+			const files = Array.isArray(result?.files) && result.files.length > 0
+				? result.files
+				: [{ fileName: result?.fileName ?? `导出.${format}`, content: result?.content ?? '', mime: 'text/plain;charset=utf-8' }];
+			for (const file of files) downloadOne(file);
+			state.notice = files.length > 1
+				? `已导出 ${files.length} 个文件（${format.toUpperCase()}，按卷拆分）`
+				: `已导出：${files[0].fileName}`;
 		} catch (error) { state.error = String(error?.message ?? error); }
 		finally { state.exporting = false; notify(); }
 	};

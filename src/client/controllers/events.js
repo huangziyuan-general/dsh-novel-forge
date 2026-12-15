@@ -375,6 +375,26 @@ export function createEventsController(ctx) {
 		else if (field === 'project-filter') { state.filter = e.target.value; notify(); }
 		else if (field === 'draft') { state.draft = e.target.value; state.draftModified = e.target.value !== state.baseline; }
 		else if (field === 'review-guidance') state.reviewGuidance = e.target.value;
+		// 账本输入区（可选）：只记值不重渲染——textareas 是非受控的，每键 notify 会打断输入焦点。
+		// 内容随「保存」一起提交（见 controllers/chapters.js 的 saveChapter）。
+		else if (field === 'ledger-facts') state.ledgerFacts = e.target.value;
+		else if (field === 'ledger-evidence') state.ledgerEvidence = e.target.value;
+		else if (field === 'ledger-cognition') state.ledgerCognition = e.target.value;
+		// 提案卡的账本输入区：同样只记值不重渲染（textareas 非受控）。
+		// 按提案 id 分桶——给第 3 章提案敲的行不能粘到第 5 章；缺 pid 必须报错，不许静默。
+		else if (field === 'proposal-ledger-facts' || field === 'proposal-ledger-evidence' || field === 'proposal-ledger-cognition') {
+			const pid = e.target?.dataset?.pid;
+			if (!pid) { state.error = '提案账本输入缺少 data-pid，本次输入未记录'; notify(); return; }
+			const key = {
+				'proposal-ledger-facts': 'facts',
+				'proposal-ledger-evidence': 'evidence',
+				'proposal-ledger-cognition': 'cognition',
+			}[field];
+			const draft = { ...(state.proposalLedger?.[pid] ?? {}), [key]: e.target.value };
+			state.proposalLedger = { ...(state.proposalLedger ?? {}), [pid]: draft };
+		}
+		// 导出格式是受控 select：必须 notify，否则选完界面还显示旧格式
+		else if (field === 'export-format') { state.exportFormat = e.target.value; notify(); }
 		else if (field === 'rename-value') { if (state.rename) state.rename.value = e.target.value; }
 		else if (field === 'clone-value') { if (state.clone) state.clone.value = e.target.value; }
 		else if (field === 'chapterNo') {
@@ -422,6 +442,15 @@ export function createEventsController(ctx) {
 		const field = e.target?.dataset?.field;
 		if (onHostField(e)) return;
 		if (field === 'lore-always') state.loreForm.alwaysActive = e.target.checked;
+		else if (field === 'ledger-open') { state.ledgerOpen = e.target.checked === true; notify(); }
+		// 提案卡输入区的折叠开关：按提案 id 分桶，缺 pid 报错（点了没反应比报错更难查）。
+		else if (field === 'proposal-ledger-open') {
+			const pid = e.target?.dataset?.pid;
+			if (!pid) { state.error = '提案账本开关缺少 data-pid，输入区未切换'; notify(); return; }
+			state.proposalLedgerOpen = { ...(state.proposalLedgerOpen ?? {}), [pid]: e.target.checked === true };
+			notify();
+		}
+		else if (field === 'export-split') { state.exportSplit = e.target.checked === true; notify(); }
 		else if (field === 'batch-concurrency') state.batchConcurrency = e.target.value;
 		else if (field === 'batch-force') state.batchForce = e.target.checked === true;
 		else if (field === 'review-issue') {

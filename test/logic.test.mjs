@@ -2046,12 +2046,20 @@ test('★ 交付纪律：写前简报带「收尾怎么走」段——收尾=纯
     const { buildBriefing } = await import('../lib/briefing.js');
     const io = { readText: async () => '', readJson: async () => null, listDir: async () => [] };
     const base = { minChapterChars: 2000, maxChapterChars: 4000, contextBudgetChars: 6000 };
-    const pack = await buildBriefing({
+    // 2026-12 收敛（P4）：本段是**宿主补偿类**纪律（present 交付退化），默认不下发。
+    // 但原文必须仍在、且开 includeHostCompensation 时逐字回来——测试两态都钉。
+    const off = await buildBriefing({
         config: base, io, book: '测试书',
         novel: { title: '测试书', cast: [], proposals: [] }, n: 1,
     });
+    assert.equal(off.sections.find((s) => s.name === '交付纪律（收尾怎么走）'), undefined,
+        '默认不下发（补偿纪律每回合都付常驻 token，宿主修好后应当回收）');
+    const pack = await buildBriefing({
+        config: { ...base, includeHostCompensation: true }, io, book: '测试书',
+        novel: { title: '测试书', cast: [], proposals: [] }, n: 1,
+    });
     const sec = pack.sections.find((s) => s.name === '交付纪律（收尾怎么走）');
-    assert.ok(sec, '简报必须有「交付纪律」段——收尾死锁要在计划成形时刻拆');
+    assert.ok(sec, '开了 includeHostCompensation 简报必须有「交付纪律」段——收尾死锁要在计划成形时刻拆');
     assert.ok(sec.content.includes('禁止调用宿主 present'), '必须明说禁止 present');
     assert.ok(sec.content.includes('不存在'), '必须明说该步骤根本不存在（模型只知道会失败、不知道可以没有）');
     assert.ok(sec.content.includes('纯文字') || sec.content.includes('纯文本'), '必须给替代出口：纯文字汇报');
@@ -2061,12 +2069,18 @@ test('★ 输出预算纪律：写前简报带「回合怎么开」段——零�
     const { buildBriefing } = await import('../lib/briefing.js');
     const io = { readText: async () => '', readJson: async () => null, listDir: async () => [] };
     const base = { minChapterChars: 2000, maxChapterChars: 4000, contextBudgetChars: 6000 };
-    const pack = await buildBriefing({
+    const off = await buildBriefing({
         config: base, io, book: '测试书',
         novel: { title: '测试书', cast: [], proposals: [] }, n: 1,
     });
+    assert.equal(off.sections.findIndex((s) => s.name === '输出预算纪律（回合怎么开）'), -1,
+        '默认不下发（同属宿主补偿类：单回合输出预算被前置说明吃掉）');
+    const pack = await buildBriefing({
+        config: { ...base, includeHostCompensation: true }, io, book: '测试书',
+        novel: { title: '测试书', cast: [], proposals: [] }, n: 1,
+    });
     const idx = pack.sections.findIndex((s) => s.name === '输出预算纪律（回合怎么开）');
-    assert.ok(idx !== -1, '简报必须有「输出预算纪律」段——200 章大书的输出预算挤爆要在计划成形时刻拦');
+    assert.ok(idx !== -1, '开了之后简报必须有「输出预算纪律」段——200 章大书的输出预算挤爆要在计划成形时刻拦');
     const sec = pack.sections[idx];
     assert.ok(sec.content.includes('回合开头直接调工具'), '必须明说：回合零前置说明，开头直接调工具');
     assert.ok(sec.content.includes('novel_search') && sec.content.includes('status_at'), '必须给出替代回溯通道（search 摘录 / ledger 时点值，不是幻觉工具名）');
@@ -2246,7 +2260,12 @@ test('★ 会话纪律段只给会话，不给批量起草（受众门控）', a
     const DISCIPLINE = ['待批提案（唯一真相）', '交付纪律（收尾怎么走）', '输出预算纪律（回合怎么开）'];
     const namesOf = (b) => b.sections.map((s) => s.name);
 
-    const session = await buildBriefing({ config: base, io, book: '测试书', novel, n: 60 });
+    const session = await buildBriefing({
+        // 交付/输出预算两段是**补偿类**纪律，默认不下发（P4）；本用例要钉「受众门控」，
+        // 所以显式打开，让会话侧三段齐全、批量侧三段全无。
+        config: { ...base, includeHostCompensation: true },
+        io, book: '测试书', novel, n: 60,
+    });
     for (const name of DISCIPLINE) {
         assert.ok(namesOf(session).includes(name), `会话简报必须带「${name}」段`);
     }

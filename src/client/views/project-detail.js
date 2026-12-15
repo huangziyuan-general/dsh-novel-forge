@@ -24,6 +24,7 @@ import { ProjectOverviewView } from './overview.js';
 import { ProposalMergeView } from './proposal-merge.js';
 import { ImpactReportView } from './impact.js';
 import { ExtractionProposalView } from './extraction-proposals.js';
+import { LedgerFields } from './ledger-fields.js';
 
 /** 分段控件（替代并排两个描边按钮：当前项一眼看得出）。 */
 function Segmented({ tab }) {
@@ -484,6 +485,25 @@ h('span', { style: { flex: '1 1 auto' } }),
 							),
 							// 行 2：提案要干嘛（一句话说明 / 摘要）
 							h('div', { style: { ...hintStyle, fontSize: font.caption, lineHeight: 1.7 } }, what),
+							// 账本变更（可选）：与「应用 / 应用合并稿」**同一次提交**。
+							// 按提案 id 分桶——给第 3 章提案敲的行不能粘到第 5 章；留空则不提交，
+							// 服务端沿用后台抽取（ledgerExtract），与加这个入口之前完全一致。
+							// 只给「还能应用」的提案显示：陈旧/文件缺失的卡片没有提交入口，
+							// 摆一个按不下去的输入框等于骗人。
+							!stale && !p.missing ? LedgerFields({
+								open: s.proposalLedgerOpen?.[p.id] === true,
+								fields: {
+									toggle: 'proposal-ledger-open',
+									facts: 'proposal-ledger-facts',
+									evidence: 'proposal-ledger-evidence',
+									cognition: 'proposal-ledger-cognition',
+								},
+								values: s.proposalLedger?.[p.id] ?? {},
+								result: s.proposalLedgerResult?.[p.id] ?? null,
+								pid: p.id,
+								resetKey: s.proposalLedgerEpoch?.[p.id] ?? 0,
+								ariaPrefix: '提案账本',
+							}) : null,
 							// 行 3：展开的全文（应用前可通读修订稿）
 							open && (detail.loading
 								? h('div', { style: { ...hintStyle, fontSize: font.caption } }, '加载全文中…')
@@ -538,6 +558,17 @@ h('span', { style: { flex: '1 1 auto' } }),
 					'字数不足、账本冲突这类硬判定，「仍要保存」也顶不开'),
 			),
 		) : null,
+
+		// 账本变更（可选）：与正文**同一次保存**提交。三段格式与写章链 / REST 入参完全同形，
+		// 服务端按同一套校验（证据逐字、同章改值冲突拒绝、坏格式 400）；留空则沿用后台抽取。
+		// 组件实现在 views/ledger-fields.js（提案面板共用同一份，避免两处措辞/字段名漂移）。
+		LedgerFields({
+			open: s.ledgerOpen === true,
+			fields: { toggle: 'ledger-open', facts: 'ledger-facts', evidence: 'ledger-evidence', cognition: 'ledger-cognition' },
+			values: { facts: s.ledgerFacts, evidence: s.ledgerEvidence, cognition: s.ledgerCognition },
+			result: s.ledgerResult ?? null,
+			resetKey: s.ledgerEpoch ?? 0,
+		}),
 
 		// 润色 / 校对走真端点，产物是提案（点「应用」才生效）
 		h('div', { style: { ...rowWrapStyle(space.xs), marginTop: space.md } },
@@ -635,8 +666,21 @@ h('span', { style: { flex: '1 1 auto' } }),
 
 		h('div', { style: { display: 'flex', alignItems: 'center', gap: space.xs, marginTop: space.sm, flexWrap: 'wrap' } },
 			Btn({ size: 'sm', variant: 'ghost', action: 'refresh' }, Ico('refresh', { size: 13 }), '刷新'),
+			// 导出：格式与 novel_export 同口径（md/txt/docx/epub），可勾「按卷拆分」（卷区间读全书大纲）。
+			h('select', {
+				'data-field': 'export-format', value: s.exportFormat ?? 'txt',
+				'aria-label': '导出格式', title: '导出格式',
+				style: { ...inputStyle, width: 'auto', padding: '3px 6px' },
+			}, [['txt', 'TXT'], ['md', 'Markdown'], ['docx', 'Word'], ['epub', 'EPUB']].map(([v, label]) =>
+				h('option', { key: v, value: v }, label))),
 			Btn({ size: 'sm', variant: 'ghost', action: 'export', disabled: s.exporting },
 				Ico('download', { size: 13 }), s.exporting ? '导出中…' : '导出'),
+			h('label', {
+				style: { display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: font.caption, color: color.text2, cursor: 'pointer' },
+				title: '按全书大纲的卷区间一卷一个文件（与 novel_export split_volumes 同口径）',
+			},
+				h('input', { type: 'checkbox', 'data-field': 'export-split', checked: s.exportSplit === true }),
+				'按卷拆分'),
 			Btn({ size: 'sm', variant: 'ghost', action: 'goto-lorebook', id: s.selected }, Ico('book', { size: 13 }), '世界书'),
 			h('span', { style: { flex: '1 1 auto' } }),
 			s.deleteState === 'confirm'
