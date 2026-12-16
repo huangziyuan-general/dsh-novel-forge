@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.15.10 (2026-12-16)
+
+- 修复：**`novel_relation` 只查全书（不带 a/b）时报 `Cannot read properties of null (reading '0')`**——工具层此时传 `pair: null`，`lib/relations.js` 的 `relationsAt` 用 `pair !== undefined` 判定「是否限定某一对」，`null !== undefined` 成立后执行 `null[0]` 直接抛错。现改为缺省与显式 `null` 都视为「不限对」，指定 a/b 时仍按对过滤；补回归用例（pair:null 返回全书、pair 指定仍过滤）。
+
 ## v1.15.9 (2026-12-16)
 
 - 修复：**派生面只读守卫误拦 `ls | sort -V | tail` 这类纯读命令**（`lib/derive-guard.js`）——只读 bash 白名单缺 `sort` 等常见文本工具，`2>/dev/null` / `2>&1` 的 stderr 重定向又被全局写特征判成写；命令里再带书数据面目录提示词，整条只读命令就被按直写派生面拒掉。现在白名单补齐 `sort`/`uniq`/`cut`/`tr`/`diff`/`jq`/校验和等纯读工具，无害 stderr 重定向先掩掉再判写，`sort -o` 与 `sed --in-place` 仍按写拦截；回归用例直接用真实误拦命令做放行钉。
