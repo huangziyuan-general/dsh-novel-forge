@@ -52,6 +52,20 @@ test('relationsAt: point-in-time', () => {
     assert.equal(relationsAt(rels, 44, {})[0].chapter, 10);
 });
 
+test('relationsAt: pair 显式 null（全书查询）不再崩', () => {
+    let rels = applyRelationUpdates([], [{ a: 'A', b: 'B', relation: '立场', value: '盟友' }], { chapter: 10, now }).relations;
+    rels = applyRelationUpdates(rels, [{ a: 'A', b: 'C', relation: '盟友', value: '师徒' }], { chapter: 12, now }).relations;
+    // 工具层只查全书时传 pair:null；曾经 null[0] 抛 "Cannot read properties of null (reading '0')"
+    const all = relationsAt(rels, 44, { pair: null });
+    assert.equal(all.length, 2);
+    assert.deepEqual(all.map((r) => `${r.a}|${r.b}|${r.relation}|${r.value}`), [
+        'A|B|立场|盟友',
+        'A|C|盟友|师徒',
+    ]);
+    // 指定 pair 仍按对过滤（正向行为不回归）
+    assert.deepEqual(relationsAt(rels, 44, { pair: ['B', 'A'] }).map((r) => r.value), ['盟友']);
+});
+
 test('relationTimelineOf: single-dimension evolution', () => {
     let rels = applyRelationUpdates([], [{ a: 'A', b: 'B', relation: '立场', value: '盟友' }], { chapter: 5, now }).relations;
     rels = applyRelationUpdates(rels, [{ a: 'A', b: 'B', relation: '立场', value: '仇敌' }], { chapter: 20, now }).relations;
