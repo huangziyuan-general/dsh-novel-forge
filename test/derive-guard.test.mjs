@@ -34,6 +34,8 @@ test('★ derivedWriteDenial：宿主写工具命中书数据面即拒', () => {
         // cd 进书目录后写（cd 不算豁免，写段仍拒）
         'cd 某书 && rm -f novel.json',
         'cd 某书/大纲/细纲 && touch 第13章.md',
+        'sort -o 某书/大纲/细纲/第16章.md 输入.txt', // sort -o 写文件，不能当只读放行
+        'sed --in-place s/a/b/ 某书/正文/第1章.md',
     ]) {
         const d = derivedWriteDenial({ name: 'bash', arguments: { command: target } });
         assert.ok(d !== undefined && typeof d.reason === 'string', `必须拒：${target}`);
@@ -55,6 +57,10 @@ test('★ derivedWriteDenial：不命中书数据面放行（宁漏勿误拒）'
         'cd 某书/大纲/细纲 && ls | tail -5',
         'cd 某书 && ls 账本',
         'cd 某书/.novel && wc -l audit.jsonl',
+        // 真实误拦（2026-12-16）：管道里的 sort 不在只读白名单 + stderr 重定向 2>/dev/null 被当写
+        'cd "某书" && ls 大纲/细纲 | sort -V | tail -6 && echo "=== 16 细纲 ===" && cat "大纲/细纲/第16章.md" 2>/dev/null | head -60',
+        'sort 某书/账本/facts.json | uniq | wc -l',
+        'jq -r ".title" 某书/novel.json | head -3',
         // 引号里的 | 是检索词（不是管道）；|| true 是无副作用的兜底 —— 均属只读
         'grep -E "第|章" 某书/正文/第1章.md',
         'cat 某书/账本/facts.json || true',
