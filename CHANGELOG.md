@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.15.12 (2026-12-18)
+
+- 修复：**作者主权与回退事务六处对齐**（`lib/tools/writing-tools.js`、`lib/proposals.js`、`lib/chapter-commit.js`、`lib/waivers.js`、`lib/tools/project-tool.js`、`lib/book-check.js`）——① 豁免命中时写章回执带 `contentGate.waived/waivedItems` 但 output.schema 未声明，宿主侧 INVALID_TOOL_OUTPUT（补声明 + 端到端用例）；② 提案应用路径缺 canon 比对，1.15.11 的「四条路径」声明三真一假（`applyProposal` 写盘前补同一份确定性比对 + 拒稿审计）；③ `canon-locks.json` 读失败被吞成「无锁」（读路径 fail-loud，文件损坏即中止写入）；④ `rollback_cancel` 整份快照回写会冲掉回退后新增的人物/简介等改动（改为只回滚归档标记两字段，其余字段保留现状）；⑤ 豁免上限只报不拦（改有界合并，超限行拒登不落盘，满额后新增整批拒绝）；⑥ 体检一致性段早返回吞掉「静态体检通过」兜底文案（两路 return 共用一行）。
+- 修复：**canon 锁覆盖后台账本抽取 / 豁免回执如实**（`lib/ledger-extract.js`、`lib/waivers.js`、`lib/tools/ledger-tool.js`）——① 后台账本抽取此前直接 `applyFactUpdates` 落 pending 行，绕过 canon 锁（抽取是第五条写事实账的入口）：现在与写章提交链同一份 `canonLocksStrict` 读取（文件损坏即中止，不吞成「无锁」）+ `canonLockConflicts` 比对，命中键拒落并在回执 `rejected` 点名，同批未命中行照落；② `waiver_add`/`waiver_remove` 的回执与审计改用 `updateJson` 重放后的落盘结果（并发登记不再按首读虚报 added）；③ `reconcileWaivers` 的 `removed` 只数盘上真存在的键（删不存在的行不再虚报 1 条）。
+
 ## v1.15.11 (2026-12-18)
 
 - 新增：**作者主权两件套**（新增 `lib/canon-locks.js`、`lib/waivers.js`；`novel_ledger` 增 `canon_lock`/`canon_unlock`/`canon_list`、`waiver_add`/`waiver_remove`/`waiver_list`）——① canon 锁：作者钉死 (实体,键) 的值，写章提交链、提案应用、面板保存、批量起草四条路径确定性比对，新值≠锁定值拒稿（同值幂等不拦），确要改先解锁；② 门禁豁免：只豁免 warning 类（code + fingerprint），拦项仍走 force + 审计 + hard 债；单维度 ≤8 条、全书 ≤40 条，超限拒登；被豁免信号在写章回执 `contentGate.waived/waivedItems` 可见。

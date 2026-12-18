@@ -40,6 +40,10 @@ test('reconcileWaivers：同键幂等 / 删除 / 每维度上限 / 总数上限'
     const total = Array.from({ length: WAIVERS_TOTAL_LIMIT + 1 }, (_, i) => `c${i % 7}|f${i}`).join('\n');
     const r4 = reconcileWaivers([], total, '');
     assert.ok(r4.errors.some((e) => e.includes('豁免总数')), '超总数上限进 errors');
+    // 删除计数只数**盘上真存在**的键：删不存在的行不虚报 removed
+    const r5 = reconcileWaivers([{ code: 'a', fingerprint: 'x' }], '', 'a|x\na|missing');
+    assert.equal(r5.removed, 1, '命中 1 条');
+    assert.equal(reconcileWaivers([{ code: 'a', fingerprint: 'x' }], '', 'a|missing').removed, 0, '未命中不计数');
 });
 
 test('applyWaivers：stale-state 指纹 = 实体·键；命中才过滤，未登记照报', () => {
@@ -106,10 +110,68 @@ test('★ 工具面：waiver_add/remove/list 走真 schema + 写章链被豁免�
         assert.equal(rm.waiverChanged.removed, 1);
         assert.equal(readJson(`${B}/账本/waivers.json`).length, 1);
 
+        // ③b 删不存在的键：removed=0（回执不虚报）
+        const rm2 = await tool('novel_ledger').execute({ action: 'waiver_remove', book: B, waiver: 'dept|不存在' }, exec);
+        assert.equal(rm2.waiverChanged.removed, 0, '未命中删 0 条');
+
         // ④ list：紧凑回显
         const list = await tool('novel_ledger').execute({ action: 'waiver_list', book: B }, exec);
         assert.equal(list.waivers.length, 1);
         assert.equal(list.waivers[0].code, 'stale-state');
+    } finally {
+        await cleanup();
+    }
+});
+
+// ── 1.15.11 修复回归 ─────────────────────────────────────────────────────
+
+test('★ 豁免命中时写章回执过自身 output.schema（waived/waivedItems 已声明）', async () => {
+    const p = await bootPlugin({});
+    const { tool, exec, cleanup } = p;
+    const { chapterOf } = await import('./helpers/plugin.mjs');
+    const { normEvidence } = await import('../lib/ledger.js');
+    try {
+        const B = '豁免回执书';
+        await tool('novel_project').execute({ action: 'init', book: B, title: B, genre: '玄幻' }, exec);
+        await p.approveOutline(B, 1);
+        const v1 = await tool('novel_write_chapter').execute({
+            book: B, chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第一版',
+        }, exec);
+        const warn = (v1.contentGate.warnings ?? [])[0];
+        assert.ok(typeof warn === 'string' && warn.length > 0, '首章应有 warning 可供豁免（章末钩未登记）');
+        const fp = normEvidence(warn).slice(0, 60);
+        await tool('novel_ledger').execute({ action: 'waiver_add', book: B, waiver: `open-hook-unregistered|${fp}|测试豁免` }, exec);
+        const v2 = await tool('novel_write_chapter').execute({
+            book: B, chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第二版',
+        }, exec);
+        assert.equal(v2.contentGate.waived, 1, '豁免命中：同一条 warning 被过滤并计数');
+        assert.equal(v2.contentGate.waivedItems.length, 1, '留痕可见（不变量 11）');
+        const { validateJsonSchemaValue } = await import('@deepseek-ai/dsh-tools');
+        assert.deepEqual(validateJsonSchemaValue(tool('novel_write_chapter').output.schema, v2), [],
+            '★ 豁免命中回执必须过自身 output.schema（漏声明 waived/waivedItems = 真机 INVALID_TOOL_OUTPUT）');
+    } finally {
+        await cleanup();
+    }
+});
+
+test('★ 工具面上限拒登：有界合并，超限行不落盘', async () => {
+    const p = await bootPlugin({});
+    const { tool, exec, cleanup, readJson } = p;
+    try {
+        const B = '豁免上限书';
+        await tool('novel_project').execute({ action: 'init', book: B, title: B, genre: '玄幻' }, exec);
+        const rows = (n, tag) => Array.from({ length: n }, (_, i) => `c${i % 7}|f${tag}${i}|理由${i}`).join('\n');
+        // ① 41 行一次提交：40 落盘、1 拒登（部分成功语义，与坏行同口径）
+        const r1 = await tool('novel_ledger').execute({ action: 'waiver_add', book: B, waiver: rows(41, 'a') }, exec);
+        assert.equal(readJson(`${B}/账本/waivers.json`).length, 40, '★ 有界合并：第 41 行拒登，盘上正好 40');
+        assert.ok((r1.waiverErrors ?? []).some((e) => e.includes('上限')), '拒登行在回执可见');
+        // ② 已满 40 再加 → added=0 → 整批 throw（超限拒登，不再静默落盘）
+        await assert.rejects(
+            () => tool('novel_ledger').execute({ action: 'waiver_add', book: B, waiver: 'c0|fresh|新行' }, exec),
+            (e) => e.message.includes('上限') && e.message.includes('无有效行'),
+            '★ 满额后新增整批拒登',
+        );
+        assert.equal(readJson(`${B}/账本/waivers.json`).length, 40, '拒登后盘上仍 40');
     } finally {
         await cleanup();
     }

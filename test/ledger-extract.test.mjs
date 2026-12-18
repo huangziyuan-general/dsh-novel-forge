@@ -201,6 +201,49 @@ test('★ extractAndLandFacts：幂等——重跑同章同批不写重（applyF
     assert.equal(JSON.parse(io.files.get(P.facts)).length, 1, '盘上仍只有一行');
 });
 
+test('★ extractAndLandFacts：canon 锁定的 (实体,键) 抽出不同值 → 拦下不落（后台抽取不绕过作者锁）', async () => {
+    const io = memIo({
+        [P.meta]: JSON.stringify({ title: BOOK, chapters: {}, cast: [] }),
+        [P.canonLocks]: JSON.stringify(['沈诀|境界|斗师']),
+    });
+    const engine = fakeEngine({ ledger: { text: '沈诀|境界|筑基三层|境界升至筑基三层' } });
+    const out = await extractAndLandFacts({ io, p: P, book: BOOK, chapter: 12, content: CHAPTER, engine });
+    assert.equal(out.ok, false, '全被锁拦：一行未落 → ok=false');
+    assert.equal(out.landed, 0);
+    assert.equal(io.files.has(P.facts), false, '锁拦下的行不落盘');
+    assert.ok(out.rejected.some((r) => /canon 锁定/.test(r.reason)), '回执点名被锁拦下');
+    assert.match(out.reason, /canon/);
+});
+
+test('★ extractAndLandFacts：canon 锁只拦命中键——同批其它行照落', async () => {
+    const io = memIo({
+        [P.meta]: JSON.stringify({ title: BOOK, chapters: {}, cast: [] }),
+        [P.canonLocks]: JSON.stringify(['沈诀|境界|斗师']),
+    });
+    const engine = fakeEngine({
+        ledger: { text: '沈诀|境界|筑基三层|境界升至筑基三层\n沈诀|持有|寒铁|刀换成了新打的寒铁' },
+    });
+    const out = await extractAndLandFacts({ io, p: P, book: BOOK, chapter: 12, content: CHAPTER, engine });
+    assert.equal(out.ok, true);
+    assert.equal(out.landed, 1, '未锁的键照落');
+    assert.ok(out.rejected.some((r) => r.key === '境界' && /canon 锁定/.test(r.reason)));
+    const facts = JSON.parse(io.files.get(P.facts));
+    assert.equal(facts.length, 1);
+    assert.equal(facts[0].key, '持有');
+});
+
+test('★ extractAndLandFacts：canon-locks 损坏 → 抽取中止（fail-loud，不落任何行）', async () => {
+    const io = memIo({
+        [P.meta]: JSON.stringify({ title: BOOK, chapters: {}, cast: [] }),
+        [P.canonLocks]: JSON.stringify({ foo: 1 }),
+    });
+    const engine = fakeEngine({ ledger: { text: '沈诀|境界|筑基三层|境界升至筑基三层' } });
+    const out = await extractAndLandFacts({ io, p: P, book: BOOK, chapter: 12, content: CHAPTER, engine });
+    assert.equal(out.ok, false);
+    assert.match(out.reason, /canon-locks 读取失败/);
+    assert.equal(io.files.has(P.facts), false);
+});
+
 test('extractAndLedgerFacts：引擎不可用 → 干净降级（MCP 独立模式静默跳过，不伪造）', async () => {
     const io = memIo({ [P.meta]: JSON.stringify({ title: BOOK }) });
     const out = await extractAndLandFacts({ io, p: P, book: BOOK, chapter: 12, content: CHAPTER, engine: fakeEngine({}, { available: false }) });
