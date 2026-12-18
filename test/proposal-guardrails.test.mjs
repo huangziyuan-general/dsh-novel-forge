@@ -56,8 +56,9 @@ test('★ 陈旧提案被拒并当场标 superseded（文件与索引双写）�
     }, h.exec);
     assert.equal(h.readJson('陈旧本/novel.json').chapters['1'].latest, 2);
 
+    // 0.24.x 起默认走「不相交自动合并」，要钉旧的 superseded 路径须显式关自动合并（逃生门）。
     await assert.rejects(
-        () => applyProposal(h.io(), '陈旧本', old.id, CFG, 'user'),
+        () => applyProposal(h.io(), '陈旧本', old.id, CFG, 'user', { autoMerge: false }),
         /基于 v1.*当前已是 v2.*回退/s,
     );
     const meta = h.readJson('陈旧本/novel.json');
@@ -72,16 +73,39 @@ test('★ 陈旧提案被拒并当场标 superseded（文件与索引双写）�
     assert.ok(auditLog.some((r) => r.action === 'propose/superseded'), '拒绝要留审计');
 });
 
+test('★ ④ 默认自动合并：不相交改动的陈旧提案不再 superseded，直接并成 v3', async () => {
+    await bookWithChapter1('自动合并本');
+    const old = await propose('自动合并本', chapterOf(2600), '旧稿修订');
+    await h.tool('novel_write_chapter').execute({
+        book: '自动合并本', chapter: 1, title: '初稿', content: chapterOf(2700), summary: '第二版',
+    }, h.exec);
+    assert.equal(h.readJson('自动合并本/novel.json').chapters['1'].latest, 2);
+
+    // 默认（不传 autoMerge:false）：2600→2700 的扩写与 v2 的 2700 改动不相交 → 自动合并成新版本
+    const value = await applyProposal(h.io(), '自动合并本', old.id, CFG, 'user');
+    assert.equal(value.status, 'applied', '不相交改动应自动合并应用，不是 superseded');
+    assert.equal(value.autoMerged, true, '★ 回执须透出「这是自动合并的」');
+    assert.equal(value.version, 3, '合并稿落成 v3（v1/v2 保留）');
+    const meta = h.readJson('自动合并本/novel.json');
+    assert.equal(meta.proposals.find((x) => x.id === old.id).status, 'applied');
+    assert.equal(meta.proposals.find((x) => x.id === old.id).appliedVia, 'auto-merge');
+    assert.equal(meta.chapters['1'].latest, 3, '正文推进到 v3，v2 不回退');
+});
+
 test('★ 陈旧提案必须能按提示丢弃（错误文案让用户丢弃，丢弃却只收 pending = 死锁）', async () => {
     // 拒下 apply 的文案是「请丢弃后基于最新版重提」。discardProposal 此前只收
     // pending → 照提示操作必撞 400；面板又把队列过滤成「只显示 pending」，用户连
     // 这条提案都看不见。两处合起来就是一条永远清不掉的提案（它再也不会变回 pending）。
+    // 0.24.x 起默认走自动合并，要钉 superseded→discard 路径须显式关自动合并。
     await bookWithChapter1('待清本');
     const old = await propose('待清本', chapterOf(2600), '旧稿修订');
     await h.tool('novel_write_chapter').execute({
         book: '待清本', chapter: 1, title: '初稿', content: chapterOf(2700), summary: '第二版',
     }, h.exec);
-    await assert.rejects(() => applyProposal(h.io(), '待清本', old.id, CFG, 'user'), /回退/s);
+    await assert.rejects(
+        () => applyProposal(h.io(), '待清本', old.id, CFG, 'user', { autoMerge: false }),
+        /回退/s,
+    );
 
     const r = await discardProposal(h.io(), '待清本', old.id, 'user');
     assert.equal(r.status, 'discarded', '★ superseded 提案必须可丢弃——提示里让用户做的动作得真能做');

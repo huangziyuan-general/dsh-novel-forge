@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import {
     analyzePacing, analyzeResolutionBrake, detectEventTypes, detectTempoTier,
     parseOutlineTypes, pacingRecommendation, pacingRecord, onCooldown, lastUsedChapter,
-    consecutiveFastChain, EVENT_TYPES, PACING_DEFAULTS,
+    consecutiveFastChain, EVENT_TYPES, PACING_DEFAULTS, estimateTension, tensionCurve,
 } from '../lib/pacing.js';
 import { bootPlugin, chapterOf } from './helpers/plugin.mjs';
 
@@ -358,4 +358,48 @@ test('端到端：brake=off 时同样的稿子放行（开关得真管用）', a
     } finally {
         cleanup();
     }
+});
+
+// ── ④ 张力曲线与塌陷（②）────────────────────────────────────────────────
+test('estimateTension：冲突章判高分、闲坐章判 1 分（信号词计数 1–4 档，含复核依据）', () => {
+    
+    const hot = '两人拔刀厮杀，忽然刀光迸发，他猛地反杀一刀。厮杀声里他冷笑。突然对方反扑，刀锋交击，血光迸溅。厮杀不止，他一刀劈出。';
+    const flat = '她闲坐，慢悠悠喝茶，日子照旧，无事发生。';
+    const r = estimateTension(hot);
+    assert.equal(r.score, 4, '冲突词密集 → 4 分');
+    assert.ok(r.signals.length > 0, 'signals 带命中词（依据可复核，不黑箱）');
+    assert.equal(estimateTension(flat).score, 1, '无信号 → 1 分');
+    // 同正文必同分（纯函数可重放）
+    assert.equal(estimateTension(hot).score, r.score);
+});
+
+test('tensionCurve：连续低张力塌陷检测（缺分章断链、高分章断链、2 章不报）', () => {
+    
+    // 3 连低（≤2）→ 报 1 段
+    assert.deepEqual(tensionCurve(state({ 1: { tension: 2 }, 2: { tension: 1 }, 3: { tension: 2 } })).flatRuns,
+        [{ from: 1, to: 3 }]);
+    // 2 连低 → 不报（太常见）
+    assert.deepEqual(tensionCurve(state({ 1: { tension: 2 }, 2: { tension: 1 } })).flatRuns, []);
+    // 缺 tension 的章断链（宁可漏判不误判，与 fastChain 口径同源）
+    assert.deepEqual(tensionCurve(state({ 1: { tension: 1 }, 2: {}, 3: { tension: 1 }, 4: { tension: 1 } })).flatRuns, []);
+    // 高分章把低分段切成两段
+    const two = tensionCurve(state({
+        1: { tension: 1 }, 2: { tension: 1 }, 3: { tension: 1 },
+        4: { tension: 4 }, 5: { tension: 1 }, 6: { tension: 1 }, 7: { tension: 1 },
+    })).flatRuns;
+    assert.deepEqual(two, [{ from: 1, to: 3 }, { from: 5, to: 7 }]);
+    // 旧记录（无 tension 键）零回归：整条曲线为空
+    assert.deepEqual(tensionCurve(state({ 1: { tier: 'fast' } })).flatRuns, []);
+});
+
+test('pacingRecommendation：塌陷报警进建议行（贴着本章的低张力段才点名）', () => {
+    
+    const p = state({ 1: { tension: 1 }, 2: { tension: 1 }, 3: { tension: 1 } });
+    const rec = pacingRecommendation({ pacing: p, chapter: 4 });
+    assert.ok(rec.line.includes('张力偏低'), `塌陷应进建议行：${rec.line}`);
+    assert.deepEqual(rec.flatRun, { from: 1, to: 3 });
+    // 塌陷段不贴本章（中间隔着高章）→ 不点名
+    const p2 = state({ 1: { tension: 1 }, 2: { tension: 1 }, 3: { tension: 1 }, 4: { tension: 4 } });
+    const rec2 = pacingRecommendation({ pacing: p2, chapter: 8 });
+    assert.equal(rec2.flatRun, undefined, '中间隔了 3 章高分 → 塌陷已过去，不报');
 });

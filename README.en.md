@@ -34,6 +34,18 @@ It is not a longer prompt. Gates, audits and the ledger live in the tool and dat
 
 ## Install in 30 seconds
 
+Three routes — pick one:
+
+| Route | Prereqs | Best for |
+| --- | --- | --- |
+| ① Manual (DSH host) | [DeepSeek Harness](https://github.com/deepseek-ai) installed with a working model; Node ≥ 22 | already on DSH — two commands |
+| ② Agent-installed (DSH host) | same | copy one block into a dsh session and let the agent do it |
+| ③ MCP (no DSH needed) | Node ≥ 20 | Claude Desktop / Cursor / any MCP client |
+
+No DSH? Fine: ③ is a zero-dependency stdio MCP Server exposing the same `novel_*` tools, with identical gate / ledger / audit behavior as the host.
+
+### ① Manual install (DSH host)
+
 **Prereqs**: [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) installed with a working model; Node ≥ 22.
 
 ```bash
@@ -43,16 +55,35 @@ dsh web                                            # start; a "🔨 Forge" tab a
 
 Then tell the model "use novel_project init to create a book" and follow the nine-phase board.
 
-> **Let the Agent install it** (copy the whole block into a dsh session):
-> ```text
-> Install the dsh-novel-forge plugin on this machine and start my first book:
-> 1. Confirm dsh is installed and the model is working; Node ≥ 22.
-> 2. Run dsh plugin --profile web add npm:dsh-novel-forge, then dsh web to restart.
-> 3. A "Forge" tab should appear in the right sidebar; ask the model to run novel_project init for a new book — you supply the one-line premise (e.g. "a good-for-nothing awakens a power that was never meant to be his").
-> 4. Do not auto-write chapters after install — advance through the nine-phase board; novel_outline approve the outline before each chapter.
-> ```
+### ② Agent-installed: let the Agent install it (DSH host)
 
-No DSH? Take the MCP channel (no DSH, Node ≥ 20) — config in [docs/zh/INSTALL-MCP.md](docs/zh/INSTALL-MCP.md). Full install (three sources / hard refresh / verification / MCP clients) in [docs/en/INSTALL.md](docs/en/INSTALL.md).
+Copy the whole block into a dsh session:
+
+```text
+Install the dsh-novel-forge plugin on this machine and start my first book:
+1. Confirm dsh is installed and the model is working; Node ≥ 22.
+2. Run dsh plugin --profile web add npm:dsh-novel-forge, then dsh web to restart.
+3. A "Forge" tab should appear in the right sidebar; ask the model to run novel_project init for a new book — you supply the one-line premise (e.g. "a good-for-nothing awakens a power that was never meant to be his").
+4. Do not auto-write chapters after install — advance through the nine-phase board; novel_outline approve the outline before each chapter.
+```
+
+### ③ MCP install (no DSH needed)
+
+No DSH? Use the MCP channel (Node ≥ 20) — zero-install npx:
+
+```json
+{
+  "mcpServers": {
+    "novel-forge": {
+      "command": "npx",
+      "args": ["-y", "dsh-novel-forge@latest"],
+      "env": { "NOVEL_FORGE_ROOT": "/path/to/your/novel-workspace" }
+    }
+  }
+}
+```
+
+Works with Claude Desktop / Cursor / any stdio client. Full config (global install variant, workspace env, verification) in [docs/zh/INSTALL-MCP.md](docs/zh/INSTALL-MCP.md); host-side full install (three sources / hard refresh / verification) in [docs/en/INSTALL.md](docs/en/INSTALL.md).
 
 ## Three gates, all local
 

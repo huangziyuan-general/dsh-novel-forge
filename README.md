@@ -34,6 +34,18 @@
 
 ## 30 秒装好
 
+三条路线，挑一条：
+
+| 路线 | 前提 | 适合 |
+| --- | --- | --- |
+| ① 手动装（DSH 宿主） | 已装 [DeepSeek Harness](https://github.com/deepseek-ai) 并跑通模型；Node ≥ 22 | 已经在用 DSH，两条命令装好 |
+| ② 自动装（让 Agent 代劳，DSH 宿主） | 同上 | 不想自己敲命令：复制整段丢进 dsh 会话 |
+| ③ MCP 装（**无需 DSH**） | Node ≥ 20 | Claude Desktop / Cursor / 任意 MCP 客户端 |
+
+不选 DSH 也能用：③ 是零依赖 stdio MCP Server，暴露同一套 `novel_*` 工具，门禁 / 账本 / 审计行为与宿主内完全一致。
+
+### ① 手动装（DSH 宿主）
+
 **前提**：已装 [DeepSeek Harness](https://github.com/deepseek-ai) 并跑通模型；Node ≥ 22。
 
 ```bash
@@ -43,17 +55,36 @@ dsh web                                            # 启动，右侧栏出现「
 
 在会话里说一句「用 novel_project init 建一本书」，跟着九阶段看板走即可开写。
 
-> **让 Agent 帮你装**（复制整段发给 dsh 会话）：
-> ```text
-> 请帮我在本机安装 dsh-novel-forge 插件并建第一本书：
-> 1. 核对 dsh 已安装且模型已跑通；Node ≥ 22。
-> 2. 执行 dsh plugin --profile web add npm:dsh-novel-forge，然后 dsh web 重启。
-> 3. 右侧栏应出现「锻炉」tab；在会话里让模型执行 novel_project init 建一本新书，
->    一句话立意你来定（例如「废柴觉醒了不该属于他的力量」）。
-> 4. 装完不要自动写章——按九阶段看板逐步推进，写章前先 novel_outline approve 细纲。
-> ```
+### ② 自动装：让 Agent 帮你装（DSH 宿主）
 
-不用 DSH？走 MCP 通道（无需 DSH，Node ≥ 20），配置见 [docs/zh/INSTALL-MCP.md](docs/zh/INSTALL-MCP.md)。完整安装（三种来源 / 硬刷新 / 验证 / MCP 客户端）见 [docs/zh/INSTALL.md](docs/zh/INSTALL.md)。
+复制整段发给 dsh 会话：
+
+```text
+请帮我在本机安装 dsh-novel-forge 插件并建第一本书：
+1. 核对 dsh 已安装且模型已跑通；Node ≥ 22。
+2. 执行 dsh plugin --profile web add npm:dsh-novel-forge，然后 dsh web 重启。
+3. 右侧栏应出现「锻炉」tab；在会话里让模型执行 novel_project init 建一本新书，
+   一句话立意你来定（例如「废柴觉醒了不该属于他的力量」）。
+4. 装完不要自动写章——按九阶段看板逐步推进，写章前先 novel_outline approve 细纲。
+```
+
+### ③ MCP 装（无需 DSH）
+
+不用 DSH？走 MCP 通道（Node ≥ 20），npx 直跑、零安装：
+
+```json
+{
+  "mcpServers": {
+    "novel-forge": {
+      "command": "npx",
+      "args": ["-y", "dsh-novel-forge@latest"],
+      "env": { "NOVEL_FORGE_ROOT": "/你的小说工作区" }
+    }
+  }
+}
+```
+
+Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局安装常驻形态、工作区环境变量、验证方法）见 [docs/zh/INSTALL-MCP.md](docs/zh/INSTALL-MCP.md)。宿主侧完整安装（三种来源 / 硬刷新 / 验证）见 [docs/zh/INSTALL.md](docs/zh/INSTALL.md)。
 
 ## 三道关卡，全在本地
 

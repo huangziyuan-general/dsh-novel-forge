@@ -9,6 +9,11 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
 
 1. **所有书稿文件读写必须走 `ctx.fs`**（lib/fsio.js 收口），禁止 `node:fs` 直接碰书稿内容——
    当前获准的 node:fs 例外（新增例外必须先改本条再动代码）：
+   - `lib/preset-deploy.js` 的**预设遮蔽探测**（`probePresetShadow`，0.24.x 起与部署
+     共口）：只读 `~/.dsh/.agent-presets/novel-forge/` 的 `.deploy.json` 清单对账 +
+     各 profile composition 里的同名 preset 行扫描——**只读不写**，发现只报（boot
+     warn + 面板可见），修复动作留给用户。判定逻辑在零 IO 的 `lib/preset-shadow.js`
+     （fs 经调用方注入，node:fs 收口在 preset-deploy.js 白名单例外里）；
    - preset 部署（`~/.dsh/.agent-presets/`，工作区之外的基础设施）；
    - `lib/skill-registration.js` 读**插件自己安装目录**的 `skills/novel/SKILL.md`
      （与 preset 部署同类：工作区之外的基础设施，`import.meta.url` 定位安装目录）；
@@ -35,14 +40,36 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
    内部走 `mkdir(directory, { recursive: true })` 建父目录。因此 `novel_project init`
    只写 `novel.json` 是**正确行为，不是缺陷**；别去造 `.gitkeep` 占位文件，
    也别为了建目录破例用 node:fs。工具描述已按此改口径（1.0.2）。
-2. **纯逻辑与 io 分离**：`lib/{noai,noai-cross,ledger,pacing,gate,versioning,audit,contextpack,contextpack-group,basis,quality-debt,tag-cache,cognition,ledger-core,relations,arcs,paragraphs,paragraph-merge,quotes,json-syntax,outline-overlap,retention,retention-runtime,annotations,extraction,preferences,reader-promises,impact,context-adaptive,library-semantic,voice,continuity,pledges,samples,derive-guard,style-whitelist,quality-trend,outline-continuity,related-chapters,writing-rules,emotion-beat,world-rules,ladders,outline-align,promise-terms,anchor-diff,ledger-flavor,guardrail-seed,xray,goldfinger,rewrite-guard,promise-revisions,rollback-advice,logline-align,recall-eval}.js` 必须保持
+2. **纯逻辑与 io 分离**：`lib/{noai,noai-cross,ledger,pacing,gate,versioning,audit,contextpack,contextpack-group,basis,quality-debt,tag-cache,cognition,ledger-core,relations,arcs,paragraphs,paragraph-merge,quotes,json-syntax,outline-overlap,retention,retention-runtime,annotations,extraction,preferences,reader-promises,impact,context-adaptive,library-semantic,voice,continuity,pledges,samples,derive-guard,style-whitelist,quality-trend,outline-continuity,related-chapters,writing-rules,emotion-beat,world-rules,ladders,outline-align,promise-terms,anchor-diff,ledger-flavor,guardrail-seed,xray,goldfinger,rewrite-guard,promise-revisions,rollback-advice,logline-align,recall-eval,preset-shadow,preset-reconcile,canon-locks,consistency-metrics,consistency-review,outline-log,book-check,rollback-tx,waivers}.js` 必须保持
    纯函数（输入输出皆数据），便于 `node --test` 直测；io 只发生在 `lib/fsio.js` 与工具层。
 3. **`output.schema` 与 execute 返回值逐字段一致**（additionalProperties:false），
    新增返回字段必须同步 schema，否则 INVALID_TOOL_OUTPUT。
 4. `@deepseek-ai/*` 一律 peerDependencies，绝不放 dependencies（双闭包 boot 崩溃）。
 5. 工具名前缀 `novel_`；配置项在 apply() 里 fail-fast 校验。
-6. 数据文件：机器状态一律 JSON（novel.json / facts.json / 伏笔.json / .novel/*）；
-   人类/模型文档一律 Markdown。不引入 YAML 依赖。
+6. 数据文件：机器状态一律 JSON（novel.json / facts.json / 伏笔.json / canon-locks.json /
+   consistency-metrics.json / .novel/*）；人类/模型文档一律 Markdown。不引入 YAML 依赖。
+   - `账本/canon-locks.json`：作者钉死的 canon（lib/canon-locks.js，写章提交链确定性比对，
+     新值≠锁定值拒稿，force→审计+hard 债 canon-lock-forced）；
+   - `.novel/consistency-metrics.json`：人设一致性复核的机器记录面（append-only 行日志，
+     reviewed 口径——没真审过的章没有行，lib/consistency-metrics.js 算每万字 CED）。
+   - `账本/outline-log.json`：细纲留痕台账（append-only 行日志，lib/outline-log.js）——
+     save_chapter 文本变化落 save 行（行内存全文基线，逐章细纲从此有旧全文可查）；
+     approve 落事实行（存 drift 结论：批准文本 vs 台账基线不一致 =「save 之后手改过细纲」
+     的机器留痕，行内带增删行清单）。写面单一：save 走 tools/outline-tool.js、approve 走
+     lib/outline-approve.js（工具/REST/MCP 三通道共用），读面 novel_outline outline_log。
+   - `.novel/rollback-journal.json`：回退事务日志（append-only 行日志，lib/rollback-tx.js）——
+     非破坏性回退（novel_project rollback/rollback_cancel）：回退 = to+1..M 章归档旧线
+     （novel.archivedChapters + rollbackPoint，正文多版本文件与账本行**全保留不删**）；
+     行内带执行前 novel.json 全文快照 + FNV hash（cancel 的还原源，完整性校验 fail-loud）；
+     回退点口径走 progressOf（质量债 / book-check 的「当前写到第几章」收到 rollbackPoint）。
+   - `账本/waivers.json`：门禁豁免台账（lib/waivers.js，canon-locks 同形态）——作者显式
+     登记的「这条 warning 我知道、别再报」（行 {code,fingerprint,reason}）。**只豁免
+     warning 类**：blocking 永不进此通道（拦项放行走既有 force + 审计 + hard 债）；写章链
+     在 cgate.warnings 组装处按 applyWaivers 过滤（指纹分档：stale-state=实体·键、
+     debt-unanswered=伏笔id 全命中、其它=message 归一 60 字），被豁免的信号在回执
+     contentGate.waived/waivedItems 可见留痕。有界：单维度 ≤8 条、全书 ≤40 条（超了进
+     errors 拒登——豁免不是垃圾桶，反复豁免 = 判据有病，该修判据）。登记通道
+     novel_ledger waiver_add/waiver_remove/waiver_list。
 7. **客户端源码与产物分离**：浏览器半源码在 `src/client/`（ESM），**产物** `lib/client.js`
    由 `npm run build`（esbuild）生成 —— **禁止手改产物**（下次构建即覆盖；产物头部有 generated
    标记，测试会检查它）。dsh **只加载产物**，改源码不构建等于没改。
@@ -82,9 +109,15 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
 ```bash
 npm run setup-dev   # 把宿主 checkout 的 @deepseek-ai/* 真包 symlink 进本地 node_modules（仅本地开发）
 npm run build       # src/client/ → lib/client.js（改客户端源码后必须跑；npm test 的 pretest 会自动跑）
-npm run audit       # 静态自检：① 调用了但没导入/声明（硬故障，退出码 1）② 孤儿 dataset.X 读取（也在 pretest 里跑）
+npm run audit       # 静态自检：① 调用了但没导入/声明（硬故障，退出码 1）② 孤儿 dataset.X 读取 ③ 预设
+                    # 引用的 novel_* 工具/动作与源码真值对账（scripts/audit-preset.mjs，判定逻辑单一
+                    # 实现在 lib/preset-reconcile.js，test/preset-deploy.test.mjs 共用同一份——防两处正则漂移）
 npm run preview     # 生成可交互 UI 预览 preview/forge-ui.html（内联真产物 + 宿主真 token，离线可开；preview/ 已 gitignore）
 npm test            # node --test test/（纯逻辑单测 + 假 fs 冒烟 + headless 行为测试）
+npm run bench       # 性能基线（scripts/benchmark.mjs，纯本地零模型调用）：文风六维 / 写章门禁编排 /
+                    # 检索建索引三段的中位数耗时，`--json` 出机器可读。纪律：**不写死耗时阈值断言**
+                    # （CI runner 差异大，写死只会 flaky）——要回归对比就存档 --json 自己比，别进 CI 硬判。
+                    # 接口漂移导致某段「未覆盖」时只报告不判失败（测不了 ≠ 坏了）。
 ```
 
 **客户端行为测试要真跑，不要 grep 源码**：`test/client.test.mjs` + `test/helpers/dom.mjs`

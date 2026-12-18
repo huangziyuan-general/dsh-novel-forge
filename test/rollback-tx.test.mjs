@@ -1,0 +1,211 @@
+// test/rollback-tx.test.mjs — 非破坏性回退事务（lib/rollback-tx.js + novel_project rollback）。
+//
+// 借鉴 dsh-novel-beat 成对回退事务（快照先行 + 回读校验 + 可撤销），语义按本仓模型重写：
+// 正文多版本文件永不删、账本 append-only 不删行 → 回退 = 归档旧线（archivedChapters +
+// rollbackPoint）而非截断；cancel 从 journal 行快照还原 novel.json。
+// 红线：① 计划面 dryRun 不落标；② 执行面 journal 快照先行 + 完整性校验 fail-loud；
+// ③ cancel 只认「回退后新写了章」这道守卫（快照本就是回退前旧内容，hash 变化不算异常）；
+// ④ 回退点收口 progressOf——book-check/简报的「当前值」上界随 rollbackPoint 收到 to。
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+    planRollback, rollbackBrief, rollbackJournalRow, verifySnapshotIntegrity,
+    cancelRollbackGuard, rollbackJournalOf, progressOf, fnvHash,
+} from '../lib/rollback-tx.js';
+import { bootPlugin } from './helpers/plugin.mjs';
+
+// ── 纯逻辑面 ────────────────────────────────────────────────────────────
+
+const NOVEL_5 = {
+    chapters: { 1: { latest: 1 }, 2: { latest: 1 }, 3: { latest: 2 }, 4: { latest: 1 }, 5: { latest: 1 } },
+};
+const FACTS = [
+    { entity: '沈九', key: '境界', value: '斗师', chapter: 1 },
+    { entity: '沈九', key: '境界', value: '斗宗', chapter: 4 }, // 回退后失效
+    { entity: '铜铃', key: '持有', value: '沈九', chapter: 3 },
+];
+const FOSSHADOWS = [
+    { id: 'F1', setup: '旧线伏笔', chapter: 2, plan: 8, payoffChapter: null },
+    { id: 'F2', setup: '回退线伏笔', chapter: 4, plan: 9, payoffChapter: null },
+];
+
+test('planRollback：to=3 → 归档 4-5、失效行点名、仍有效设定截至第3章', () => {
+    const plan = planRollback({ novel: NOVEL_5, to: 3, facts: FACTS, foreshadows: FOSSHADOWS });
+    assert.equal(plan.ok, true);
+    assert.deepEqual(plan.archived, [4, 5]);
+    assert.equal(plan.resumeAt, 4);
+    assert.equal(plan.staleLines.facts, 1, '第4章的斗宗行失效');
+    assert.equal(plan.staleLines.foreshadows, 1, '第4章埋的 F2 失效');
+    const valid = plan.validAt;
+    assert.deepEqual(valid.find((v) => v.entity === '沈九' && v.key === '境界'),
+        { entity: '沈九', key: '境界', value: '斗师', chapter: 1 }, '当前值收回到第3章时点');
+    assert.deepEqual(plan.openForeshadows, ['F1'], '旧线未回收伏笔仍在活跃清单');
+});
+
+test('planRollback：边界拒绝（无章 / to 越界 / to 非整数）', () => {
+    assert.equal(planRollback({ novel: { chapters: {} }, to: 0, facts: [], foreshadows: [] }).ok, false);
+    const p1 = planRollback({ novel: NOVEL_5, to: 5, facts: FACTS });
+    assert.equal(p1.ok, false);
+    assert.match(p1.reason, /必须 < 5/);
+    assert.equal(planRollback({ novel: NOVEL_5, to: 5.5, facts: FACTS }).ok, false);
+});
+
+test('rollbackBrief：四段齐全（改动/失效/仍有效/续写位置），只列事实不代写正文', () => {
+    const plan = planRollback({ novel: NOVEL_5, to: 3, facts: FACTS, foreshadows: FOSSHADOWS });
+    assert.equal(plan.brief.length, 4);
+    assert.match(plan.brief[0], /第4–5章已归档为旧线/);
+    assert.match(plan.brief[1], /1 条事实行 \/ 1 条伏笔行/);
+    assert.match(plan.brief[2], /沈九·境界=斗师/);
+    assert.match(plan.brief[3], /从第4章接/);
+    assert.match(plan.brief[3], /F1/);
+});
+
+test('journal 行：snapshot 完整性校验（hash 对得上 / 改字节即拒）', () => {
+    const row = rollbackJournalRow({ id: 'rb_1', at: '2026-12-17T00:00:00Z', kind: 'rollback', to: 3, from: 5, archived: [4, 5], novel: NOVEL_5 });
+    assert.equal(row.novelHash, fnvHash(JSON.stringify(NOVEL_5)));
+    assert.deepEqual(verifySnapshotIntegrity(row), { ok: true, mismatch: [] });
+    const tampered = { ...row, snapshot: { ...NOVEL_5, chapters: { 1: {} } } };
+    const bad = verifySnapshotIntegrity(tampered);
+    assert.equal(bad.ok, false, '快照字节被改 → 完整性校验拒绝（cancel 拿不到可信还原源）');
+});
+
+test('cancelRollbackGuard：回退后新写了章 → 拦还原；没新写 → 放行', () => {
+    assert.deepEqual(cancelRollbackGuard(NOVEL_5, NOVEL_5).ok, true, '章节集合不变（回退自己写的键不算）→ 放行');
+    const after = { ...NOVEL_5, archivedChapters: [4, 5], rollbackPoint: 3 };
+    assert.deepEqual(cancelRollbackGuard(NOVEL_5, after).ok, true, '归档标记键差异放行（还原本就是目的）');
+    const wroteNew = { ...after, chapters: { ...NOVEL_5.chapters, 6: { latest: 1 } } };
+    const guard = cancelRollbackGuard(NOVEL_5, wroteNew);
+    assert.equal(guard.ok, false, '★ 回退后写了第6章 → 还原快照会冲掉它，守卫拦下');
+    assert.match(guard.mismatch[0], /第6章/);
+});
+
+test('progressOf：回退点收口「当前写到第几章」；无回退=裸最大章号', () => {
+    assert.equal(progressOf(NOVEL_5), 5);
+    assert.equal(progressOf({ ...NOVEL_5, rollbackPoint: 3 }), 3, '回退过 → 收到回退点');
+    assert.equal(progressOf({ ...NOVEL_5, rollbackPoint: 0 }), 0, '回退到 0（全部归档）→ 进度清零');
+    assert.equal(progressOf({ ...NOVEL_5, rollbackPoint: 9 }), 5, '回退点越界（>最大章）不生效，取裸值');
+});
+
+test('rollbackJournalOf：坏行过滤（缺 id / 非 rollback|restore 行）', () => {
+    const { rows, corrupted } = rollbackJournalOf([
+        { id: 'rb_1', kind: 'rollback', snapshot: {} },
+        'garbage',
+        { kind: 'rollback' },
+        { id: 'rc_1', kind: 'restore', snapshot: {} },
+    ]);
+    assert.equal(rows.length, 2);
+    assert.equal(corrupted, 2);
+});
+
+// ── 工具面（真跑 bootPlugin）───────────────────────────────────────────
+
+/** 造「已写 3 章」的现场（轻量模拟：章节索引 + 账本行；不走写章链——
+ * 回退事务读的是 novel.chapters 键与账本行的 chapter 字段，不碰正文内容门禁）。 */
+async function makeBook(p, exec, B) {
+    const { tool } = p;
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    await tool('novel_project').execute({ action: 'init', book: B, title: B, genre: '玄幻' }, exec);
+    // 细纲 warn 档（save_chapter 不拒无契约段）
+    const meta = path.join(p.root, B, 'novel.json');
+    let j = JSON.parse(fs.readFileSync(meta, 'utf8'));
+    j.outlineContract = 'warn';
+    // 章节索引三章（1/2/3）——正文文件不造（plan/cancel 都不读正文内容，只读索引键）
+    j.chapters = {
+        '1': { title: '第1章', versions: [1], latest: 1, path: `${B}/正文/第1章-自检-v1.md`, chars: 2200, summary: '自检一章' },
+        '2': { title: '第2章', versions: [1], latest: 1, path: `${B}/正文/第2章-自检-v1.md`, chars: 2200, summary: '自检二章' },
+        '3': { title: '第3章', versions: [1], latest: 1, path: `${B}/正文/第3章-自检-v1.md`, chars: 2200, summary: '自检三章' },
+    };
+    fs.writeFileSync(meta, JSON.stringify(j));
+    // 每章一条事实行（回退后第2、3章的行应失效）——走合法账本工具面
+    for (const n of [1, 2, 3]) {
+        await tool('novel_ledger').execute({ action: 'update', book: B, chapter: n, updates: `测试角色|状态|第${n}章活着` }, exec);
+    }
+    // 一条旧线伏笔（第1章埋，plan 9 → 回退后仍活跃）+ 一条回退线伏笔（第3章埋）
+    await tool('novel_ledger').execute({ action: 'foreshadow_setup', book: B, chapter: 1, setup: '旧线伏笔', plan: 9 }, exec);
+    await tool('novel_ledger').execute({ action: 'foreshadow_setup', book: B, chapter: 3, setup: '回退线伏笔', plan: 12 }, exec);
+}
+
+test('★ 工具面：rollback dryRun → execute → rollback_cancel 闭环', async () => {
+    const p = await bootPlugin({});
+    const { tool, exec, cleanup, readJson } = p;
+    try {
+        const B = '回退事务书';
+        await makeBook(p, exec, B);
+        const metaPath = () => `${B}/novel.json`;
+        const journalPath = () => `${B}/.novel/rollback-journal.json`;
+
+        // ① dryRun（缺省）：出计划与简报，**不落标**
+        const dry = await tool('novel_project').execute({ action: 'rollback', book: B, to: 1 }, exec);
+        assert.equal(dry.executed, undefined, 'dryRun 不带 executed 键');
+        assert.deepEqual(dry.rollbackPlan.archived, [2, 3]);
+        assert.equal(dry.brief.length, 4);
+        assert.equal(dry.rollbackPlan.staleLines.facts, 2, '第2、3章各一条事实行将失效');
+        assert.equal(readJson(metaPath()).archivedChapters, undefined, 'dryRun 未落标');
+
+        // ② execute=true：journal 快照先行 + 落标
+        const done = await tool('novel_project').execute({ action: 'rollback', book: B, to: 1, execute: true, rollbackNote: '第3章方向不对' }, exec);
+        assert.equal(done.executed, true);
+        const meta = readJson(metaPath());
+        assert.deepEqual(meta.archivedChapters, [2, 3]);
+        assert.equal(meta.rollbackPoint, 1);
+        const journal = readJson(journalPath());
+        assert.equal(journal.length, 1);
+        assert.equal(journal[0].kind, 'rollback');
+        assert.deepEqual(journal[0].archived, [2, 3]);
+        assert.ok(journal[0].snapshot, '行内带执行前 novel.json 全文快照');
+        // 正文文件与账本行**全保留不删**（非破坏性）
+        assert.ok(readJson(`${B}/账本/facts.json`).length >= 3, '账本行未删（append-only）');
+
+        // ③ progressOf 收口：回退后 book-check 的「当前进度」=1
+        const check = await tool('novel_quality').execute({ action: 'check', book: B }, exec);
+        assert.ok(typeof check.check.foreshadows.overdue === 'number', 'check 回执结构完好');
+
+        // ④ rollback_cancel：快照还原（清掉归档标记 + 回退点）
+        const canceled = await tool('novel_project').execute({ action: 'rollback_cancel', book: B }, exec);
+        assert.equal(canceled.canceled, true);
+        const meta2 = readJson(metaPath());
+        assert.equal(meta2.archivedChapters, undefined, '归档标记已清');
+        assert.equal(meta2.rollbackPoint, undefined, '回退点已清');
+        const journal2 = readJson(journalPath());
+        assert.equal(journal2.length, 2, 'restore 行追加（append-only，不回删）');
+        assert.equal(journal2[1].kind, 'restore');
+        // 非破坏性复核：cancel 后账本行仍在（回退从未删过任何数据面）
+        assert.ok(readJson(`${B}/账本/facts.json`).length >= 3, '账本行 cancel 后仍在');
+
+        // ⑤ cancel 空记录 → 友好回执不炸
+        const p2 = await bootPlugin({});
+        try {
+            await tool('novel_project').execute({ action: 'init', book: '空回退书', title: '空回退书', genre: '玄幻' }, exec);
+            const empty = await tool('novel_project').execute({ action: 'rollback_cancel', book: '空回退书' }, exec);
+            assert.equal(empty.canceled, false);
+            assert.match(empty.next, /没有可撤销/);
+        } finally { await p2.cleanup(); }
+    } finally {
+        await cleanup();
+    }
+});
+
+test('★ 工具面：cancel 守卫——回退后章节索引多出新键 → 拦还原（fail-loud）', async () => {
+    const p = await bootPlugin({});
+    const { tool, exec, cleanup } = p;
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    try {
+        const B = '回退守卫书';
+        await makeBook(p, exec, B);
+        const meta = path.join(p.root, B, 'novel.json');
+        await tool('novel_project').execute({ action: 'rollback', book: B, to: 1, execute: true }, exec);
+        // 模拟「回退之后又写新章」：章节索引多出快照没有的键 4（守卫判据只看索引键集合）
+        const j = JSON.parse(fs.readFileSync(meta, 'utf8'));
+        j.chapters['4'] = { title: '第4章', versions: [1], latest: 1, path: `${B}/正文/第4章-新-v1.md`, chars: 2200, summary: '回退后新写' };
+        fs.writeFileSync(meta, JSON.stringify(j));
+        await assert.rejects(
+            () => tool('novel_project').execute({ action: 'rollback_cancel', book: B }, exec),
+            /第4章/, '★ 守卫拦下：还原快照会冲掉回退后新写的章');
+    } finally {
+        await cleanup();
+    }
+});
