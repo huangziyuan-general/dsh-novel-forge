@@ -13,8 +13,9 @@
 
 English · [简体中文](./README.md) · [Install in 30 s](#install-in-30-seconds) · [UI tour](#ui-tour) · [Full docs](#full-documentation)
 
-**If it ever caught a broken setting, filler chapter, or AI-sounding paragraph for you, give it a ⭐ so more long-form authors can find it:**
-[github.com/huangziyuan-general/dsh-novel-forge](https://github.com/huangziyuan-general/dsh-novel-forge)
+**If it ever caught a broken setting, filler chapter, or AI-sounding paragraph for you, give it a ⭐ so more long-form authors can find it**
+
+[![GitHub Stars](https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star)](https://github.com/huangziyuan-general/dsh-novel-forge)
 
 </div>
 
@@ -146,7 +147,9 @@ Real renders of the "Forge" sidebar panel (all **fictional sample data**, not re
 
 > These are **real renders** of `lib/client.js` (not hand-drawn mockups); light / dark themes follow the host. More screens (project list / reference / worldbook / golden-three-chapters diagnosis) in [docs/en/PANEL.md](docs/en/PANEL.md).
 
-Useful? Give it a ⭐: [github.com/huangziyuan-general/dsh-novel-forge](https://github.com/huangziyuan-general/dsh-novel-forge)
+Useful? Give it a ⭐
+
+[![GitHub Stars](https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star)](https://github.com/huangziyuan-general/dsh-novel-forge)
 
 [![Star History Chart](https://api.star-history.com/svg?repos=huangziyuan-general/dsh-novel-forge&type=Date)](https://star-history.com/#huangziyuan-general/dsh-novel-forge&Date)
 

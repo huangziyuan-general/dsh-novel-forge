@@ -75,3 +75,31 @@ test('lockKey：subject|field 不含 value（一把锁一个值）', () => {
     assert.equal(lockKey('沈九|境界|斗师'), lockKey('沈九|境界|斗师巅峰'), '同键不同值，key 相同');
     assert.notEqual(lockKey('沈九|境界'), lockKey('沈九|位置'));
 });
+
+// ── 1.15.11 修复回归：读路径 fail-loud（损坏 ≠ 无锁）─────────────────────────
+
+test('★ 坏 canon-locks.json：写章链中止（此前 .catch(() => null) 吞错 = 损坏即失守）', async () => {
+    const { bootPlugin, chapterOf } = await import('./helpers/plugin.mjs');
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const p = await bootPlugin({});
+    const { tool, exec, cleanup } = p;
+    try {
+        const B = '坏锁书';
+        await tool('novel_project').execute({ action: 'init', book: B, title: B, genre: '玄幻' }, exec);
+        await tool('novel_ledger').execute({ action: 'canon_lock', book: B, canon: '沈九|境界|斗师|第1章确立|1' }, exec);
+        await p.approveOutline(B, 1);
+        const write = () => tool('novel_write_chapter').execute({
+            book: B, chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第一版',
+            facts_updates: '沈九|境界|大斗师',
+        }, exec);
+        // 对照组：锁完好 → 冲突拒稿（证明 gate 对本输入真生效，防探针假阳性）
+        await assert.rejects(write, (e) => e.message.includes('canon 锁定冲突'), '对照组：完好锁必须拒稿');
+        // 把锁文件改坏（模拟手工编辑失误）→ 写章必须 fail-loud 中止，而不是静默无锁放行
+        fs.writeFileSync(path.join(p.root, B, '账本', 'canon-locks.json'), '[{"subject": 坏');
+        await assert.rejects(write, (e) => e.message.includes('不是合法 JSON'),
+            '★ 损坏的锁文件必须中止写入（损坏≠无锁）');
+    } finally {
+        await cleanup();
+    }
+});

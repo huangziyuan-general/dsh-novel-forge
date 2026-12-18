@@ -395,3 +395,25 @@ test('★ #3 依据改过 → 不预警（改输入了就有信息增量，不�
     assert.equal(applied.status, 'applied');
     assert.notEqual(applied.basisUnchanged, true, '依据改过 → basisUnchanged 不亮（有信息增量）');
 });
+
+// ── 1.15.11 修复回归：提案应用路径的 canon 比对（CHANGELOG「四条路径」之二）────
+
+test('★ 提案应用带冲突账本更新 → 写盘前拒（正文/账本/提案状态全不动）', async () => {
+    await bookWithChapter1('提案锁书');
+    await h.tool('novel_ledger').execute({ action: 'canon_lock', book: '提案锁书', canon: '沈九|境界|斗师|第1章确立|1' }, h.exec);
+    const created = await propose('提案锁书', chapterOf(2500), '改稿');
+    await assert.rejects(
+        () => applyProposal(h.io(), '提案锁书', created.id, CFG, 'user', {
+            ledger: { updates: [{ entity: '沈九', key: '境界', value: '大斗师' }] },
+        }),
+        (e) => e.message.includes('canon 锁定冲突') && e.message.includes('未应用'),
+        '★ 提案应用不再绕过 canon 锁（此前四条路径声明三真一假）',
+    );
+    const meta = h.readJson('提案锁书/novel.json');
+    assert.equal(meta.proposals.find((x) => x.id === created.id).status, 'pending', '拒稿后提案仍是 pending（没被动过）');
+    // 账本文件压根没被创建 = 一行未落（拒稿发生在任何写盘之前）
+    const fs = await import('node:fs');
+    const factsPath = `${h.root}/提案锁书/账本/facts.json`;
+    const facts = fs.existsSync(factsPath) ? JSON.parse(fs.readFileSync(factsPath, 'utf8')) : [];
+    assert.equal(facts.length, 0, '账本一行未落');
+});

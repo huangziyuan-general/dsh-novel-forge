@@ -225,3 +225,13 @@ test('★ 工具面：novel_quality check 走真 schema 校验器 + 伏笔/契�
         await cleanup();
     }
 });
+
+test('★ 一致性段不吞兜底文案：CED 全净时 summary 仍有「静态体检通过」', () => {
+    const rep = bookCheckReport({
+        maxWritten: 10, foreshadows: [], pledges: [], arcs: [], facts: [],
+        consistencyMetrics: [{ chapter: 1, chars: 10000, errors: 0, byType: {} }],
+    });
+    assert.equal(rep.consistency.available, true, '一致性段在');
+    assert.ok(rep.summary.some((s) => s.startsWith('静态体检通过')),
+        '★ 早返回分支也走兜底（旧实现 summary 为空数组，展示只剩空的「通过」）');
+});

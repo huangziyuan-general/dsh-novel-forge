@@ -209,3 +209,24 @@ test('★ 工具面：cancel 守卫——回退后章节索引多出新键 → �
         await cleanup();
     }
 });
+
+test('★ cancel 保留回退之后的非章改动（不再整份快照回写）', async () => {
+    const p = await bootPlugin({});
+    const { tool, exec, cleanup, readJson } = p;
+    try {
+        const B = '回退保留书';
+        await makeBook(p, exec, B);
+        await tool('novel_project').execute({ action: 'rollback', book: B, to: 1, execute: true }, exec);
+        // 回退之后新增人物（cast 在 novel.json，不在 chapters——旧守卫只看章节键集合）
+        await tool('novel_character').execute({ action: 'save', book: B, name: '回退后新人', card: '外在底色：回退之后才登场的人物' }, exec);
+        assert.ok(readJson(`${B}/novel.json`).cast.includes('回退后新人'), '前置：回退后人物已登记');
+        const c = await tool('novel_project').execute({ action: 'rollback_cancel', book: B }, exec);
+        assert.equal(c.canceled, true);
+        const meta = readJson(`${B}/novel.json`);
+        assert.ok(meta.cast.includes('回退后新人'), '★ 回退后新增的人物必须保留（旧实现整份快照回写会静默抹掉）');
+        assert.equal(meta.archivedChapters, undefined, '归档标记照清');
+        assert.equal(meta.rollbackPoint, undefined, '回退点照清');
+    } finally {
+        await cleanup();
+    }
+});
