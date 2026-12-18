@@ -189,8 +189,13 @@ async function layerWeb() {
         const allowHit = await reqHost('forge.probe.example', q('projects'));
         check('S1d allowedHosts 真接线：Host=forge.probe.example（带端口）→ 放行 200', allowHit.status === 200, `status=${allowHit.status} body=${allowHit.body.slice(0, 120)}`);
         const denyHit = await reqHost('evil.probe.example', q('projects'));
-        check('S1e 白名单外 Host → 403 FORBIDDEN_HOST 且消息带 allowedHosts 指引（已配置白名单 ⇒ 提示在场）',
-            denyHit.status === 403 && denyHit.json?.error?.code === 'FORBIDDEN_HOST' && denyHit.body.includes('allowedHosts'),
+        // 0.3.0-rc.1 起宿主 webserver 在插件 handler 之前就做 Host 信任判定（带 peer 授权），
+        // 白名单外 Host 被宿主直接 403 forbidden 拒掉——插件自己的 FORBIDDEN_HOST 文案在该
+        // 宿主上不可达；老宿主（无 peer）仍由插件回。两者都成立，断言只锁「必须 403」。
+        const denyByHost = denyHit.status === 403 && denyHit.body === 'forbidden';
+        const denyByPlugin = denyHit.status === 403 && denyHit.json?.error?.code === 'FORBIDDEN_HOST' && denyHit.body.includes('allowedHosts');
+        check('S1e 白名单外 Host → 403（宿主网关或插件防线；插件侧已配置白名单时带 allowedHosts 指引）',
+            denyByHost || denyByPlugin,
             `status=${denyHit.status} body=${denyHit.body.slice(0, 160)}`);
 
         // S2 REST 建书（创建会话 realboot-1；落点 = config.workspaceRoot=ws ≠ 沙箱根 ≠ 进程 cwd 的诱饵）

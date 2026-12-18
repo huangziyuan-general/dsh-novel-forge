@@ -30,7 +30,7 @@ test('gate-pipeline ① 顺序断言：档位单调 + 依赖序（block<pacing-b
     assert.ok(idx('basis-stale') < idx('cross-check'), 'basis-stale 在 cross-check 前');
     assert.ok(idx('cross-check') < idx('voice-style'), 'cross-check 在 voice-style 前');
     // block 项集合与声明一致
-    assert.deepEqual([...BLOCK_CODES].sort(), ['audit', 'content-gate', 'ledger-conflict', 'ledger-evidence', 'outline-banned', 'pacing-brake'].sort());
+    assert.deepEqual([...BLOCK_CODES].sort(), ['audit', 'canon-lock', 'content-gate', 'ledger-conflict', 'ledger-evidence', 'outline-banned', 'pacing-brake'].sort());
 });
 
 // ② 空书跑全管道：所有 shared 数据缺省（null/空）时，管道执行不崩、不 throw 非门禁异常。
@@ -87,5 +87,5 @@ test('gate-pipeline ④ force 只放行 block 判据、熔断是前置不放行'
     // 在 chapter-commit 的 gateSteps 里配 force 放行分支，否则「硬门禁被 force 放行」
     // 的审计（content_gate_forced/gate_forced/pacing_forced）会漏。
     const forceableBlocks = GATE_PIPELINE.filter((s) => s.level === 'block').map((s) => s.code);
-    assert.deepEqual([...forceableBlocks].sort(), ['audit', 'content-gate', 'ledger-conflict', 'ledger-evidence', 'outline-banned', 'pacing-brake'].sort());
+    assert.deepEqual([...forceableBlocks].sort(), ['audit', 'canon-lock', 'content-gate', 'ledger-conflict', 'ledger-evidence', 'outline-banned', 'pacing-brake'].sort());
 });

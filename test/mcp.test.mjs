@@ -14,10 +14,11 @@ let root;
 let standalone;
 let buildStandaloneTools;
 let createNodeFsBackend;
+let withReadOnlyGuard;
 
 before(async () => {
     if (!hasSdk) return;
-    ({ buildStandaloneTools, createNodeFsBackend } = await import('../lib/mcp-standalone.js'));
+    ({ buildStandaloneTools, createNodeFsBackend, withReadOnlyGuard } = await import('../lib/mcp-standalone.js'));
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'novel-forge-mcp-'));
     standalone = await buildStandaloneTools(root);
 });
@@ -66,6 +67,33 @@ test('standalone: 符号链接逃逸被拒（realpath containment）', async () 
     } finally {
         fs.rmSync(ws, { recursive: true, force: true });
         fs.rmSync(outside, { force: true });
+    }
+});
+
+test('standalone: 只读守卫——写方法 fail-loud（FS_READONLY），读方法透传，工具全注册', async () => {
+    if (!hasSdk) return;
+    const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'novel-forge-ro-'));
+    try {
+        const backend = createNodeFsBackend(ws);
+        const ro = withReadOnlyGuard(backend, { reason: 'test' });
+        // 先建一份文件（走未加守卫的 backend），再验只读面能读
+        const target = await backend.resolve('正文.md', { cwd: ws });
+        await backend.writeText(target, '正文内容\n', 'create');
+        // 写方法全拒：writeText / appendLine / deleteFile 都抛 FS_READONLY
+        await assert.rejects(() => ro.writeText(target, 'x', undefined), (e) => e.code === 'FS_READONLY');
+        await assert.rejects(() => ro.appendLine(target, 'x'), (e) => e.code === 'FS_READONLY');
+        await assert.rejects(() => ro.deleteFile(target, undefined), (e) => e.code === 'FS_READONLY');
+        // 二进制写能力缺席（缺席 = 导出二进制格式走「宿主没有 writeFile」降级路径）
+        assert.equal(ro.writeFile, undefined);
+        // 读方法原样透传
+        assert.equal(await ro.readText(target), '正文内容\n');
+        const stat = await ro.stat(target);
+        assert.equal(stat.type, 'file');
+        // 只读模式下工具照旧全注册（不手抄只读工具白名单——白名单必增必漂移）
+        const tools = await buildStandaloneTools(ws, { readOnly: true, readOnlyReason: 'test' });
+        assert.ok(Array.isArray(tools.tools) && tools.tools.length > 0, '只读模式下工具照旧全注册');
+    } finally {
+        fs.rmSync(ws, { recursive: true, force: true });
     }
 });
 

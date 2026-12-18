@@ -16,6 +16,10 @@
 //     }
 //   }
 // 工作区根 = NOVEL_FORGE_ROOT 环境变量，缺省为进程 cwd。一本小说 = 工作区里的一个目录。
+// 只读授权粒度（借鉴催更姬「按资料类型开只读/读写」思路）：NOVEL_FORGE_READONLY=1 时
+// 全部 novel_* 工具照旧注册，但 fs 后端套只读守卫——**写库动作（写正文/改账本/删文件/
+// 导出二进制）一律 fail-loud（FS_READONLY）**，查询/读取类工具照常。外部客户端最常的
+// 姿势是「查一下这本书」，把整本写口全权交给任意客户端没必要；要写入就改开读写授权。
 import { buildStandaloneTools, toInputSchema } from '../lib/mcp-standalone.js';
 import { createRequire } from 'node:module';
 
@@ -23,7 +27,11 @@ const require = createRequire(import.meta.url);
 const { version } = require('../package.json');
 
 const root = process.env.NOVEL_FORGE_ROOT ?? process.cwd();
-const { tools, call } = await buildStandaloneTools(root);
+const readOnly = process.env.NOVEL_FORGE_READONLY === '1';
+const { tools, call } = await buildStandaloneTools(root, {
+    readOnly,
+    readOnlyReason: readOnly ? 'NOVEL_FORGE_READONLY=1（MCP 通道以只读装配）' : '',
+});
 
 const toolDefs = tools.map((t) => ({
     name: t.name,
@@ -106,4 +114,4 @@ function handleMessage(line) {
     }
 }
 
-process.stderr.write(`[dsh-novel-forge-mcp] ready: ${tools.length} tools, workspace=${root}\n`);
+process.stderr.write(`[dsh-novel-forge-mcp] ready: ${tools.length} tools, workspace=${root}${readOnly ? ', mode=readonly（写库动作将 fail-loud 拒绝）' : ''}\n`);

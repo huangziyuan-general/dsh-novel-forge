@@ -414,6 +414,55 @@ test('写章：机审通过 → 版本化落盘 → 账本落账 → 门禁放�
     assert.equal(meta.gateFailures['1'], undefined, '成功落盘 → 熔断计数清零');
 });
 
+test('写章：逐字关键行（keyLines grounding）——正文子串留存、非子串告警不拦', async () => {
+    // 独立书（不污染「示例书」后续用例依赖的版本状态）：init → 细纲契约 → 批准 → 写章。
+    await tool('novel_project').execute({ action: 'init', book: '关键行书', title: '关键行书' }, exec);
+    await setOutlineContract('关键行书', 'warn');
+    await tool('novel_outline').execute(
+        { action: 'save_chapter', book: '关键行书', chapter: 1, outline: '第1章：雨夜来客。出场：测试角色。' }, exec,
+    );
+    await tool('novel_outline').execute({ action: 'approve', book: '关键行书', chapter: 1 }, exec);
+
+    // kept = 正文里的原句（空白归一后逐字子串），broken = 抄记错位/正文没有的句。
+    // 判不过**不拦章**（选填项不否决成稿）——kept 留存、broken 进 warnings 显形。
+    const r = await tool('novel_write_chapter').execute({
+        book: '关键行书', chapter: 1, title: '雨夜来客',
+        content: GOOD_CHAPTER,
+        summary: '测试角色雨夜收殓，来客留下乱葬岗红泥布鞋。',
+        cast: '测试角色',
+        keyLines: [
+            '她忽然吹熄了灯。',                                   // 正文原句 → kept
+            '院门吱呀一声开了条缝。',                               // 正文原句（纯叙述、无引号）→ kept
+            '来客说屋里很冷，他搓了搓手。',                         // 正文里没有 → broken
+        ],
+    }, exec);
+    assert.equal(r.version, 1);
+    assert.deepEqual(r.keyLines.kept, ['她忽然吹熄了灯。', '院门吱呀一声开了条缝。']);
+    assert.equal(r.keyLines.broken.length, 1);
+    assert.ok(r.warnings.some((w) => w.includes('逐字关键行定位不到')));
+    // 判据自证：kept 逐字在正文（空白归一，无引号句不受引号转换干扰），broken 确实不在
+    const norm = (s) => s.replace(/\s+/g, '');
+    for (const k of r.keyLines.kept) assert.ok(norm(GOOD_CHAPTER).includes(norm(k)), `「${k}」应是正文逐字子串`);
+    assert.ok(!norm(GOOD_CHAPTER).includes(norm(r.keyLines.broken[0])), 'broken 条目确实不是正文子串');
+
+    // 留存面：章节索引记录带 keyLines（后续简报按原句回忆前文的数据源）
+    const meta = JSON.parse(fs.readFileSync(path.join(root, '关键行书', 'novel.json'), 'utf8'));
+    assert.deepEqual(meta.chapters['1'].keyLines, r.keyLines.kept);
+
+    // 不给 keyLines → 回执无本键（可选输入零回归）；记录面按 chapterRecord 继承语义
+    // 沿用上一版的 keyLines（与 summary 同档：旧值不被 REST/重存路径抹掉）。
+    const r2 = await tool('novel_write_chapter').execute({
+        book: '关键行书', chapter: 1, title: '雨夜来客',
+        content: GOOD_CHAPTER,
+        summary: '测试角色雨夜收殓，来客留下乱葬岗红泥布鞋。',
+        cast: '测试角色',
+    }, exec);
+    assert.equal(r2.keyLines, undefined, '没给 keyLines → 回执无本键');
+    assert.equal(r2.version, 2, '重写出 v2（同章再写不报错）');
+    const meta2 = JSON.parse(fs.readFileSync(path.join(root, '关键行书', 'novel.json'), 'utf8'));
+    assert.deepEqual(meta2.chapters['1'].keyLines, r.keyLines.kept, '本版未给 → 继承上一版 keyLines');
+});
+
 test('★ 体检类提示不记债：文风跳过只进回执，语言基因透传原码', async () => {
     await tool('novel_project').execute({ action: 'init', book: '债目书', title: '债目书' }, exec);
     await setOutlineContract('债目书', 'warn');
@@ -517,6 +566,33 @@ test('质检：noai 扫描与确定性审计', async () => {
     );
     assert.equal(q.facts[0].value, '城南义庄');
     assert.equal(typeof q.facts[0].note, 'string', '账本查询应带出 note');
+});
+
+test('陌生称呼共现推测（①）：正文里的陌生姓氏称呼 → 给候选不给判决（report-only）', async () => {
+    // 独立书：登记 cast「测试角色」，写章正文用陌生称呼「测老」（测姓构词）且窗口共现全名。
+    await tool('novel_project').execute({ action: 'init', book: '称呼书', title: '称呼书' }, exec);
+    await tool('novel_character').execute({ action: 'save', book: '称呼书', name: '测试角色', card: '测试角色，义庄守夜人。' }, exec);
+    await setOutlineContract('称呼书', 'warn');
+    await tool('novel_outline').execute(
+        { action: 'save_chapter', book: '称呼书', chapter: 1, outline: '第1章：来客。出场：测试角色。' }, exec,
+    );
+    await tool('novel_outline').execute({ action: 'approve', book: '称呼书', chapter: 1 }, exec);
+    await tool('novel_write_chapter').execute({
+        book: '称呼书', chapter: 1, title: '来客',
+        content: `${GOOD_CHAPTER}\n\n测老把酒壶往桌上一搁。测试角色接了，给测老满上。`,
+        summary: '来客留鞋，测老在场。',
+        cast: '测试角色',
+    }, exec);
+
+    const { validateJsonSchemaValue } = await import('@deepseek-ai/dsh-tools');
+    const a = await tool('novel_audit').execute({ book: '称呼书', chapter: 1 }, exec);
+    assert.ok(Array.isArray(a.aliasProbes), '陌生称呼在场 → aliasProbes 段在场');
+    const probe = a.aliasProbes.find((x) => x.form === '测老');
+    assert.ok(probe !== undefined, `「测老」（测姓构词）应被探测：${JSON.stringify(a.aliasProbes.map((x) => x.form))}`);
+    assert.ok(probe.candidates.includes('测试角色'), '窗口共现全名 → 进候选');
+    assert.ok(probe.evidence[0].includes('测试角色'), '证据句带共现人物（作者可复核）');
+    // 回执全键过真 schema 校验器（宿主 lossless 口径）
+    assert.deepEqual(validateJsonSchemaValue(tool('novel_audit').output.schema, a), [], 'novel_audit 回执违反自身 output.schema');
 });
 
 test('提案制（融合 A1）：工具面只有 propose/list；apply 是用户动作、审计留痕 actor', async () => {
@@ -1885,6 +1961,11 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_project', 'set_stage', { action: 'set_stage', book: A, stage: 'character' }],
         ['novel_project', 'repair', { action: 'repair', book: A }],
         ['novel_project', 'check', { action: 'check', book: A }],
+        // 回退事务两动作（lib/rollback-tx.js）：to=1 在只有 1 章的 book A 上 skip（业务性抛错，
+        // 护栏允许）；rollback_cancel 读到空 journal → canceled:false 真过 schema 校验器。
+        // 两行都进 coveredSet，满足 novel_project 枚举全覆盖的硬断言。
+        ['novel_project', 'rollback', { action: 'rollback', book: A, to: 1 }],
+        ['novel_project', 'rollback_cancel', { action: 'rollback_cancel', book: A }],
         ['novel_project', 'promise', { action: 'promise', book: A }],
         // 承诺书修订历史三动作（#4）：写两版造出 v1 → 看历史 → 回退，回执走真 schema 校验器
         ['novel_project', 'promise', { action: 'promise', book: A, promise: '# 承诺书\n- 可核验条款：测试|自检词|1' }],
@@ -1914,6 +1995,9 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_outline', 'align', { action: 'align', book: A, chapter: 1 }],
         ['novel_outline', 'outline_revisions', { action: 'outline_revisions', book: A }],
         ['novel_outline', 'outline_restore', { action: 'outline_restore', book: A, v: 1 }],
+        // 细纲留痕视图（账本/outline-log.json 的只读面；紧凑/带全文/full 全走真 schema 校验器）
+        ['novel_outline', 'outline_log', { action: 'outline_log', book: A }],
+        ['novel_outline', 'outline_log', { action: 'outline_log', book: A, chapter: 1, full: true }],
         ['novel_character', 'save', { action: 'save', book: A, name: '测者甲', card: '外在底色：自检用人物卡' }],
         ['novel_character', 'list', { action: 'list', book: A }],
         // v1.7.1 的 voice_repair 从没进过任何测试（12 个「测试文本里从不出现」的动作之一）
@@ -1971,11 +2055,23 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_ledger', 'ladder_check', { action: 'ladder_check', book: A, at: 5 }],
         ['novel_ledger', 'ladder_list', { action: 'ladder_list', book: A, ladderLine: '力量线' }],
         ['novel_ledger', 'ladder_remove', { action: 'ladder_remove', book: A, ladder: '力量线' }],
+        // canon 锁定三动作（作者钉死设定：写章提交链确定性比对，AI 不能静默改 canon）
+        ['novel_ledger', 'canon_lock', { action: 'canon_lock', book: A, canon: '沈九|境界|斗师|第12章确立|12' }],
+        ['novel_ledger', 'canon_list', { action: 'canon_list', book: A }],
+        ['novel_ledger', 'canon_unlock', { action: 'canon_unlock', book: A, canon: '沈九|境界' }],
+        // 门禁豁免三动作（lib/waivers.js，只豁免 warning 类；waiver_add 顺带把台账落盘，
+        // list/remove 走真 schema 校验器）
+        ['novel_ledger', 'waiver_add', { action: 'waiver_add', book: A, waiver: 'stale-state|沈九·境界|自检豁免' }],
+        ['novel_ledger', 'waiver_list', { action: 'waiver_list', book: A }],
+        ['novel_ledger', 'waiver_remove', { action: 'waiver_remove', book: A, waiver: 'stale-state|沈九·境界' }],
         // 回收证据校验：自检正文不含「自检伏笔」——非 force 必须被拒（下面单测覆盖），
         // 这里用 force 走通 schema/render 通道
         ['novel_ledger', 'foreshadow_payoff', { action: 'foreshadow_payoff', book: A, chapter: 1, id: 'F1', force: true }],
         ['novel_style', 'build', { action: 'build', book: A }],
         ['novel_style', 'check', { action: 'check', book: A, chapter: 1 }],
+        // 书级质量债 + 零模型全书静态体检（check 只读不落债：伏笔超期/活跃上限、契约超期、弧线停走、台账脏行）
+        ['novel_quality', 'view', { action: 'view', book: A }],
+        ['novel_quality', 'check', { action: 'check', book: A }],
         // 文风白名单三动作（登记「这是我，别拦」的写法，去 AI 味扫描前掩码用）
         ['novel_style', 'whitelist', { action: 'whitelist', book: A }],
         ['novel_style', 'whitelist_add', { action: 'whitelist_add', book: A, text: '他抬了抬眼皮' }],

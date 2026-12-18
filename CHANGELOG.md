@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.15.11 (2026-12-18)
+
+- 新增：**作者主权两件套**（新增 `lib/canon-locks.js`、`lib/waivers.js`；`novel_ledger` 增 `canon_lock`/`canon_unlock`/`canon_list`、`waiver_add`/`waiver_remove`/`waiver_list`）——① canon 锁：作者钉死 (实体,键) 的值，写章提交链、提案应用、面板保存、批量起草四条路径确定性比对，新值≠锁定值拒稿（同值幂等不拦），确要改先解锁；② 门禁豁免：只豁免 warning 类（code + fingerprint），拦项仍走 force + 审计 + hard 债；单维度 ≤8 条、全书 ≤40 条，超限拒登；被豁免信号在写章回执 `contentGate.waived/waivedItems` 可见。
+- 新增：**细纲留痕与回退事务**（新增 `lib/outline-log.js`、`lib/rollback-tx.js`）——`novel_outline outline_log` 记录 save 与 approve：save 行在台账内存全文基线，approve 行比对基线并给出 drift 与增删行清单（「save 之后手改过细纲」的机器证据）；`novel_project rollback` / `rollback_cancel` 非破坏性回退：to+1..M 章归档旧线（正文版本文件与账本行**全保留不删**，当前值上界随回退点收束），执行前双快照 + FNV hash 写入 `.novel/rollback-journal.json`，cancel 从快照还原并校验完整性。
+- 新增：**全书静态体检与一致性复核**——`novel_quality check` 零模型纯函数体检（伏笔超期 / 契约到期 / 弧线停走 / 台账脏行 / 一致性 CED / noai 水位，只读不落债）；新增 `lib/consistency-metrics.js` 记人设一致性复核行日志（append-only，按每万字算 CED）；`novel_arc diagnose` 增全书弧线停走诊断（≥15 章未推进 = stalled；全书 ≥20 章只推进过一次 = no-move）。
+- 新增：**文风场景分带与张力曲线**（`lib/style.js`、`lib/pacing.js`）——六维基线按「对话文戏 / 动作冲突 / 叙事过渡」三带各算一条（同带样本 <3 章自动回退全书基线），`novel_style check` 回 `sceneBand` / `bandSource` / `sceneBandNote`；新增 `estimateTension` 张力曲线（每 10 章聚合：硬约束 / 爽点 / 转折 / 钩子分档），门禁增张力塌陷与连续低谷 warning；新增引导词表 `lib/data/style-lexicon.json`。
+- 新增：**预设部署自检**（新增 `lib/preset-shadow.js`、`lib/preset-reconcile.js`、`scripts/audit-preset.mjs`）——boot 时只读探测 `~/.dsh/.agent-presets/novel-forge/` 的 `.deploy.json` 清单与各 profile composition 里的同名 preset 行，遮蔽只报不修（boot warn + 面板可见）；`npm run audit` 新增第三段：预设引用的 `novel_*` 工具/动作与源码真值对账（24 工具 × 2 份 yml，判定逻辑单一实现）。
+- 新增：**导出补齐 docx / epub / 分卷**（`lib/export.js` + 新增 `lib/zip-write.js` + `lib/fsio.js#writeBytes`）——`novel_export` 的 format 扩到 `md|txt|docx|epub`，新增 `split_volumes`（卷区间读全书大纲，与阶段门禁同一份 `gate.volumeRange` 解析；区间外归「未分卷」，不静默丢章）；docx 含 `styles.xml` 并与 `lib/docx.js` 导入器闭环，epub 为 EPUB 3 最小包；二进制走宿主 `FileSystem.writeFile`，不支持时响亮报错；REST 导出回 `files[].base64`（面板解回 Blob 下载），旧 `format` 缺省仍是 txt + `value.content`。
+- 新增：**提案 / 面板账本入口**（新增 `src/client/views/ledger-fields.js`；`lib/proposals.js` 等）——写作台与提案「应用 / 应用合并稿」共用「账本变更（可选）」三段折叠区（`facts_updates` / `facts_evidence` / `cognition_updates`，留空则一个字段都不发，失败保留输入，按提案 id 分桶）；提案支持 `patches`（逐字定位、区间不重叠、≤35%，JSON 语法校验）；陈旧提案可自动三方合并（strict 档拒、custom 档放行或驳回），证据校验按**合并稿**做。
+- 新增：**后台账本抽取默认开启**——`ledgerExtract.enabled` 默认开（批量起草 / 面板保存 / 提案 apply 统一后台抽取；显式 `false` 回到只记 `batch-no-ledger` 债的 lite 档）。
+- 新增：**性能基线**（`scripts/benchmark.mjs`，零模型调用）——文风六维 / 写章门禁编排 / 检索建索引三段的中位耗时，`--json` 出机器可读；不写死耗时阈值进 CI。
+- 完善：**风格检查与张力口径的已知边界**——scene band 的对话检测补 `“”` 弯引号（此前只认 `「」『』`，中文稿件会被整章判成叙事）；六维基线缺维时用 `null` 回退而不是 `mu:0`（旧基线不再把整章判成 100% 偏离）；`estimateTension` 文档与实现对齐（4 分 = 冲突 ≥6 / 爽点 ≥3 / 冲突 ≥3 且有转折，钩子只在未满分时 +1）。
+- 完善：**一致性复核解析收紧**——评审输出拒收「4 段式但类型用了 ASCII token」的行（如 `rule_violation` 会被误解析成 3 段，把类型当矛盾描述），提示词末行改为「人物|类别|矛盾描述|证据原句」；CED 行日志修正 `changed` 口径（此前对已有章永远 false）。
+- 完善：**版本保留与 repair 对账**——单章保留版本 20 → 100，被裁条目记入 `rec.pruned`（带版本号与路径，封顶 200）；`novel_project repair` 的孤儿判据收口到 `lib/repair-scan.js#scanChapterFiles`（`files[]` / `rec.path` / `rec.pruned[]` 都算在用，真孤儿照报，另报「已归档历史版本 N 个」）。
+- 修复：**审计日志并发追加撞版本守卫，整章保存 500**（`lib/fsio.js` 的 `appendLine`）——同一次面板存章可能同时有后台账本抽取（`ledger/extract`）与 REST 存章（`rest/chapter_save`）两条审计写，`stat→守卫写` 窗口撞 `FS_STALE_VERSION`，HTTP 回 `500 IO_FAILURE`。现在按解析后的目标路径做进程内追加串行化，跨进程窗口用版本冲突重试（6 次退避）；日志行彼此独立、追加幂等，重试不丢行。
+
 ## v1.15.10 (2026-12-16)
 
 - 修复：**`novel_relation` 只查全书（不带 a/b）时报 `Cannot read properties of null (reading '0')`**——工具层此时传 `pair: null`，`lib/relations.js` 的 `relationsAt` 用 `pair !== undefined` 判定「是否限定某一对」，`null !== undefined` 成立后执行 `null[0]` 直接抛错。现改为缺省与显式 `null` 都视为「不限对」，指定 a/b 时仍按对过滤；补回归用例（pair:null 返回全书、pair 指定仍过滤）。
