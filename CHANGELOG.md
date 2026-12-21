@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.15.13 (2026-12-21)
+
+- 修复：**细纲留痕假漂移**（`lib/outline-log.js`、`lib/outline-approve.js`）——同章只有 approve 历史、没有 save 基线时，此前拿空串当 diff 对向，第二次批准同一份细纲也恒报 drift 并产出「全量新增」清单；现在只认带全文的 save 行作基线，approve-only 历史回 `noBaseline`，无基线行不再写 added/removed 清单，批准提示同步说明「先 save_chapter 留痕再对照」。
+- 修复：**危机密集章被算进张力塌陷**（`lib/pacing.js`）——`estimateTension` 的危机词此前只进 signals 不进计分，围城/告急类章节会判 1–2 分，被塌陷检测当平淡章；现在危机词与冲突词同一计分池，signals 仍保留命中词供复核。
+- 修复：**pruned 台账溢出静默**（`lib/store.js`、`lib/repair-scan.js`、`lib/chapter-commit.js`、`lib/tools/project-tool.js`）——单章历史版本超 files(100)+pruned(200) 时最老条目被逐出台账却无痕；现在累计进 `rec.prunedEvicted`，写章提交链落 `chapter/pruned-evicted` 审计，`repair` 单独点名 `evictedHistory`（与 `prunedOnDisk` 分开，不混算）。
+- 修复：**canon 锁台账损坏连累兄弟动作**（`lib/tools/ledger-tool.js`）——`canon-locks.json` 损坏时 `waiver_*` 也会被一起抛；锁台账读取收进 `canon_*` 分支。同时 `canon_lock`/`canon_unlock` 的回执与审计改按 `updateJson` 重放后的落盘结果（并发登记不再按首读虚报）。
+- 完善：**导出防御**（`lib/export.js`、`lib/tools/asset-tools.js`）——docx 章号非整数时不再造「第0章」（有题名只出题名，题名也空则跳过标题）；`split_volumes=true` 但全书大纲解析不出卷结构时，显式提示本次已回落为整本导出。
+- 文档：README 中英 Star 引导改为「点徽章进仓库按右上角 Star」并收敛文档链接；AGENTS 纯逻辑清单补 `discipline` / `repair-scan` / `zip-write`。
+
 ## v1.15.12 (2026-12-18)
 
 - 修复：**作者主权与回退事务六处对齐**（`lib/tools/writing-tools.js`、`lib/proposals.js`、`lib/chapter-commit.js`、`lib/waivers.js`、`lib/tools/project-tool.js`、`lib/book-check.js`）——① 豁免命中时写章回执带 `contentGate.waived/waivedItems` 但 output.schema 未声明，宿主侧 INVALID_TOOL_OUTPUT（补声明 + 端到端用例）；② 提案应用路径缺 canon 比对，1.15.11 的「四条路径」声明三真一假（`applyProposal` 写盘前补同一份确定性比对 + 拒稿审计）；③ `canon-locks.json` 读失败被吞成「无锁」（读路径 fail-loud，文件损坏即中止写入）；④ `rollback_cancel` 整份快照回写会冲掉回退后新增的人物/简介等改动（改为只回滚归档标记两字段，其余字段保留现状）；⑤ 豁免上限只报不拦（改有界合并，超限行拒登不落盘，满额后新增整批拒绝）；⑥ 体检一致性段早返回吞掉「静态体检通过」兜底文案（两路 return 共用一行）。

@@ -92,6 +92,19 @@ test('appendOutlineLog：save 幂等不落行 / approve 恒落行 / 无基线 no
     }));
     assert.equal(log[4].noBaseline, true);
     assert.equal(log[4].drift, undefined, '无基线不产出 drift 键（防假阳性）');
+
+    // ⑦ approve→approve（同章只有 approve 历史、无 save 基线）：第二次 approve 同文本
+    //    也必须 noBaseline——approve 行不存全文，没得比 ≠ 被改过（回归 2026-12-21 修复）
+    let twice = appendOutlineLog(null, {
+        chapter: 5, at: '2026-12-21T00:00:00Z', via: 'tool', kind: 'approve', text: '第5章细纲',
+    });
+    assert.equal(twice.log[0].noBaseline, true);
+    twice = appendOutlineLog(twice.log, {
+        chapter: 5, at: '2026-12-21T00:01:00Z', via: 'tool', kind: 'approve', text: '第5章细纲',
+    });
+    assert.equal(twice.log[1].noBaseline, true, 'approve-only 历史不构成基线 → 仍是无基线');
+    assert.equal(twice.log[1].drift, undefined, '两次批准同一文本绝不报 drift');
+    assert.equal(twice.log[1].addedTotal, undefined, '不产出全量增删行清单');
 });
 
 test('outlineLogRows：坏行过滤不炸（非对象 / 缺章号 / 非数组）', () => {
