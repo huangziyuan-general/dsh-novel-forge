@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.15.15 (2026-12-21)
+
+- 修复：**写章主链路的四处闭环断链**（`lib/briefing.js`、`lib/quality-debt.js`、`lib/hard-debt-gate.js`、`lib/chapter-commit.js`、`lib/gate.js`、`lib/tools/writing-tools.js`、`lib/tools/project-tool.js`、`lib/tools/outline-tool.js`、`lib/reader-promises.js`）——① 「需重规划」档（major）质量债此前既不拦、也不进任何上下文，模型写下一章时看不见上一章欠的结构账，这档债实际停在 novel.json 里没人看：现在与 hard 档同构进写前简报 warnings 位（不拦但必须看见），级别筛选收口到 `pendingDebts`（hard 闸复用同一份遍历）；② 驳回文案一律写「确要强行写入用 force:true」，但模型工具面没有 force 入参（放行硬门禁是作者主权动作，走面板/REST），模型照着提示只会撞参数校验：文案按通道分岔（`forceHint`），模型面改指作者面板的放行口（`lib/content-gate.js` 的死亡复活/截断两条 blocking 文案同批改为通道中性措辞，不再把 force:true 写给模型）；③ 手工写承诺书会把结构化承诺清单清空，而兑现复核依赖清单、唯一能重建清单的 `promise_template` 又会覆盖手工承诺书本身，两条承诺书路径互斥：清单改为承诺书 Markdown 的投影（从「## 读者承诺清单」段派生，缺则从「## 可核验条款」段兜底），手工承诺书不再清空、复核不再被挡死；④ 承诺书与全书大纲/逐章细纲的 live 文件此前用 `writeText(...,'auto')` 落盘（stat 完立刻写，守卫窗口毫秒级），读-改-写窗口内的并发改动会被静默覆盖：改走读时版本守卫（`readTextWithVersion` + `writeTextAtVersion`，冲突响亮失败）。
+- 修复：**`novel_project repair` 整份快照回写**（`lib/tools/project-tool.js`）——对账此前拿 `requireBook` 的旧快照整份回写 novel.json，并发期间别人登记的新章记录会被旧快照整表盖掉（正文文件仍在盘上，退化成孤儿）：对账搬进 `updateJson` 的 mutator、以**最新**文档为基底，且只重算 repair 真正动过的三个面（chapters / approvals.outline / id），其余字段不写回。
+- 完善：**债码注册表去死码**（`lib/quality-debt.js`）——`noai`、`platform-review`（有意不进债表：前者落盘后才有结论且无累积语义，后者是 report-only 建议）与 `machine-audit-forced`（机审不可 force、这条放行路径不存在）此前挂在单一真相表里却永远产不出：移除，并加护栏用例钉死「表里每个码都要有真实生产点」。
+- 文档：AGENTS.md 补两处口径——纯函数清单的两种合法例外（可注入时钟 / 固定纪元常量），以及质量债三档的自动消费面与承诺书/结构化清单的投影关系；体检清单同步「4MB 超限不销毁连接」的有意设计。
+
 ## v1.15.14 (2026-12-21)
 
 - 文档：README 中英的 Star 引导改成「正文纯链接 + HTML `<a><img>` 徽章」——嵌套 Markdown 徽章在部分 README 渲染器（npm 页面）里会丢链接；现在文案本身可点，徽章用 HTML 锚点包裹，GitHub / npm 两端都能进仓库。其余安装、文档与界面链接不变。

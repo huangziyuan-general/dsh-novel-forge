@@ -42,6 +42,9 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
    也别为了建目录破例用 node:fs。工具描述已按此改口径（1.0.2）。
 2. **纯逻辑与 io 分离**：`lib/{noai,noai-cross,ledger,pacing,gate,versioning,audit,contextpack,contextpack-group,basis,quality-debt,tag-cache,cognition,ledger-core,relations,arcs,paragraphs,paragraph-merge,quotes,json-syntax,outline-overlap,retention,retention-runtime,annotations,extraction,preferences,reader-promises,impact,context-adaptive,library-semantic,voice,continuity,pledges,samples,derive-guard,style-whitelist,quality-trend,outline-continuity,related-chapters,writing-rules,emotion-beat,world-rules,ladders,outline-align,promise-terms,anchor-diff,ledger-flavor,guardrail-seed,xray,goldfinger,rewrite-guard,promise-revisions,rollback-advice,logline-align,recall-eval,preset-shadow,preset-reconcile,canon-locks,consistency-metrics,consistency-review,outline-log,book-check,rollback-tx,waivers,discipline,repair-scan,zip-write}.js` 必须保持
    纯函数（输入输出皆数据），便于 `node --test` 直测；io 只发生在 `lib/fsio.js` 与工具层。
+   两种**不算违反**的写法（别当违规去「修」）：**可注入时钟**——`now = Date.now()`
+   写成默认参数，调用方传入即纯（`lib/retention-runtime.js`）；**固定纪元常量**——
+   `new Date(0)` 造确定性时间戳，导出产物要可复现（`lib/zip-write.js`）。
 3. **`output.schema` 与 execute 返回值逐字段一致**（additionalProperties:false），
    新增返回字段必须同步 schema，否则 INVALID_TOOL_OUTPUT。
 4. `@deepseek-ai/*` 一律 peerDependencies，绝不放 dependencies（双闭包 boot 崩溃）。
@@ -70,6 +73,22 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
      contentGate.waived/waivedItems 可见留痕。有界：单维度 ≤8 条、全书 ≤40 条（超了进
      errors 拒登——豁免不是垃圾桶，反复豁免 = 判据有病，该修判据）。登记通道
      novel_ledger waiver_add/waiver_remove/waiver_list。
+   - **质量债三档的自动消费面**（`lib/quality-debt.js` 的 `DEBT_CODES` 是单一真相表）：
+     hard 档（被 force 放行的历史事实）→ 机器/批量通道确定性 block
+     （`lib/hard-debt-gate.js`）+ 人工通道复核清单置顶；**major 档（需重规划）→ 进写前
+     简报 warnings 位**（`lib/briefing.js`，`pendingDebts(novel,'major')`）——不拦但
+     必须让模型看见，否则这档债停在 novel.json 里没人看（自觉档，与「代码强制 >
+     提示词自觉」相悖）；minor 档只进写章回执与 `novel_quality view`，不进简报。
+     级别筛选只有一份实现（`pendingDebts`，hard-debt-gate 复用它）。表里只放**真有
+     生产点**的债码——死码（有码无产出）由 `test/closed-loop.test.mjs` 钉死。
+   - **承诺书与结构化承诺清单**（`.novel/reader-promises.json`）：清单是承诺书 Markdown
+     的**投影**，唯一真相是承诺书（`lib/reader-promises.js#promiseItemsFromMarkdown` 从
+     「## 读者承诺清单」段派生，缺则从「## 可核验条款」段兜底）。手工写承诺书照样
+     派生、**不再清空清单**——否则手工承诺书与 `novel_project promise_review` 永久
+     互斥（复核读清单、清单空了；唯一能重建的 `promise_template` 又会覆盖手工承诺书
+     本身）。承诺书与全书大纲/逐章细纲的 live 文件走**读时版本守卫**
+     （`readTextWithVersion` + `writeTextAtVersion`，冲突响亮失败），不许用
+     `writeText(...,'auto')` 落盘（stat 完立刻写，守卫窗口毫秒级，并发改动会被静默覆盖）。
 7. **客户端源码与产物分离**：浏览器半源码在 `src/client/`（ESM），**产物** `lib/client.js`
    由 `npm run build`（esbuild）生成 —— **禁止手改产物**（下次构建即覆盖；产物头部有 generated
    标记，测试会检查它）。dsh **只加载产物**，改源码不构建等于没改。
