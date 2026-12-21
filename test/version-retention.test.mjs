@@ -86,3 +86,29 @@ test('★ 越书路径不算在用（repair 的路径收口不被绕过）', () 
     });
     assert.ok(orphanFiles.includes('第1章-v1.md'), '书不对 → 该文件不被认领，仍报孤儿');
 });
+
+test('★ pruned 台账溢出：逐出不静默（prunedEvicted 累计 + repair 点名 evictedHistory）', () => {
+    // 单章修订超 files(keep)+pruned(200) 版才会触发——手工构造已满的 prev 直接顶到悬崖
+    let rec = {
+        title: '雪夜', versions: [1], latest: 1, chars: 3000, summary: '',
+        files: Array.from({ length: 100 }, (_, i) => ({ version: i + 1, file: fileOf(i + 1) })),
+        pruned: Array.from({ length: 200 }, (_, i) => ({ version: -i - 1, file: `旧-${i + 1}.md` })),
+    };
+    rec = chapterRecord(rec, { title: '雪夜', version: 101, file: fileOf(101), chars: 3000, summary: 's' });
+    assert.equal(rec.pruned.length, 200, 'pruned 仍封顶 200');
+    assert.equal(rec.prunedEvicted, 1, '溢出的最老条目数进 prunedEvicted（数据面可见）');
+    rec = chapterRecord(rec, { title: '雪夜', version: 102, file: fileOf(102), chars: 3000, summary: 's' });
+    assert.equal(rec.prunedEvicted, 2, '累计不重置');
+    const { evictedHistory, prunedOnDisk } = scanChapterFiles({
+        chapters: { '1': rec },
+        onDisk: [fileOf(102).split('/').pop()],
+        book: BOOK,
+    });
+    assert.equal(evictedHistory, 2, 'repair 面单独点名逐出数（不与 prunedOnDisk 混算）');
+    assert.equal(prunedOnDisk, 0, '被逐出的文件名已不可对账，不计入 prunedOnDisk');
+});
+
+test('★ 未溢出时无 prunedEvicted 键（可选键零回归）', () => {
+    const rec = recordAfterVersions(5, 3);
+    assert.equal(rec.prunedEvicted, undefined);
+});

@@ -13,7 +13,7 @@
 
 English · [简体中文](./README.md) · [Install in 30 s](#install-in-30-seconds) · [UI tour](#ui-tour) · [Full docs](#full-documentation)
 
-**If it ever caught a broken setting, filler chapter, or AI-sounding paragraph for you, give it a ⭐ so more long-form authors can find it**
+**If it ever caught a broken setting, filler chapter, or AI-sounding paragraph for you, click the badge below to open the repo and hit the Star ⭐ button at the top right so more long-form authors can find it**
 
 [![GitHub Stars](https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star)](https://github.com/huangziyuan-general/dsh-novel-forge)
 
@@ -84,7 +84,7 @@ No DSH? Use the MCP channel (Node ≥ 20) — zero-install npx:
 }
 ```
 
-Works with Claude Desktop / Cursor / any stdio client. Full config (global install variant, workspace env, verification) in [docs/zh/INSTALL-MCP.md](docs/zh/INSTALL-MCP.md); host-side full install (three sources / hard refresh / verification) in [docs/en/INSTALL.md](docs/en/INSTALL.md).
+Works with Claude Desktop / Cursor / any stdio client. Full config (global install variant, workspace env, verification) in [MCP install guide](docs/zh/INSTALL-MCP.md).
 
 ## Three gates, all local
 
@@ -120,7 +120,7 @@ What it blocks for you (all in code, verifiable against the source):
 - Cross-chapter repetition / filler → 8-gram shingle detection rejects saving past threshold
 - Long-form search → zero-dependency local; even past 100 chapters you can still retrieve prior text
 
-Full 22 hard constraints in [docs/en/HARD-RULES.md](docs/en/HARD-RULES.md).
+Full 22 hard constraints in [hard-constraints table](docs/en/HARD-RULES.md).
 
 ## UI tour
 
@@ -145,9 +145,9 @@ Real renders of the "Forge" sidebar panel (all **fictional sample data**, not re
   </tr>
 </table>
 
-> These are **real renders** of `lib/client.js` (not hand-drawn mockups); light / dark themes follow the host. More screens (project list / reference / worldbook / golden-three-chapters diagnosis) in [docs/en/PANEL.md](docs/en/PANEL.md).
+> These are **real renders** of `lib/client.js` (not hand-drawn mockups); light / dark themes follow the host. More screens (project list / reference / worldbook / golden-three-chapters diagnosis) in [panel features](docs/en/PANEL.md).
 
-Useful? Give it a ⭐
+Useful? Click the badge below to open the repo and hit the Star ⭐ button at the top right
 
 [![GitHub Stars](https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star)](https://github.com/huangziyuan-general/dsh-novel-forge)
 
@@ -175,7 +175,7 @@ Three facts you can verify against the source:
 2. **The model cannot approve its own proposals**: revision proposals can be registered but not applied — "apply" is a user action in the panel.
 3. **Auditing costs zero tokens**: mechanical checks, AI-voice scans, platform review, and consistency checks are pure local computation — per-chapter audit cost is 0.
 
-Evidence and calibration data in [docs/en/PHILOSOPHY.md](docs/en/PHILOSOPHY.md).
+Evidence and calibration data in [design philosophy](docs/en/PHILOSOPHY.md).
 
 ## Full documentation
 
@@ -197,7 +197,7 @@ Evidence and calibration data in [docs/en/PHILOSOPHY.md](docs/en/PHILOSOPHY.md).
 
 ## Community / feedback
 
-- ⭐ Star: [huangziyuan-general/dsh-novel-forge](https://github.com/huangziyuan-general/dsh-novel-forge)
+- ⭐ Star: [Open the repo and hit Star at the top right](https://github.com/huangziyuan-general/dsh-novel-forge)
 - Issue: installation / gating / auditing / panel problems — [open an issue](https://github.com/huangziyuan-general/dsh-novel-forge/issues); for "button does nothing" attach the `[novel-forge]` console log.
 - Suggestions & discussion: same channel (label enhancement / discussion).
 - Contributing: read [AGENTS.md](./AGENTS.md) architecture invariants first; after editing `src/client/` run `npm run build`, and `npm test && npm run audit` before committing.

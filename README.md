@@ -13,7 +13,7 @@
 
 [English](./README.en.md) · 简体中文 · [30 秒装好](#30-秒装好) · [界面一览](#界面一览) · [完整文档](#完整文档)
 
-**如果它帮你挡住过一次设定崩、水文或 AI 味，点个 ⭐ 让更多长篇作者看见**
+**如果它帮你挡住过一次设定崩、水文或 AI 味，点下面徽章进仓库，按右上角 Star ⭐ 让更多长篇作者看见**
 
 [![GitHub Stars](https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star)](https://github.com/huangziyuan-general/dsh-novel-forge)
 
@@ -85,7 +85,7 @@ dsh web                                            # 启动，右侧栏出现「
 }
 ```
 
-Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局安装常驻形态、工作区环境变量、验证方法）见 [docs/zh/INSTALL-MCP.md](docs/zh/INSTALL-MCP.md)。宿主侧完整安装（三种来源 / 硬刷新 / 验证）见 [docs/zh/INSTALL.md](docs/zh/INSTALL.md)。
+Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局安装常驻形态、工作区环境变量、验证方法）见 [MCP 安装教程](docs/zh/INSTALL-MCP.md)。
 
 ## 三道关卡，全在本地
 
@@ -121,7 +121,7 @@ Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局�
 - 跨章复读 / 水文 → 8 字 shingle 超阈值拒绝保存
 - 长篇检索 → 零依赖本地跑，百章后仍能找回前文
 
-完整 22 条硬约束见 [docs/zh/HARD-RULES.md](docs/zh/HARD-RULES.md)。
+完整 22 条硬约束见 [硬约束全表](docs/zh/HARD-RULES.md)。
 
 ## 界面一览
 
@@ -146,9 +146,9 @@ Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局�
   </tr>
 </table>
 
-> 以上是 `lib/client.js` 的**真实渲染**（非手绘 mock）；浅色 / 深色两套随宿主主题。其余界面（项目列表 / 资料 / 世界书 / 黄金三章诊断）见 [docs/zh/PANEL.md](docs/zh/PANEL.md)。
+> 以上是 `lib/client.js` 的**真实渲染**（非手绘 mock）；浅色 / 深色两套随宿主主题。其余界面（项目列表 / 资料 / 世界书 / 黄金三章诊断）见 [面板功能一览](docs/zh/PANEL.md)。
 
-看完了觉得有用？顺手点个 ⭐
+看完了觉得有用？点徽章进仓库，按右上角 Star ⭐
 
 [![GitHub Stars](https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star)](https://github.com/huangziyuan-general/dsh-novel-forge)
 
@@ -176,7 +176,7 @@ Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局�
 2. **模型无法自批提案**：修订提案模型只能登记、不能应用——「应用」是面板里用户的主权动作。
 3. **审计零 token**：机审、去 AI 味扫描、平台审稿、一致性校验全部是纯本地计算——逐章审计成本为 0。
 
-证据与标定数据见 [docs/zh/PHILOSOPHY.md](docs/zh/PHILOSOPHY.md)。
+证据与标定数据见 [设计哲学](docs/zh/PHILOSOPHY.md)。
 
 ## 完整文档
 
@@ -198,7 +198,7 @@ Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局�
 
 ## 社区 / 反馈
 
-- ⭐ Star：[huangziyuan-general/dsh-novel-forge](https://github.com/huangziyuan-general/dsh-novel-forge)
+- ⭐ Star：[进仓库按右上角 Star](https://github.com/huangziyuan-general/dsh-novel-forge)
 - Issue：安装 / 门禁 / 审计 / 面板任一类问题，直接 [开 issue](https://github.com/huangziyuan-general/dsh-novel-forge/issues)；报「按钮点了没反应」时附 console 里 `[novel-forge]` 日志。
 - 建议与讨论：同走 issue（label 选 enhancement / discussion 即可）。
 - 贡献：改工具先读 [AGENTS.md](./AGENTS.md) 架构不变量；改 `src/client/` 后必须 `npm run build`，提交前 `npm test && npm run audit` 归零。

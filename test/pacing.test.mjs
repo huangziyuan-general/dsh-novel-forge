@@ -371,6 +371,13 @@ test('estimateTension：冲突章判高分、闲坐章判 1 分（信号词计�
     assert.equal(estimateTension(flat).score, 1, '无信号 → 1 分');
     // 同正文必同分（纯函数可重放）
     assert.equal(estimateTension(hot).score, r.score);
+
+    // 危机密集章不塌陷：危机词与冲突词同一计分池（2026-12-21 修复——危机词只进 signals
+    // 不进计分时，围城/告急章会被判 1–2 分算进「中段塌陷」）
+    const crisis = '城池被围城，粮道告急，疫病失控蔓延，守军求援。';
+    const cr = estimateTension(crisis);
+    assert.equal(cr.score, 3, '危机词密集 → 与冲突同档计分（≥3）');
+    assert.ok(cr.signals.includes('围城') || cr.signals.includes('告急'), 'signals 仍带危机词（可复核）');
 });
 
 test('tensionCurve：连续低张力塌陷检测（缺分章断链、高分章断链、2 章不报）', () => {
