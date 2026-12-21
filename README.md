@@ -35,16 +35,6 @@
 
 ## 30 秒装好
 
-三条路线，挑一条：
-
-| 路线 | 前提 | 适合 |
-| --- | --- | --- |
-| ① 手动装（DSH 宿主） | 已装 [DeepSeek Harness](https://github.com/deepseek-ai) 并跑通模型；Node ≥ 22 | 已经在用 DSH，两条命令装好 |
-| ② 自动装（让 Agent 代劳，DSH 宿主） | 同上 | 不想自己敲命令：复制整段丢进 dsh 会话 |
-| ③ MCP 装（**无需 DSH**） | Node ≥ 20 | Claude Desktop / Cursor / 任意 MCP 客户端 |
-
-不选 DSH 也能用：③ 是零依赖 stdio MCP Server，暴露同一套 `novel_*` 工具，门禁 / 账本 / 审计行为与宿主内完全一致。
-
 ### ① 手动装（DSH 宿主）
 
 **前提**：已装 [DeepSeek Harness](https://github.com/deepseek-ai) 并跑通模型；Node ≥ 22。
