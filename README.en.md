@@ -35,16 +35,6 @@ It is not a longer prompt. Gates, audits and the ledger live in the tool and dat
 
 ## Install in 30 seconds
 
-Three routes — pick one:
-
-| Route | Prereqs | Best for |
-| --- | --- | --- |
-| ① Manual (DSH host) | [DeepSeek Harness](https://github.com/deepseek-ai) installed with a working model; Node ≥ 22 | already on DSH — two commands |
-| ② Agent-installed (DSH host) | same | copy one block into a dsh session and let the agent do it |
-| ③ MCP (no DSH needed) | Node ≥ 20 | Claude Desktop / Cursor / any MCP client |
-
-No DSH? Fine: ③ is a zero-dependency stdio MCP Server exposing the same `novel_*` tools, with identical gate / ledger / audit behavior as the host.
-
 ### ① Manual install (DSH host)
 
 **Prereqs**: [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) installed with a working model; Node ≥ 22.
