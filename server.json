@@ -7,12 +7,12 @@
     "url": "https://github.com/huangziyuan-general/dsh-novel-forge",
     "source": "github"
   },
-  "version": "1.15.13",
+  "version": "1.15.14",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "dsh-novel-forge",
-      "version": "1.15.13",
+      "version": "1.15.14",
       "transport": {
         "type": "stdio"
       },

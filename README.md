@@ -13,9 +13,9 @@
 
 [English](./README.en.md) · 简体中文 · [30 秒装好](#30-秒装好) · [界面一览](#界面一览) · [完整文档](#完整文档)
 
-**如果它帮你挡住过一次设定崩、水文或 AI 味，点下面徽章进仓库，按右上角 Star ⭐ 让更多长篇作者看见**
+**如果它帮你挡住过一次设定崩、水文或 AI 味，[进仓库按右上角 Star ⭐](https://github.com/huangziyuan-general/dsh-novel-forge) 让更多长篇作者看见**
 
-[![GitHub Stars](https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star)](https://github.com/huangziyuan-general/dsh-novel-forge)
+<a href="https://github.com/huangziyuan-general/dsh-novel-forge"><img src="https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star" alt="GitHub Stars"></a>
 
 </div>
 
@@ -148,9 +148,9 @@ Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局�
 
 > 以上是 `lib/client.js` 的**真实渲染**（非手绘 mock）；浅色 / 深色两套随宿主主题。其余界面（项目列表 / 资料 / 世界书 / 黄金三章诊断）见 [面板功能一览](docs/zh/PANEL.md)。
 
-看完了觉得有用？点徽章进仓库，按右上角 Star ⭐
+看完了觉得有用？[进仓库按右上角 Star ⭐](https://github.com/huangziyuan-general/dsh-novel-forge)
 
-[![GitHub Stars](https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star)](https://github.com/huangziyuan-general/dsh-novel-forge)
+<a href="https://github.com/huangziyuan-general/dsh-novel-forge"><img src="https://img.shields.io/github/stars/huangziyuan-general/dsh-novel-forge?style=social&label=Star" alt="GitHub Stars"></a>
 
 [![Star History Chart](https://api.star-history.com/svg?repos=huangziyuan-general/dsh-novel-forge&type=Date)](https://star-history.com/#huangziyuan-general/dsh-novel-forge&Date)
 

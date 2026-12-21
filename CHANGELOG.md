@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.15.14 (2026-12-21)
+
+- 文档：README 中英的 Star 引导改成「正文纯链接 + HTML `<a><img>` 徽章」——嵌套 Markdown 徽章在部分 README 渲染器（npm 页面）里会丢链接；现在文案本身可点，徽章用 HTML 锚点包裹，GitHub / npm 两端都能进仓库。其余安装、文档与界面链接不变。
+
 ## v1.15.13 (2026-12-21)
 
 - 修复：**细纲留痕假漂移**（`lib/outline-log.js`、`lib/outline-approve.js`）——同章只有 approve 历史、没有 save 基线时，此前拿空串当 diff 对向，第二次批准同一份细纲也恒报 drift 并产出「全量新增」清单；现在只认带全文的 save 行作基线，approve-only 历史回 `noBaseline`，无基线行不再写 added/removed 清单，批准提示同步说明「先 save_chapter 留痕再对照」。
