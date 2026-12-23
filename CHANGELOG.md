@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.15.16 (2026-12-23)
+
+- 修复：**派生面守卫把只读命令误判成写命令**（`lib/derive-guard.js`）——只读白名单此前按 `&&`/`|`/`;`/换行拆段后要求每段首 token 在白名单内，命令里只要出现 `f=$(ls … | head -1)`、反引号或 `for … in …; do … done` 这类 shell 结构就整条被拒，即便后面只是 `sed -n '40,110p' "$f"`、`grep -n` 之类的纯读操作；现在识别命令替换（`$(…)`、反引号、`$((…))`，单引号字面量跳过、双引号内照常解析，未闭合 fail-closed，嵌套递归限深）、段首变量赋值（右值仅允许占位/安全字面量，`PATH`/`IFS`/`LD_PRELOAD`/`HOME` 等环境变量与含路径的赋值拒认）与 `for … in … do … done` 骨架（循环体逐段校验）；放行/拒绝用例同步补齐。
+- 修复：**`novel_ledger` 必填章号缺说明**（`lib/tools/ledger-tool.js`）——`foreshadow_setup` / `foreshadow_payoff` / `update` / `cognition` 追加 / `pledge_setup` / `beat_set` / `ladder_reach` 在工具描述与 `chapter` 参数说明里逐一点名「必填 chapter=正在写第几章就传几，正整数≥1」及各自含义；缺参/0/负数的报错补可操作指引（如 `foreshadow_setup 需要正整数 chapter（伏笔埋设章号：正在写第几章就传几，例如 chapter: 20）`），校验统一补 `chapter < 1` 拒绝。
+
 ## v1.15.15 (2026-12-21)
 
 - 修复：**写章主链路的四处闭环断链**（`lib/briefing.js`、`lib/quality-debt.js`、`lib/hard-debt-gate.js`、`lib/chapter-commit.js`、`lib/gate.js`、`lib/tools/writing-tools.js`、`lib/tools/project-tool.js`、`lib/tools/outline-tool.js`、`lib/reader-promises.js`）——① 「需重规划」档（major）质量债此前既不拦、也不进任何上下文，模型写下一章时看不见上一章欠的结构账，这档债实际停在 novel.json 里没人看：现在与 hard 档同构进写前简报 warnings 位（不拦但必须看见），级别筛选收口到 `pendingDebts`（hard 闸复用同一份遍历）；② 驳回文案一律写「确要强行写入用 force:true」，但模型工具面没有 force 入参（放行硬门禁是作者主权动作，走面板/REST），模型照着提示只会撞参数校验：文案按通道分岔（`forceHint`），模型面改指作者面板的放行口（`lib/content-gate.js` 的死亡复活/截断两条 blocking 文案同批改为通道中性措辞，不再把 force:true 写给模型）；③ 手工写承诺书会把结构化承诺清单清空，而兑现复核依赖清单、唯一能重建清单的 `promise_template` 又会覆盖手工承诺书本身，两条承诺书路径互斥：清单改为承诺书 Markdown 的投影（从「## 读者承诺清单」段派生，缺则从「## 可核验条款」段兜底），手工承诺书不再清空、复核不再被挡死；④ 承诺书与全书大纲/逐章细纲的 live 文件此前用 `writeText(...,'auto')` 落盘（stat 完立刻写，守卫窗口毫秒级），读-改-写窗口内的并发改动会被静默覆盖：改走读时版本守卫（`readTextWithVersion` + `writeTextAtVersion`，冲突响亮失败）。
