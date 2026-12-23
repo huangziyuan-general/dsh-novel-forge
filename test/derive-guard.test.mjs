@@ -36,6 +36,14 @@ test('★ derivedWriteDenial：宿主写工具命中书数据面即拒', () => {
         'cd 某书/大纲/细纲 && touch 第13章.md',
         'sort -o 某书/大纲/细纲/第16章.md 输入.txt', // sort -o 写文件，不能当只读放行
         'sed --in-place s/a/b/ 某书/正文/第1章.md',
+        // 命令替换 / for 循环里夹带写操作（新增语法支持不能变成后门）
+        'f=$(rm -f 某书/novel.json); echo "$f"',
+        'f=$(cat 某书/novel.json | tee 某书/x.json)',
+        'f=`rm -f 某书/novel.json`',
+        'for n in 1 2; do rm -f 某书/正文/第$n章.md; done',
+        'for n in 1; do sed -i s/a/b/ 某书/正文/第1章.md; done',
+        'PATH=/tmp && cat 某书/novel.json',
+        'echo $(cat 某书/novel.json', // 括号不闭合：判不出边界 → 拒（fail-closed）
     ]) {
         const d = derivedWriteDenial({ name: 'bash', arguments: { command: target } });
         assert.ok(d !== undefined && typeof d.reason === 'string', `必须拒：${target}`);
@@ -65,6 +73,13 @@ test('★ derivedWriteDenial：不命中书数据面放行（宁漏勿误拒）'
         'grep -E "第|章" 某书/正文/第1章.md',
         'cat 某书/账本/facts.json || true',
         'grep -rl "a|b" 某书/大纲/细纲',
+        // 真实误拦（2026-12-23）：命令替换 `f=$(ls | grep | head)` 与 for 循环被拆段后首 token 不白
+        'cd "某书/正文/" && ls -t | grep "第4章" | head -3 && f=$(ls -t | grep "第4章" | head -1) && sed -n \'40,110p\' "$f"',
+        'cd "某书/正文/" && for n in 11 12 13 14 15 16; do f=$(ls -t | grep "^第${n}章" | head -1); echo "== $f"; grep -n "结算\\|叮\\|子时" "$f" | head -12; done',
+        'f=$(cat 某书/novel.json | jq -r .title); echo "$f"',
+        'f=`ls 某书/正文`; echo "$f"',
+        'f="某书/正文/第1章.md" && sed -n \'1,20p\' "$f"',
+        'echo $((1 + 2)); cat 某书/novel.json',
     ]) {
         assert.equal(
             derivedWriteDenial({ name: 'bash', arguments: { command: target } }),
