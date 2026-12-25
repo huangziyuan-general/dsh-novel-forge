@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
-    openIndex, chunkChapter, upsertChunks, searchChunks, indexStats,
+    openIndex, chunkChapter, upsertChunks, searchChunks, searchChunksSubstring, indexStats,
     CORPUS_PROJECT, CORPUS_REFERENCE,
 } from '../lib/retrieval.js';
 
@@ -114,6 +114,29 @@ test('老库（无 corpus 列）能自动补列并继续用（索引是派生物
         assert.equal(row.tags, '旧标签', '★ 补列不能丢已打的语义标签');
         const hits = searchChunks(opened.db, '旧正文', { corpora: [CORPUS_PROJECT] });
         assert.ok(hits.length > 0, '补列后旧块照常可检索');
+    } finally {
+        opened.db.close();
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('★ 单字/无二元组子串检索同样受语料闸门约束，命中带 corpus 字段', async () => {
+    const { dir, path } = tmpDb();
+    const opened = await openIndex(path);
+    assert.ok(opened.ok);
+    try {
+        upsertChunks(opened.db, chunkChapter('本书正文里有一个灯字', { chapter: 1, corpus: CORPUS_PROJECT }));
+        upsertChunks(opened.db, chunkChapter('外部素材里也有一个灯字', { chapter: 99, corpus: CORPUS_REFERENCE }));
+        const onlyProject = searchChunksSubstring(opened.db, '灯', { corpora: [CORPUS_PROJECT] });
+        assert.equal(onlyProject.length, 1, 'project 白名单下只许命中本书正文');
+        assert.equal(onlyProject[0].corpus, CORPUS_PROJECT);
+        assert.equal(onlyProject[0].chapter, 1);
+        const onlyRef = searchChunksSubstring(opened.db, '灯', { corpora: [CORPUS_REFERENCE] });
+        assert.equal(onlyRef.length, 1, 'reference 白名单下只许命中外部素材（其章号不在本书章节集合里也要能出）');
+        assert.equal(onlyRef[0].corpus, CORPUS_REFERENCE);
+        // 未打标块不得吐 tags:null——工具出口 schema 里 tags 是可选 string，null 会让真宿主
+        // 判 INVALID_TOOL_OUTPUT 整次拒收（真机验证抓到的单字子串检索路径回归）。
+        assert.equal('tags' in onlyRef[0], false, '未打标块不应带 tags 键');
     } finally {
         opened.db.close();
         rmSync(dir, { recursive: true, force: true });

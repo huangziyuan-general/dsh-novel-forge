@@ -13,7 +13,7 @@ description: Use when the user asks to write, create, outline, or continue a nov
 
 三条只在技能里说的执行口径：
 
-1. **证据要么照抄、要么别传**：`facts_evidence` 的正文原句必须**逐字**出现在本次提交的正文里（忽略空白差异），找不到就整章拒收——凭印象转述等于自拒。
+1. **证据要么照抄、要么别传**：`facts_evidence` 每行是 **「实体|键|正文原句」三段**——实体与键必须和同批 `facts_updates` 的某一行一致（中间的键不能省），正文原句必须**逐字**出现在本次提交的正文里（忽略空白差异），找不到就整章拒收——凭印象转述等于自拒。
 2. **回溯只用工具**：引用「第 N 章时」的状态用 `novel_ledger status_at`，查某值哪章改的用 `timeline`，找前文段落用 `novel_search query`。**不要 dump `novel.json`/`facts.json`，也不对全书做「深度探索」**——原始 JSON 没有叙事结构，塞进上下文只会挤爆本回合预算，越挖越深还拼不出剧情线。
 3. **字数以简报为准**：本书自定义 > 投放平台 > 插件默认，动笔前看 `novel_briefing` 的「本章字数目标」段，别拿工具描述里的默认数或上一本书的区间硬套。
 

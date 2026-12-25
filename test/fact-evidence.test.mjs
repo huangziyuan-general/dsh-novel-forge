@@ -35,6 +35,23 @@ test('parseFactEvidence：基本解析 / 空入参 / 格式错误 / 证据里的
     assert.throws(() => parseFactEvidence(42), /必须是多行文本/);
 });
 
+test('parseFactEvidence：漏「键」报错带行号并按同批 facts_updates 列出应写键', () => {
+    const updates = parseFactLines('林一|持有|骨哨\n林一|认知|认血哨\n林二|战况|收口');
+    assert.throws(
+        () => parseFactEvidence('林一|他把骨哨翻过来。', { updates }),
+        (e) => /第 1 行格式错误（需要 实体\|键\|正文原句）/.test(e.message)
+            && /「林一」在本批 facts_updates 里的键是：持有、认知/.test(e.message),
+    );
+    assert.throws(
+        () => parseFactEvidence('林一|持有|第一句\n路人甲|某句话', { updates }),
+        /第 2 行格式错误.*「路人甲」不在本批 facts_updates 里/,
+    );
+    assert.throws(
+        () => parseFactEvidence('林一|原句', { updates: [] }),
+        /本批没有提供 facts_updates/,
+    );
+});
+
 test('validateFactEvidence：证据在正文（忽略空白差异）→ 通过', () => {
     const updates = parseFactLines('主角|境界|筑基三层');
     const evidences = parseFactEvidence('主角|境界|境界在一线之间从筑基二层滑入了筑基三层。');

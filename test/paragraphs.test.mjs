@@ -27,8 +27,10 @@ test('splitParagraphs: 标题行剔除——Markdown 标题与 30 字以内的�
     assert.equal(isHeadingLine('第7章 夜雨'), true);
     assert.equal(isHeadingLine('第十八章 夜里来的人'), true);
     assert.equal(isHeadingLine('## 卷一'), true);
-    // 正文里以「第一章」起头的长段落不是标题（与 noai 旧口径一致：30 字以内才算）
-    assert.equal(isHeadingLine('第一章的故事从他离家那一年讲起，那天下着很大的雨。'), true, '30 字以内仍按标题剔除');
+    // 30 字以内的「第N章」行仍按标题剔除——但**不含句号/分号**才算了；
+    // 「第二章的事他记得很清楚。」是叙述句不是标题（句号判据，标题剔除不再少算段落）。
+    assert.equal(isHeadingLine('第一章 出发前夜'), true, '无句读的短「第N章」行仍是标题');
+    assert.equal(isHeadingLine('第一章的故事从他离家那一年讲起，那天下着很大的雨。'), false, '含句号的叙述句不是标题（哪怕 30 字以内）');
     const longPara = '第一章的故事从他离家那一年讲起，那天下着很大的雨，村口的石桥被水漫过，一直漫到坡上。';
     assert.equal(isHeadingLine(longPara), false, '超过 30 字的正文段不是标题');
     assert.equal(splitParagraphs(longPara).length, 1);

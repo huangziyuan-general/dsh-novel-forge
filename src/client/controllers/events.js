@@ -64,6 +64,31 @@ export function createEventsController(ctx) {
 		switch (action) {
 			case 'reload-proposals': state.proposalsError = null; await ctx.loadProposals(state.selected); break;
 			case 'refresh-dashboard': await ctx.loadDashboard(state.selected); break;
+			case 'settle-debt': {
+				// 已核对，结清（作者主权动作）：hard 债只能在这里/REST 结清，模型工具面 settle
+				// 遇 hard 拒（lib/debt-settle.js）。控制器拿不到参数要报错，不许静默。
+				const chapter = Number(target.dataset.id);
+				if (!Number.isInteger(chapter) || chapter < 1) {
+					state.error = '结清按钮缺章号（data-id 没送达）——面板契约 bug，请附 console 的 [novel-forge] 日志反馈';
+					notify(); break;
+				}
+				if (!state.selected) break;
+				state.settling = { ...(state.settling ?? {}), [chapter]: true }; notify();
+				try {
+					const value = await apiFetch(`/projects/${encodeURIComponent(state.selected)}/quality/settle`, {
+						method: 'POST', body: JSON.stringify({ chapter }),
+					});
+					state.notice = value?.count > 0
+						? `第 ${chapter} 章的 ${value.count} 笔债已结清。`
+						: `第 ${chapter} 章没有未结的债（可能已被并发结清）。`;
+					await ctx.loadDashboard(state.selected);
+				} catch (error) {
+					state.error = `结清失败：${error.message}`;
+				} finally {
+					state.settling = { ...(state.settling ?? {}), [chapter]: false }; notify();
+				}
+				break;
+			}
 			case 'refresh-projects': await ctx.refreshProjects(); break;
 			case 'toggle-scope':
 				if (!state.sessionId) break; // 无会话标识时本来就是全量，无可切换

@@ -92,6 +92,55 @@ test('★ derivedWriteDenial：不命中书数据面放行（宁漏勿误拒）'
     assert.equal(derivedWriteDenial({ name: 'read', arguments: { file_path: '某书/novel.json' } }), undefined, '非宿主写工具（read）不在判定面 → 放行');
 });
 
+test('★ derivedWriteDenial：只读脚本运行（python -c / node -e / heredoc）不误拒', () => {
+    for (const target of [
+        'cd "某书"; python3 -c "import json; print(json.load(open(\'设定/场景契约.json\'))[\'1\'])"',
+        'cd "某书" && node -e "const d=require(\'./设定/场景契约.json\'); console.log(JSON.stringify(d))" 2>&1 | head -80',
+        "cd 某书 && python3 - <<'PY'\nimport json\nd=json.load(open('账本/伏笔.json'))\nprint(d)\nPY",
+        'python3 - <<\'EOF\'\nimport json\np="某书/设定/世界书.json"\nd=json.load(open(p))\nprint(len(d))\nEOF',
+        'node -e "console.log(1)" | head -3',
+        // 2026-12-25 线上真实误拦：只读 bash 命令链里混 python heredoc
+        'cd "/home/user/novels/某书/人物" && ls -1 && echo \'--- voice\' && python3 - <<\'EOF\'\nimport json\nd=json.load(open(\'../设定/语言基因.json\'))\nprint(json.dumps(d, ensure_ascii=False)[:2500])\nEOF',
+        'cd 某书 && ls -1 && cat 正文/第1章.md | head -20 && node -e "const d=require(\'./设定/语言基因.json\'); console.log(Object.keys(d))"',
+        'cat 某书/设定/语言基因.json | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)))" | head -5',
+    ]) {
+        assert.equal(
+            derivedWriteDenial({ name: 'bash', arguments: { command: target } }),
+            undefined,
+            `只读脚本必须放行：${target}`,
+        );
+    }
+    // 同一通道里夹带写操作仍必须拒（脚本运行能力不是后门）
+    for (const target of [
+        'cd 某书 && python3 -c "open(\'账本/facts.json\',\'w\').write(\'{}\')"',
+        'node -e "const fs=require(\'fs\'); fs.writeFileSync(\'某书/novel.json\', \'{}\')"',
+        "python3 - <<'PY'\nopen('账本/伏笔.json','w').write('[]')\nPY",
+        'python3 -c "import os; os.remove(\'某书/novel.json\')"',
+        "node -e \"require('fs').rmSync('某书/.novel/audit.jsonl', {recursive: true})\"",
+        // 命令链里的 heredoc 写仍拒
+        "cd 某书 && ls -1 && python3 - <<'EOF'\nimport json\nd=json.load(open('账本/伏笔.json'))\njson.dump(d, open('账本/伏笔.json','w'))\nEOF",
+        'cd 某书/人物/ && python3 script.py',
+        'cd 某书/人物/ && ls -1 && node write.js',
+    ]) {
+        const d = derivedWriteDenial({ name: 'bash', arguments: { command: target } });
+        assert.ok(d !== undefined, `脚本写必须拒：${target}`);
+    }
+});
+
+test('★ derivedWriteDenial：apply_patch 只看补丁头路径，不按整段正文误拒', () => {
+    const ok = '*** Begin Patch\n*** Update File: lib/note.js\n@@\n-待改\n+说明：读取 账本/facts.json 与 设定/故事承诺书.md 要走 novel_* 工具\n*** End Patch';
+    assert.equal(derivedWriteDenial({ name: 'apply_patch', arguments: { input: ok } }), undefined, '正文提到书数据面 ≠ 写书数据面');
+    const bad = '*** Begin Patch\n*** Update File: 某书/账本/facts.json\n@@\n-a\n+b\n*** End Patch';
+    assert.ok(derivedWriteDenial({ name: 'apply_patch', arguments: { input: bad } }) !== undefined, '补丁头命中书数据面必须拒');
+    const bad2 = '*** Begin Patch\n*** Update File: lib/ok.js\n@@\n-a\n+b\n*** Move to: 某书/正文/第1章.md\n*** End Patch';
+    assert.ok(derivedWriteDenial({ name: 'apply_patch', arguments: { input: bad2 } }) !== undefined, 'Move to 命中书数据面必须拒');
+});
+
+test('★ derivedWriteDenial：Windows 反斜杠路径同样命中书数据面', () => {
+    const d = derivedWriteDenial({ name: 'write', arguments: { file_path: 'D:\\\\books\\\\某书\\\\账本\\\\facts.json', content: '[]' } });
+    assert.ok(d !== undefined, '反斜杠路径必须命中');
+});
+
 test('DERIVE_HINTS 与 store.js 数据面同源（提示词清单漂移即误放/误拦）', () => {
     // 由 store.pathsFor 派生：.novel/ 账本/ + 书稿 正文/大纲/人物/设定/ + 承诺书 + novel.json + facts.json + 伏笔.json（cd 进目录后相对写也拦到）
     const got = new Set(DERIVE_HINTS);
@@ -112,5 +161,157 @@ test('★ 接线层：apply 经 ctx.effect 把 guard 真登记进宿主 tools �
         assert.equal(typeof p.ctx.tools.guard(guard), 'function');
     } finally {
         p.cleanup();
+    }
+});
+
+test('★ 2026-12-25 全量审计回归：目录提示紧贴命令分隔符 / 引号内重定向字符 / pwsh 别名', () => {
+    // 目录提示后紧跟分隔符（&& ; |）没有空白：旧后边界类漏拦
+    for (const target of [
+        'cd 某书/人物&&rm 第1章.md',
+        'cd 某书/人物;rm 第1章.md',
+        'cd 某书/人物&&echo x > out',
+        'cd 某书/人物|tee out',
+        'cd 某书/设定&&mv 世界书.json /tmp/x',
+        'rm -rf 某书/正文/*',
+    ]) {
+        assert.ok(derivedWriteDenial({ name: 'bash', arguments: { command: target } }) !== undefined, `必须拒：${target}`);
+    }
+    // 引号里的 > / -> 是检索词，不是重定向（旧全局重定向检查误拒）
+    for (const target of [
+        'grep -n "->" 某书/正文/第1章.md',
+        "grep -n 'a > b' 某书/正文/第1章.md",
+        'rg -- "=>" 某书/设定',
+        'cd 某书/人物&&ls -1',
+        'cd 某书/人物;ls',
+    ]) {
+        assert.equal(derivedWriteDenial({ name: 'bash', arguments: { command: target } }), undefined, `必须放行：${target}`);
+    }
+    // PowerShell 短别名 rm/cp/mv 与 .NET 写 API
+    for (const target of [
+        'rm 某书/novel.json',
+        'cp a 某书/novel.json',
+        'mv a 某书/正文/第1章.md',
+        "[System.IO.File]::WriteAllText('某书/novel.json', '{}')",
+        'Set-Content -Path 某书/novel.json -Value x',
+    ]) {
+        assert.ok(derivedWriteDenial({ name: 'pwsh', arguments: { command: target } }) !== undefined, `pwsh 必须拒：${target}`);
+    }
+    for (const target of [
+        'Get-Content 某书/novel.json',
+        "Get-Content '某书/novel.json' | ConvertFrom-Json",
+        'Select-String -Pattern x 某书/novel.json',
+    ]) {
+        assert.equal(derivedWriteDenial({ name: 'pwsh', arguments: { command: target } }), undefined, `pwsh 只读必须放行：${target}`);
+    }
+});
+
+test('★ 2026-12-25 全量审计回归：sed/awk 脚本写能力精确识别（不误拒替换文本，不漏拦 w/e/system/重定向）', () => {
+    for (const target of [
+        "sed -n '/foo/w out' 某书/正文/第1章.md",
+        "sed 's/a/b/w out' 某书/正文/第1章.md",
+        "sed 's/a/b/e' 某书/正文/第1章.md",
+        "sed '1e rm x' 某书/正文/第1章.md",
+        'sed -f script.sed 某书/正文/第1章.md',
+        'sed --file=script.sed 某书/正文/第1章.md',
+        'awk -f prog.awk 某书/正文/第1章.md',
+        `awk 'BEGIN{print "x" > "out"}' 某书/正文/第1章.md`,
+        `awk '{print $1 | "sh"}' 某书/正文/第1章.md`,
+        `awk '{system("rm x")}' 某书/正文/第1章.md`,
+        `awk -e '{print $1 > "out"}' 某书/正文/第1章.md`,
+    ]) {
+        assert.ok(derivedWriteDenial({ name: 'bash', arguments: { command: target } }) !== undefined, `必须拒：${target}`);
+    }
+    for (const target of [
+        "sed -n '1,20p' 某书/正文/第1章.md",
+        "sed 's/a/w b/' 某书/正文/第1章.md",
+        "sed -n 's/foo/bar/p' 某书/正文/第1章.md",
+        "sed -E 's/甲/乙/g' 某书/正文/第1章.md",
+        "awk -F: '{print $1}' 某书/正文/第1章.md",
+        `awk '{if ($1 > 5) print $1}' 某书/正文/第1章.md`,
+        `awk 'BEGIN{print (1 > 0 ? "a" : "b")}' 某书/正文/第1章.md`,
+    ]) {
+        assert.equal(derivedWriteDenial({ name: 'bash', arguments: { command: target } }), undefined, `必须放行：${target}`);
+    }
+});
+
+test('★ 2026-12-25 全量审计回归：uniq 输出文件 / sort -o / find -delete 与命令链分隔符', () => {
+    for (const target of [
+        'uniq 某书/正文/a.txt 某书/正文/out.txt',
+        'uniq -c 某书/正文/a.txt 某书/正文/out.txt',
+        'sort --output 某书/正文/out.txt 某书/正文/第1章.md',
+        "find 某书/正文 -name '*.md' -delete",
+        "find 某书/正文 -name '*.md' -exec rm {} ;",
+        'ls 某书 & rm 某书/novel.json',
+        'cat <(rm 某书/novel.json)',
+        'python3 -c "$(rm 某书/novel.json)"',
+        'cd 某书 && LC_ALL=C sort -o 正文/out.txt 正文/第1章.md',
+    ]) {
+        assert.ok(derivedWriteDenial({ name: 'bash', arguments: { command: target } }) !== undefined, `必须拒：${target}`);
+    }
+    for (const target of [
+        'cat 某书/正文/第1章.md | uniq',
+        'uniq -c 某书/正文/第1章.md',
+        "find 某书/正文 -name '*.md' -print",
+        'diff <(cat 某书/正文/第1章.md) <(cat 某书/正文/第2章.md)',
+        'cat 某书/正文/第1章.md &',
+        'LC_ALL=C grep -n "甲" 某书/正文/第1章.md',
+        'FOO=bar python3 -c "print(1)"',
+    ]) {
+        assert.equal(derivedWriteDenial({ name: 'bash', arguments: { command: target } }), undefined, `必须放行：${target}`);
+    }
+});
+
+test('★ 2026-12-25 全量审计回归：heredoc / env 前缀 / node -p / python -m json.tool', () => {
+    for (const target of [
+        "python3 - <<'PY'\nopen('某书/novel.json','w').write('{}')\nPY",
+        "cat 某书/novel.json <<EOF\n$(rm 某书/novel.json)\nEOF",
+        "cat 某书/正文/第1章.md <<EOF\n$(echo x > 某书/novel.json)\nEOF",
+        "cd 某书 && node -e \"require('fs').writeFileSync('novel.json', '{}')\"",
+        'cd 某书 && python3 -m json.tool --outfile novel.json novel.json',
+        'cd 某书 && python3 -m json.tool --outfile=novel.json novel.json',
+    ]) {
+        assert.ok(derivedWriteDenial({ name: 'bash', arguments: { command: target } }) !== undefined, `必须拒：${target}`);
+    }
+    for (const target of [
+        "cd 某书 && cat <<'EOF' | head -3\nhello\nEOF",
+        "cat 某书/正文/第1章.md <<'EOF'\n$(rm 某书/正文/第1章.md)\nEOF",
+        "python3 - <<EOF\nimport json\nprint(json.load(open('某书/novel.json')))\nEOF",
+        'cd 某书 && python3 -m json.tool novel.json',
+        'cat 某书/novel.json | python3 -m json.tool',
+        "cd 某书 && node -p \"Object.keys(require('./novel.json'))\"",
+        'cd 某书 && node --input-type=module -e "console.log(1)"',
+    ]) {
+        assert.equal(derivedWriteDenial({ name: 'bash', arguments: { command: target } }), undefined, `必须放行：${target}`);
+    }
+});
+
+test('★ 2026-12-25 全量审计回归（二）：uniq 引号输出 / sed·awk 多程序段 / sort·rg·less 隐式写', () => {
+    for (const target of [
+        'uniq 某书/正文/a.txt "某书/正文/out.txt"',
+        "uniq -c 某书/正文/a.txt '某书/正文/out.txt'",
+        "sed 's/a/b/' -e 'w out' 某书/正文/第1章.md",
+        "sed -e 'p' -e 's/a/b/w out' 某书/正文/第1章.md",
+        "awk -e 'BEGIN{}' -e 'BEGIN{system(\"rm x\")}' 某书/正文/第1章.md",
+        "awk -e 'BEGIN{}' --source 'BEGIN{print \"x\" > \"out\"}' 某书/正文/第1章.md",
+        "awk '@load \"x.so\" {print}' 某书/正文/第1章.md",
+        'sort --compress-program=sh 某书/正文/第1章.md',
+        'sort -T 某书/正文 某书/正文/第1章.md',
+        "rg --pre 'rm x' 某书/正文",
+        'less -o 某书/正文/log 某书/正文/第1章.md',
+        "less '+!rm x' 某书/正文/第1章.md",
+        "node -e \"require('fs').writeSync(1,'x')\" 某书/正文/第1章.md",
+        "cd 某书/正文 && python3 -c \"import os; os.symlink('a','b')\"",
+    ]) {
+        assert.ok(derivedWriteDenial({ name: 'bash', arguments: { command: target } }) !== undefined, `必须拒：${target}`);
+    }
+    for (const target of [
+        "sed -e 'p' -e 's/a/b/' 某书/正文/第1章.md",
+        "awk -e 'BEGIN{print 1}' -e 'BEGIN{print 2}' 某书/正文/第1章.md",
+        'rg --heading "甲" 某书/正文/第1章.md',
+        'less 某书/正文/第1章.md',
+        "less +G 某书/正文/第1章.md",
+        "node -e \"console.log(require('fs').readFileSync('某书/novel.json','utf8').replace('a','b'))\"",
+    ]) {
+        assert.equal(derivedWriteDenial({ name: 'bash', arguments: { command: target } }), undefined, `必须放行：${target}`);
     }
 });

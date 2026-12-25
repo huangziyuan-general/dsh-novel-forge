@@ -13,6 +13,8 @@ import assert from 'node:assert/strict';
 import {
     planRollback, rollbackBrief, rollbackJournalRow, verifySnapshotIntegrity,
     cancelRollbackGuard, rollbackJournalOf, progressOf, fnvHash,
+    unarchiveChapter, markRowsArchivedAbove, unmarkRowsArchived,
+    markForeshadowsArchivedAbove, unmarkForeshadows,
 } from '../lib/rollback-tx.js';
 import { bootPlugin } from './helpers/plugin.mjs';
 
@@ -229,4 +231,108 @@ test('★ cancel 保留回退之后的非章改动（不再整份快照回写）
     } finally {
         await cleanup();
     }
+});
+
+// ── H1 收口：回退后续写闭环（进度前移 / 旧线行让位 / 撤销守卫）────────────────
+test('★ 纯逻辑：progressOf 以归档集为准，重写移出归档后进度跟着前移', () => {
+    const novel = { chapters: {}, archivedChapters: [41, 42, 43], rollbackPoint: 40 };
+    for (let n = 1; n <= 60; n += 1) novel.chapters[String(n)] = { title: `第${n}章` };
+    assert.equal(progressOf(novel), 40, '旧口径病：归档章永远留在索引里，rollbackPoint < max 恒真 → 永久卡死');
+    unarchiveChapter(novel, 41);
+    assert.equal(progressOf(novel), 41, '重写 41 → 有效进度 41');
+    unarchiveChapter(novel, 42);
+    assert.equal(progressOf(novel), 42);
+    unarchiveChapter(novel, 43);
+    assert.equal(progressOf(novel), 60, '归档集清空 → 回退点一并撤掉，进度=全部章');
+    assert.equal(novel.rollbackPoint, undefined, 'rollbackPoint 已删');
+    assert.equal(unarchiveChapter(novel, 99), false, '未归档章不动');
+});
+
+test('★ 纯逻辑：旧线行打标/摘标 + 伏笔回收作废还原', () => {
+    const rows = [
+        { entity: '甲', key: '境界', value: '筑基', chapter: 41 },
+        { entity: '乙', key: '位置', value: '北荒', chapter: 43 },
+    ];
+    const { rows: marked, tagged } = markRowsArchivedAbove(rows, 40, 'rb_x1');
+    assert.equal(tagged, 2);
+    assert.ok(marked.every((r) => r.archived === 'rb_x1'), '行盖上事务 id');
+    const back = unmarkRowsArchived(marked, 'rb_other');
+    assert.equal(back.changed, 0, '换事务 id 摘标不误伤（嵌套回退各管各的）');
+    const back2 = unmarkRowsArchived(marked, 'rb_x1');
+    assert.equal(back2.changed, 2);
+    assert.ok(back2.rows.every((r) => r.archived === undefined), '标记已摘');
+
+    const fo = markForeshadowsArchivedAbove([
+        { id: 'F1', setup: '玉佩', chapter: 45, plan: 60, payoffChapter: null },
+        { id: 'F2', setup: '铜铃', chapter: 35, plan: 50, payoffChapter: 48 },
+    ], 40, 'rb_x1');
+    assert.equal(fo.tagged, 1, '埋设在旧线 → 整行归档');
+    assert.equal(fo.unpayoffed, 1, '埋设在线、回收在旧线 → 回收作废');
+    assert.equal(fo.rows[1].payoffChapter, null);
+    assert.equal(fo.rows[1].payoffArchived, 48, '旧回收章号留痕（cancel 还原用）');
+    const foBack = unmarkForeshadows(fo.rows, 'rb_x1');
+    assert.equal(foBack.rows[1].payoffChapter, 48, 'cancel 还原旧回收');
+    assert.ok(foBack.rows[1].payoffArchived === undefined);
+});
+
+test('★ 工具面：回退后新线重写同章不再撞账本冲突，旧线行不进当前值；有新线账时 cancel 被拦', async () => {
+    const p = await bootPlugin({});
+    const { tool, exec, cleanup, readJson } = p;
+    try {
+        const B = '回退续写书';
+        await makeBook(p, exec, B);
+        // 回退到第 1 章：第 2、3 章的账本行打旧线标
+        await tool('novel_project').execute({ action: 'rollback', book: B, to: 1, execute: true }, exec);
+        const facts = readJson(`${B}/账本/facts.json`);
+        const oldRows = facts.filter((f) => f.chapter === 2 || f.chapter === 3);
+        assert.ok(oldRows.length >= 2 && oldRows.every((f) => typeof f.archived === 'string' && f.archived !== ''), '旧线行已按事务 id 打标（行保留不删）');
+        assert.ok(facts.filter((f) => f.chapter === 1).every((f) => f.archived === undefined), '第 1 章的行不打标');
+
+        // 同章改值：旧实现会撞「同一章内改值被拒绝」（旧线第 2 章的行挡着新线第 2 章）——
+        // 打标后旧线行不参与当前值竞逐，新线可以自由改写。
+        const upd = await tool('novel_ledger').execute({
+            action: 'update', book: B, chapter: 2,
+            updates: '测试角色|状态|新线第2章重伤',
+        }, exec);
+        assert.equal(upd.addedCount, 1, '新线同章落账成功（旧线行已让位）');
+        const q = await tool('novel_ledger').execute({ action: 'query', book: B, entity: '测试角色', key: '状态' }, exec);
+        const current = q.facts.at(-1);
+        assert.equal(current.value, '新线第2章重伤', '当前值取新线行，不是旧线的「第2章活着」');
+
+        // 有新线账（chapter > to 且未打标）→ cancel 被新线账守卫拦下（旧线复活会与新线账纠缠）
+        await assert.rejects(
+            () => tool('novel_project').execute({ action: 'rollback_cancel', book: B }, exec),
+            /新线账/,
+            '回退后写了带账的章 → 撤销归档被拦（fail-loud）',
+        );
+        // 干净书（回退后没写账）→ cancel 照常放行，旧线行摘标复活
+        const p2 = await bootPlugin({});
+        try {
+            const { tool: tool2, exec: exec2, readJson: readJson2 } = p2;
+            const B2 = '回退干净书';
+            await makeBook(p2, exec2, B2);
+            await tool2('novel_project').execute({ action: 'rollback', book: B2, to: 1, execute: true }, exec2);
+            const canceled = await tool2('novel_project').execute({ action: 'rollback_cancel', book: B2 }, exec2);
+            assert.equal(canceled.canceled, true);
+            const facts2 = readJson2(`${B2}/账本/facts.json`);
+            assert.ok(facts2.filter((f) => f.chapter >= 2).every((f) => f.archived === undefined), '摘标后旧线行复活为现行线');
+        } finally { await p2.cleanup(); }
+    } finally {
+        await cleanup();
+    }
+});
+
+test('★ 纯逻辑：unmarkForeshadows 只还原本次事务作废的回收（嵌套回退不复活更早作废的回收）', () => {
+    const fo = markForeshadowsArchivedAbove([
+        { id: 'F1', setup: '铜铃', chapter: 35, plan: 50, payoffChapter: 48 },
+    ], 40, 'rb_A');
+    assert.equal(fo.unpayoffed, 1);
+    assert.equal(fo.rows[0].payoffArchivedBy, 'rb_A', '作废回收记下事务 id');
+    const other = unmarkForeshadows(fo.rows, 'rb_B');
+    assert.equal(other.changed, 0, '别的回退事务 id 摘标不还原');
+    assert.equal(other.rows[0].payoffChapter, null, '仍保持作废态');
+    const back = unmarkForeshadows(fo.rows, 'rb_A');
+    assert.equal(back.changed, 1);
+    assert.equal(back.rows[0].payoffChapter, 48, '本事务撤销才还原旧回收');
+    assert.equal(back.rows[0].payoffArchivedBy, undefined, '事务 id 痕迹一并清掉');
 });

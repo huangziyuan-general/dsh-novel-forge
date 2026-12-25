@@ -91,6 +91,7 @@ const ROUTES = [
     { name: 'POST .../:id/phase（闸门收紧C 人通道②）', method: 'POST', url: `${PREFIX}/projects/护栏本/phase` },
     { name: 'POST .../:id/promise/template（闸门收紧C 人通道③）', method: 'POST', url: `${PREFIX}/projects/护栏本/promise/template` },
     { name: 'POST .../:id/foreshadows/:fid/payoff（闸门收紧C 人通道④）', method: 'POST', url: `${PREFIX}/projects/护栏本/foreshadows/F1/payoff` },
+    { name: 'POST .../:id/quality/settle（硬债结清人通道，H3 收口）', method: 'POST', url: `${PREFIX}/projects/护栏本/quality/settle` },
     { name: 'GET /worldbook/:bookId', method: 'GET', url: `${PREFIX}/worldbook/护栏本` },
     { name: 'POST /worldbook/:bookId', method: 'POST', url: `${PREFIX}/worldbook/护栏本` },
     { name: 'PUT /worldbook/:bookId/:entryId', method: 'PUT', url: `${PREFIX}/worldbook/护栏本/1` },
@@ -1386,6 +1387,36 @@ test('★ R4c 内容门禁对面板同样生效：占位符 409，显式 force �
     const save = rows.filter((r) => r.action === 'rest/chapter_save').at(-1);
     assert.equal(save.forced, true);
     assert.deepEqual(save.blocked, ['placeholder']);
+});
+
+test('★ R9 硬债结清人通道：REST settle 清 hard 债（H3 收口——模型面 settle 拒 hard）', async () => {
+    await createBook('结清书');
+    // 直接摆一笔 hard 债（面板保存只能落 minor/major；hard 来自 force 放行历史，
+    // 与 writing-rules 用例同一来源，这里为聚焦 REST 形状直接注入）
+    const metaPath = path.join(root, '结清书', 'novel.json');
+    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    meta.quality = {
+        ...(meta.quality ?? {}),
+        debts: { 1: [{ level: 'hard', code: 'canon-lock-forced', message: 'force 放行：改了锁定的 canon', ts: '2026-12-24T00:00:00.000Z' }] },
+        settled: {},
+    };
+    fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+
+    // 形状闸：chapter 非正整数 → 400
+    const bad = await drive({ method: 'POST', url: `${PREFIX}/projects/结清书/quality/settle`, body: { chapter: 0 } });
+    assert.equal(bad.statusCode, 400, bad.body);
+
+    // 结清：200，账面清零，审计行 actor=user
+    const ok = await drive({ method: 'POST', url: `${PREFIX}/projects/结清书/quality/settle`, body: { chapter: 1 } });
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal(ok.json.value.chapter, 1);
+    assert.equal(ok.json.value.count, 1);
+    assert.equal(ok.json.value.view.byLevel.hard, 0, 'hard 债已清（人通道放行）');
+    const after = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    assert.deepEqual(after.quality.debts['1'], [], '结清 = 债移出账本');
+    assert.equal(after.quality.settled['1'][0].by, 'user', '结清记录归属作者（actor=user）');
+    const auditText = fs.readFileSync(path.join(root, '结清书', '.novel', 'audit.jsonl'), 'utf8');
+    assert.match(auditText, /quality\/settled.*"actor":"user"/, '审计行 actor=user（结清是作者动作）');
 });
 
 test('★ R4d 面板保存落质量债：欠债照记，重写干净后旧账清零（与写章链同源）', async () => {

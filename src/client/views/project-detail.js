@@ -279,6 +279,33 @@ export function ProjectDetailView({ state: s }) {
 								}, a.level === 'danger' ? '✗' : a.level === 'warn' ? '⚠' : a.level === 'ok' ? '✓' : '·'),
 								h('span', { style: { flex: '1 1 auto', fontSize: font.small, lineHeight: 1.7 } }, a.text),
 							))),
+						// 质量债清单（novel.json.quality.debts 的面板落点）：硬债复核清单必须被作者
+						// 看见——模型工具面 settle 不结 hard 债（结清权收归作者），「已核对，结清」
+						// 是作者的主权动作（POST /projects/:id/quality/settle，actor='user'）。
+						(dash.debts?.chapters?.length ?? 0) > 0
+							? h('div', { style: { marginTop: space.sm, paddingTop: space.sm, borderTop: `1px solid ${color.border1}` } },
+								h('div', { style: { fontWeight: weight.semibold, fontSize: font.small, marginBottom: space.xs } },
+									`质量债 ${dash.debts.total} 笔（硬债 ${dash.debts.byLevel?.hard ?? 0} / 需重规划 ${dash.debts.byLevel?.major ?? 0} / 局部瑕疵 ${dash.debts.byLevel?.minor ?? 0}）`),
+								h('div', { style: stackStyle(space.xs) },
+									...dash.debts.chapters.map((c) => h('div', {
+										key: c.chapter,
+										style: { display: 'flex', gap: space.sm, alignItems: 'flex-start' },
+									},
+										h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
+											h('div', { style: { fontSize: font.small, fontWeight: weight.medium } },
+												`第 ${c.chapter} 章 · ${c.level === 'hard' ? '硬债（force 放行历史）' : c.level === 'major' ? '需重规划' : '局部瑕疵'}`),
+											...c.items.map((it, j) => h('div', {
+												key: j, style: { ...hintStyle, fontSize: font.caption, lineHeight: 1.6 },
+											}, `· ${it.message}`)),
+										),
+										Btn({
+											size: 'sm', variant: 'ghost', action: 'settle-debt', id: c.chapter,
+											disabled: Boolean(s.settling?.[c.chapter]),
+										}, s.settling?.[c.chapter] ? '结清中…' : '已核对，结清'),
+									))),
+								h('div', { style: { ...hintStyle, fontSize: font.caption, marginTop: space.xs, lineHeight: 1.6 } },
+									dash.debts.actionable))
+							: null,
 						h('div', { style: { ...hintStyle, fontSize: font.caption, marginTop: space.sm } },
 							`平台口径：${dash.platform?.charMin ?? '?'}–${dash.platform?.charMax ?? '?'} 字（${dash.charSourceLabel ?? '默认'}）`),
 						dash.ladders?.present && dash.ladders.flagged.length > 0
