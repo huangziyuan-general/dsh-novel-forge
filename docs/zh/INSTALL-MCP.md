@@ -111,6 +111,9 @@ stdio，零第三方依赖——宿主 peer 包缺席也能启动（输出校验
 | 变量 | 必填 | 取值 | 说明 |
 | --- | --- | --- | --- |
 | `NOVEL_FORGE_ROOT` | GUI 客户端必填 | 小说工作区根目录（绝对路径） | 一本小说 = 工作区里的一个目录。缺省为进程 cwd；GUI 客户端（Claude Desktop / Cursor）的 cwd 不可控——不设置会落到安装目录，找不到你的书。CLI 客户端（Claude Code / Codex）在项目目录下启动时 cwd 即项目，可省，但显式设置最稳。 |
+| `NOVEL_FORGE_READONLY` | 可选 | `1` = 只读 | 只读授权：读全开、写全拒（写正文/改账本/删文件/导出 fail-loud）。适合「让我查一下这本书」的客户端；检索索引在只读模式下不建不写。 |
+| `NOVEL_FORGE_REQUIRE_HUMAN_APPROVE` | 可选 | `1` = 开 | 细纲批准只剩人工——MCP 通道里的模型 `novel_outline approve` / 导入补批被拒。注意：MCP 通道没有面板，开启后批准**在本通道没有入口**（等价于「模型只读规划、人工在宿主侧批准」），要么去 DSH 宿主里批，要么别开。 |
+| `NOVEL_FORGE_REQUIRE_HUMAN_PROJECT` | 可选 | `1` = 开 | 项目面松动闸门锁死：阶段重置、phase 带 force（绕过入场条件）、承诺书覆盖、伏笔回收豁免证据校验——模型面全拒。与宿主内的 `requireHumanProject` 旋钮同语义（宿主内走 cordis.patch.yml，MCP 通道走这里）。 |
 
 ## 验证
 

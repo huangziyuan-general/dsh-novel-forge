@@ -110,7 +110,7 @@ test('★ 跨版本指纹记录不参与账本比对（老记录不许在新版�
     assert.deepEqual(cross.stale, ['outline'], '细纲真变了，跨版本也要报——护栏只管账本那一半');
 });
 
-test('★ 端到端：简报生成后改了细纲 → 写章落盘时必须报「简报已过期」', async () => {
+test('★ 端到端：简报生成后改了细纲 → 写章被拦（批准挂内容指纹）；重批后写章报「简报已过期」', async () => {
     const p = await bootPlugin({ config: { minChapterChars: 300, maxChapterChars: 5000 } });
     const { tool, exec, cleanup, root } = p;
     try {
@@ -123,9 +123,24 @@ test('★ 端到端：简报生成后改了细纲 → 写章落盘时必须报�
         assert.ok(brief.basis?.digest, '简报回执必须带 basis 指纹');
         assert.ok(p.exists('依据书/.novel/basis.json'), '服务端必须自己留一份记录（不靠模型自觉）');
 
-        // 简报之后，用户改了细纲
+        // 简报之后，用户改了细纲（面板直改文件——save_chapter 的批准清理管不到这里）
         fs.writeFileSync(path.join(root, '依据书/大纲/细纲/第1章.md'), OUTLINE + '\n补充：这一章多写一场。', 'utf8');
 
+        // H2 收口：批准挂**内容指纹**——细纲文件变了，旧批准不再放行。此前这里只给
+        // warning 照样落盘，正是「人批 A 纲、模型写 B 纲」的旁路（体检口径早已报过期，
+        // 但拦不住落盘）。
+        await assert.rejects(
+            () => tool('novel_write_chapter').execute({
+                book: '依据书', chapter: 1, title: '雨夜来客',
+                content: chapterOf(400), summary: '来客留鞋',
+                basis: brief.basis.digest,
+            }, exec),
+            /批准的是另一份细纲/,
+            '细纲内容与批准指纹不符 → 必须拒写（须重批）',
+        );
+
+        // 重新批准新纲 → 写章放行；但简报是照旧纲生成的，「简报已过期」必须显形。
+        await tool('novel_outline').execute({ action: 'approve', book: '依据书', chapter: 1 }, exec);
         const r = await tool('novel_write_chapter').execute({
             book: '依据书', chapter: 1, title: '雨夜来客',
             content: chapterOf(400), summary: '来客留鞋',
@@ -176,4 +191,36 @@ test('端到端：模型带来的指纹与当前状态对不上 → 明确告警
     } finally {
         cleanup();
     }
+});
+
+test('★ save_chapter 换纲即废批准：人批 A 后模型 save B，写章门禁要求重批（H2 写面）', async () => {
+    const p = await bootPlugin({ config: { minChapterChars: 300, maxChapterChars: 5000 } });
+    const { tool, exec, cleanup, readJson } = p;
+    try {
+        await tool('novel_project').execute({ action: 'init', book: '换纲书', title: '换纲书' }, exec);
+        await tool('novel_outline').execute({ action: 'save_chapter', book: '换纲书', chapter: 1, outline: OUTLINE }, exec);
+        await tool('novel_outline').execute({ action: 'approve', book: '换纲书', chapter: 1 }, exec);
+
+        // 模型 save_chapter 换成 B 纲——旧实现批准只挂章号，B 纲落盘后照样放行写章
+        const saved = await tool('novel_outline').execute({
+            action: 'save_chapter', book: '换纲书', chapter: 1,
+            outline: OUTLINE + '\n补充：多一场雨夜对峙。',
+        }, exec);
+        assert.match(saved.note, /原批准已撤销/, '回执点名批准已废');
+        const meta = readJson('换纲书/novel.json');
+        assert.notEqual(meta.approvals.outline['1'], true, '批准位已清');
+        assert.ok(typeof meta.approvals.outlinePrints['1'] === 'string', '指纹保留（熔断解除的「上次批准」基线靠它判「真的改了」）');
+
+        // 写章被拦（细纲未批准），且模型面无 force——旁路关死
+        await assert.rejects(
+            () => tool('novel_write_chapter').execute({ book: '换纲书', chapter: 1, title: '对峙', content: chapterOf(400), summary: '对峙' }, exec),
+            /细纲尚未批准/,
+            '换纲后旧批准不再放行',
+        );
+
+        // 原样重存（指纹相同）不清批准：approve → 原样 save → 批准位仍在
+        await tool('novel_outline').execute({ action: 'approve', book: '换纲书', chapter: 1 }, exec);
+        await tool('novel_outline').execute({ action: 'save_chapter', book: '换纲书', chapter: 1, outline: OUTLINE + '\n补充：多一场雨夜对峙。' }, exec);
+        assert.equal(readJson('换纲书/novel.json').approvals.outline['1'], true, '原样重存不动批准');
+    } finally { await cleanup(); }
 });

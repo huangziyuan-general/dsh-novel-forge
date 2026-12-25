@@ -15,6 +15,9 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
      warn + 面板可见），修复动作留给用户。判定逻辑在零 IO 的 `lib/preset-shadow.js`
      （fs 经调用方注入，node:fs 收口在 preset-deploy.js 白名单例外里）；
    - preset 部署（`~/.dsh/.agent-presets/`，工作区之外的基础设施）；
+   - `lib/server-workspace.js`（REST 多工作区扫描）：readdirSync/statSync 验证候选根、
+     读 `~/.dsh` 下宿主会话存储（projcache / sessions / workspace.json）推导扫描根——
+     与 preset/skill 同类：宿主基础设施读取，不碰书稿内容（书目扫描仍走 createServerFsio）；
    - `lib/skill-registration.js` 读**插件自己安装目录**的 `skills/novel/SKILL.md`
      （与 preset 部署同类：工作区之外的基础设施，`import.meta.url` 定位安装目录）；
    - `lib/index-store.js` 的 **sqlite 派生索引**（`书/.novel/index.db` 二进制文件无法走文本
@@ -63,8 +66,14 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
    - `.novel/rollback-journal.json`：回退事务日志（append-only 行日志，lib/rollback-tx.js）——
      非破坏性回退（novel_project rollback/rollback_cancel）：回退 = to+1..M 章归档旧线
      （novel.archivedChapters + rollbackPoint，正文多版本文件与账本行**全保留不删**）；
-     行内带执行前 novel.json 全文快照 + FNV hash（cancel 的还原源，完整性校验 fail-loud）；
-     回退点口径走 progressOf（质量债 / book-check 的「当前写到第几章」收到 rollbackPoint）。
+     行内带执行前 novel.json 全文快照 + FNV hash（cancel 的还原源，完整性校验 fail-loud）。
+     **旧线账本行打标**（2026-12 收口）：执行时给六本按章账本（facts/foreshadows/cognition/
+     relations/arcs/pledges）里章号落在归档区间的行盖 `archived: <事务id>`（行不删），时点
+     推演/冲突判定/简报摘要跳过它们——新线重写同章、记新值都对旧线行透明；cancel 按事务
+     id 摘标还原。**进度口径**：progressOf 以归档集为准（第一个未重写归档章之前），提交链
+     / 面板保存 / 提案应用重写第 n 章即 unarchive(n)（归档清空连 rollbackPoint 一起撤）；
+     裸最大章号作「当前写到第几章」用是错的（回退后导出/检索/驾驶舱都只认现行线）。
+     cancel 双守卫：快照章键集合 + 「回退后有新线账（chapter > to 未打标行）」拦还原。
    - `账本/waivers.json`：门禁豁免台账（lib/waivers.js，canon-locks 同形态）——作者显式
      登记的「这条 warning 我知道、别再报」（行 {code,fingerprint,reason}）。**只豁免
      warning 类**：blocking 永不进此通道（拦项放行走既有 force + 审计 + hard 债）；写章链
@@ -79,6 +88,10 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
      简报 warnings 位**（`lib/briefing.js`，`pendingDebts(novel,'major')`）——不拦但
      必须让模型看见，否则这档债停在 novel.json 里没人看（自觉档，与「代码强制 >
      提示词自觉」相悖）；minor 档只进写章回执与 `novel_quality view`，不进简报。
+     **结清权分通道**（`lib/debt-settle.js` 单一实现，2026-12 收口）：hard 债只能由作者
+     核对后结清（面板「已核对，结清」/ REST POST /projects/:id/quality/settle，
+     actor=user）；模型工具面 `novel_quality settle` 遇 hard 拒（HardDebtSettleDenied）
+     ——被硬债拦住的机器通道自己 settle 解锁 = 结算关形同虚设。
      级别筛选只有一份实现（`pendingDebts`，hard-debt-gate 复用它）。表里只放**真有
      生产点**的债码——死码（有码无产出）由 `test/closed-loop.test.mjs` 钉死。
    - **承诺书与结构化承诺清单**（`.novel/reader-promises.json`）：清单是承诺书 Markdown

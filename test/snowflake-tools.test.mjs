@@ -172,3 +172,38 @@ test('★ approve 关口：synopsis 为空 → advisory 不适用，零行为变
         '没有 logline 也没有 synopsis 的书不许误报',
     );
 });
+
+// ── B2（2026-12-21）：save 增量更新——已有人物可省 card 只更新 voice ──
+
+test('B2 已有人物省 card → 增量模式，卡正文保持原样只更新 voice', async () => {
+    await h.tool('novel_project').execute({ action: 'init', book: '增量书', title: '增量书' }, h.exec);
+    const card = '外在底色：谨慎多疑\n隐性欲望：被认可';
+    await h.tool('novel_character').execute(
+        { action: 'save', book: '增量书', name: '闻岐', card, voice: '口头禅|记录在案' },
+        h.exec,
+    );
+    // 第一次存的卡 + voice
+    const c1 = await h.tool('novel_character').execute(
+        { action: 'save', book: '增量书', name: '闻岐', voice: '口头禅|记录在案\n行为规则|不说没事了' },
+        h.exec,
+    );
+    assert.equal(c1.action, 'save');
+    // 卡正文应保持原样（增量模式不重写卡）
+    const md = h.read('增量书/人物/闻岐.md');
+    assert.equal(md.trim(), card, '省 card 的 save 不得改动卡正文');
+    // voice 应已更新为两键
+    const voices = h.readJson('增量书/设定/语言基因.json');
+    assert.ok(voices['闻岐'], 'voice 落盘');
+    assert.ok(JSON.stringify(voices['闻岐']).includes('不说没事了'));
+});
+
+test('B2 新建人物缺 card → 报错并指引增量用法', async () => {
+    await h.tool('novel_project').execute({ action: 'init', book: '新建书', title: '新建书' }, h.exec);
+    await assert.rejects(
+        async () => h.tool('novel_character').execute(
+            { action: 'save', book: '新建书', name: '新人', voice: '口头禅|哼' },
+            h.exec,
+        ),
+        /新建必须给 card.*增量模式/s,
+    );
+});

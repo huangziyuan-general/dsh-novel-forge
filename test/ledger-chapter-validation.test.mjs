@@ -42,7 +42,7 @@ test('novel_ledger：foreshadow_setup 缺 chapter 的报错给出可操作指引
 test('novel_ledger：update / pledge_setup 的 chapter 同样按正整数 ≥1 校验', async () => {
     const ledger = h.tool('novel_ledger');
     await assert.rejects(
-        () => ledger.execute({ action: 'update', book: '章号校验书', chapter: 0, updates: '石玉|境界|练气一层' }, h.exec),
+        () => ledger.execute({ action: 'update', book: '章号校验书', chapter: 0, updates: '林一|境界|练气一层' }, h.exec),
         /update 需要正整数 chapter/,
     );
     await assert.rejects(

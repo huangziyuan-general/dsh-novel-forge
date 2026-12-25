@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseLogline, loglineAnchors, loglineOutlineCheck, loglineCoverage, loglineUpdateReaction, renderLoglineNote } from '../lib/logline-align.js';
+import { parseLogline, loglineAnchors, loglineOutlineCheck, loglineCoverage, loglineUpdateReaction, loglineParseReliable, renderLoglineNote } from '../lib/logline-align.js';
 
 const LOG = '一个落魄书生为了替父报仇寻找凶手，却被朝廷通缉。';
 
@@ -59,7 +59,8 @@ test('★ 全书覆盖：只报零落点的章', () => {
 test('★ 空 logline → 不适用，不炸', () => {
     const c = loglineCoverage({ logline: '', outlines: { '1': '任意' } });
     assert.equal(c.applicable, false);
-    assert.match(c.note, /太短/);
+    // B6 后空 logline 走「解析残缺」守卫，note 从「太短」改为改写建议
+    assert.match(c.note, /太短|结构化/);
 });
 
 // ── 评审圆桌 2026-12-07 收敛项：单章校验并入 synopsis + 形状统一 ──────────
@@ -137,4 +138,69 @@ test('★ 更新回执文案中性：不再把 synopsis_update 误归因成「lo
     assert.ok(r.drifted.length > 0, '零落点的章必须点名');
     assert.match(r.note, /立意已更新/);
     assert.ok(!r.note.includes('logline 已改'), '★ 两条通道共用，不许写死 logline 归因');
+});
+
+// ---- B6（2026-12-21）：散文残缺解析守卫 ----
+// 合成误报样本（仿真实残缺形态）：主角/目标正则双空，唯一解析出的段是阻碍
+// （阻碍词族首命中高频字「被」），锚点全是这段的滑窗垃圾，细纲零命中必然误报。
+// 守卫：散文残缺 → applicable=false，不报。
+const PROSE = '一场体检，她发现自己才是那个被拦住的人，全家却把药留给了抱来的姐姐。她笑着签了离家书——三年后，求她回来的人排到了门外。';
+
+test('B6 散文残缺（主角/目标双空）→ 单章校验不适用', () => {
+    const p = parseLogline(PROSE);
+    assert.equal(p.reliable, false, '散文残缺应标记 unreliable');
+    const r = loglineOutlineCheck({ logline: PROSE, outline: '本章写术前谈话与三个条件，全程不提姐姐。' });
+    assert.equal(r.applicable, false, '残缺解析不支撑零落点判据');
+    assert.equal(r.message, '');
+});
+
+test('B6 散文残缺 → 全书覆盖/更新反应跳过并给改写建议', () => {
+    const c = loglineCoverage({ logline: PROSE, outlines: { '1': '任意', '2': '任意' } });
+    assert.equal(c.applicable, false);
+    assert.match(c.note, /结构化/);
+    const u = loglineUpdateReaction({ logline: PROSE, outlines: { '1': '任意' } });
+    assert.deepEqual(u.drifted, []);
+    assert.match(u.note, /结构化/);
+});
+
+test('B6 散文残缺 logline + 可靠 synopsis → synopsis 救回，恢复校验', () => {
+    const syn = '主角：阿禾\n目标：查清旧账，拿回祖屋\n阻碍：族里把祖屋留给了堂兄';
+    const r = loglineOutlineCheck({ logline: PROSE, synopsis: syn, outline: '天气很好，众人喝茶。' });
+    assert.equal(r.applicable, true, 'synopsis 可靠时应恢复校验');
+    assert.equal(r.ok, false);
+});
+
+test('B6 散文完整形态零命中 → 仍然要报（不劣化）', () => {
+    const r = loglineOutlineCheck({ logline: LOG, outline: '## 本章必写场景\n- 天气很好，众人喝茶。' });
+    assert.equal(r.applicable, true);
+    assert.equal(r.ok, false);
+    assert.match(r.message, /零字面落点/);
+    assert.ok(!r.message.includes('「—」'), '占位符不再用 em-dash（正文破折号不算）');
+});
+
+test('B6 不可信 logline 的垃圾锚点不并入可信 synopsis 锚点', () => {
+    const syn = '主角：阿禾\n目标：查清旧账，拿回祖屋\n阻碍：族里把祖屋留给了堂兄';
+    const anchors = loglineAnchors(PROSE, syn);
+    assert.ok(!anchors.includes('被拦') && !anchors.includes('拦住') && !anchors.includes('的人'), '残缺 logline 的滑窗垃圾不得进并集');
+    // 旧漏洞复现：细纲只含 logline 阻碍段滑窗里的词，synopsis 锚点全不在 → 不得判 ok
+    const r = loglineOutlineCheck({ logline: PROSE, synopsis: syn, outline: '他被人拦了，那些被拦住的人跪下道谢。' });
+    assert.equal(r.applicable, true);
+    assert.equal(r.ok, false, 'synopsis 锚点零命中时不能被 logline 垃圾锚点救成 ok');
+    const only = loglineAnchors(PROSE, '');
+    assert.deepEqual(only, [], '唯一来源不可信时并集为空');
+});
+
+test('B6 KV 只写阻碍（缺主角/目标）→ 视为残缺，不适用', () => {
+    assert.equal(parseLogline('阻碍：有人一直在追杀他').reliable, false);
+    assert.equal(parseLogline('主角：阿禾\n目标：查清旧账').reliable, true);
+    const r = loglineOutlineCheck({ logline: '阻碍：有人一直在追杀他', outline: '天气很好，众人喝茶。' });
+    assert.equal(r.applicable, false);
+    assert.equal(loglineParseReliable('阻碍：有人一直在追杀他', ''), false);
+});
+
+test('B6 KV 形态可靠 → 不受守卫影响', () => {
+    const kv = '主角：落魄书生\n目标：寻找凶手\n阻碍：朝廷通缉';
+    const r = loglineOutlineCheck({ logline: kv, outline: '天气很好，众人喝茶。' });
+    assert.equal(r.applicable, true);
+    assert.equal(r.ok, false, 'KV 结构化输入零命中仍要报');
 });

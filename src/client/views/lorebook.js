@@ -63,6 +63,12 @@ export function LorebookView({ state: s }) {
 			)
 			: null,
 
+		// 加载失败横幅（不变量 11：失败必须可见——空列表 ≠ 没有条目）
+		s.loreError
+			? h('div', { style: { ...hintStyle, fontSize: font.caption, color: color.danger, marginBottom: space.sm, lineHeight: 1.7 } },
+				`⚠️ ${s.loreError}——点「刷新」重试；修好前不要当成条目已清空。`)
+			: null,
+
 		// 条目列表
 		s.loreEntries.length === 0
 			? Empty({

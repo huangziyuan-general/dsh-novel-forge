@@ -16,6 +16,7 @@ import {
 } from '../lib/writing-rules.js';
 import { commitChapter } from '../lib/chapter-commit.js';
 import { pathsFor } from '../lib/store.js';
+import { settleChapterDebt } from '../lib/debt-settle.js';
 import { testConfig } from './helpers/plugin.mjs';
 
 const GOOD_TEXT = '他嘴角勾起，眼神深邃地望着远方。她宛如一轮明月。';
@@ -221,7 +222,14 @@ test('★ 工具面：rules_add 落台账 / noai bookRules 段 / 空台账省略
         // 台账清空后重写不再被 ⑭ 拦（forbidden 消失 → ⑭ 静默，零回归可逆）
         // 先结清前面 force 放行留下的 hard 债——机器写章通道遇未结 hard 债会被结算关拦下
         // （三轮圆桌裁决：只砍机器惯性、不砍作者主权），本用例要验的是 ⑭ 静默而非硬债闸。
-        await tool('novel_quality').execute({ action: 'settle', book: '规则书', chapter: 1 }, exec);
+        // H3 收口：hard 债**模型面 settle 拒**（被拦的一方自己解锁 = 结算关形同虚设），
+        // 结清走人通道（与面板/REST 同一实现 debt-settle.settleChapterDebt，actor='user'）。
+        await assert.rejects(
+            () => tool('novel_quality').execute({ action: 'settle', book: '规则书', chapter: 1 }, exec),
+            /硬债只能由作者核对后结清/,
+            '模型工具面不结 hard 债（H3：拦住机器通道的债不能被机器自己清掉）',
+        );
+        await settleChapterDebt(p.io(), pathsFor('规则书'), '规则书', 1, { actor: 'user' });
         const afterRemove = await tool('novel_write_chapter').execute({ ...writeCh1 }, exec);
         assert.equal(afterRemove.forced, false, '台账空了 ⑭ 维静默（规则是作者可撤销的纪律，不是永久枷锁）');
 

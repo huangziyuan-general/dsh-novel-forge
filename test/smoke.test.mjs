@@ -901,6 +901,30 @@ test('输出契约：可选字段缺省时省略键，真校验器对真实返�
     const a = await tool('novel_audit').execute({ book: '契约楼', chapter: 1 }, exec);
     check('novel_audit', a);
 
+    // ★ B1：novel_audit 的细纲契约指标也必须带漏写明细（与写章驳回同口径，不再黑盒）
+    await tool('novel_project').execute({ action: 'init', book: '契约楼明细', title: '契约楼明细', genre: '悬疑' }, exec);
+    await setOutlineContract('契约楼明细', 'warn');
+    const scOutline = [
+        '第1章细纲：夜雨盘点。',
+        '',
+        '## 本章必写场景',
+        '- 西厢起火：西厢房半夜起了大火，浓烟滚滚（拍：呼救）',
+        '- 灰鼠过灶：花猫在灶台边扑住一只灰鼠（拍：掀翻瓷碗）',
+    ].join('\n');
+    await tool('novel_outline').execute({ action: 'save_chapter', book: '契约楼明细', chapter: 1, outline: scOutline }, exec);
+    await tool('novel_outline').execute({ action: 'approve', book: '契约楼明细', chapter: 1 }, exec);
+    await tool('novel_write_chapter').execute({
+        book: '契约楼明细', chapter: 1, title: '盘点', content: NO_HOOK_CHAPTER, summary: '白日盘点义庄，杜姓来客告辞。', cast: '测试角色',
+    }, exec);
+    const ad = await tool('novel_audit').execute({ book: '契约楼明细', chapter: 1 }, exec);
+    check('novel_audit', ad);
+    assert.equal(ad.gate.missedScenes.length, 2, '两个必写场景都未覆盖');
+    assert.equal(ad.gate.missedScenesDetail.length, 2, 'audit 回执必须带漏写明细分录数');
+    assert.ok(ad.gate.missedScenesDetail.every((m) => m.title && Array.isArray(m.keywords) && m.keywords.length > 0 && Array.isArray(m.hits) && typeof m.via === 'string'),
+        '每条漏写明细分录须带 title/keywords/hits/via');
+    const rv = tool('novel_audit').output.render({ book: '契约楼明细', chapter: 1 }, ad);
+    assert.ok(JSON.stringify(rv).includes('漏写明细'), 'render 必须把漏写明细打出来');
+
     // 无 plan 的伏笔：plan/payoffChapter 必须省略键（此前常态 null 必炸 INVALID_TOOL_OUTPUT）
     await tool('novel_ledger').execute({ action: 'foreshadow_setup', book: '契约楼', chapter: 1, setup: '梁上的铁钉' }, exec);
     const l = await tool('novel_ledger').execute({ action: 'query', book: '契约楼' }, exec);
@@ -2012,6 +2036,8 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_worldbook', 'add', { action: 'add', book: A, id: '自检双键', keywords: '自检主键', secondaryKeywords: '自检次键', selective: true, content: '自检双键设定' }],
         ['novel_worldbook', 'update', { action: 'update', book: A, id: '自检双键', selective: false, secondaryKeywords: '' }],
         ['novel_worldbook', 'export', { action: 'export', book: A }],
+        // 批量导入（payload 行式/自由文本 → parseWorldbookImport，errors 走真校验器）
+        ['novel_worldbook', 'import', { action: 'import', book: A, payload: '自检导入设定|自检关键词|批量导入的设定内容' }],
         ['novel_worldbook', 'remove', { action: 'remove', book: A, id: '自检设定' }],
         ['novel_worldbook', 'remove', { action: 'remove', book: A, id: '自检双键' }],
         // 世界规则台账四动作（设定域 × 冲突优先级：report-only，简报带「世界设定纪律」段）
@@ -2026,6 +2052,19 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_scene', 'save', { action: 'save', book: A, chapter: 1, scene: '自检场景', participants: '测者甲' }],
         ['novel_scene', 'get', { action: 'get', book: A, chapter: 1 }],
         ['novel_scene', 'list', { action: 'list', book: A }],
+        // delete 走真通道：给第 2 章建一份契约再删它（不存在的章号删除 = 业务性抛错，也计覆盖）
+        ['novel_scene', 'save', { action: 'save', book: A, chapter: 2, scene: '待删场景', participants: '测者甲' }],
+        ['novel_scene', 'delete', { action: 'delete', book: A, chapter: 2 }],
+        // 关系账本四动作（「A|B|维度|值」行式；chapter 1 = maxWritten+1 合法）
+        ['novel_relation', 'update', { action: 'update', book: A, chapter: 1, updates: '测者甲|测者乙|立场|盟友|自检' }],
+        ['novel_relation', 'query', { action: 'query', book: A, a: '测者甲' }],
+        ['novel_relation', 'status_at', { action: 'status_at', book: A, at: 1 }],
+        ['novel_relation', 'timeline', { action: 'timeline', book: A, a: '测者甲', b: '测者乙', relation: '立场' }],
+        // 弧线账本四动作（「人物|维度|值[|趋势]」行式；读数随章推进的推进记录）
+        ['novel_arc', 'update', { action: 'update', book: A, chapter: 1, updates: '测者甲|信任度|40|up|自检' }],
+        ['novel_arc', 'query', { action: 'query', book: A, character: '测者甲' }],
+        ['novel_arc', 'status_at', { action: 'status_at', book: A, at: 1 }],
+        ['novel_arc', 'diagnose', { action: 'diagnose', book: A }],
         ['novel_ledger', 'update', { action: 'update', book: A, chapter: 1, updates: '测者甲|境界|练气一层' }],
         ['novel_ledger', 'query', { action: 'query', book: A, entity: '测者甲' }],
         ['novel_ledger', 'status_at', { action: 'status_at', book: A, at: 1 }],
@@ -2072,6 +2111,8 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         // 书级质量债 + 零模型全书静态体检（check 只读不落债：伏笔超期/活跃上限、契约超期、弧线停走、台账脏行）
         ['novel_quality', 'view', { action: 'view', book: A }],
         ['novel_quality', 'check', { action: 'check', book: A }],
+        // settle 无债路径也走真校验器（有债路径在 quality-debt.test.mjs；模型面 hard 拒绝在其用例里钉）
+        ['novel_quality', 'settle', { action: 'settle', book: A, chapter: 1 }],
         // 文风白名单三动作（登记「这是我，别拦」的写法，去 AI 味扫描前掩码用）
         ['novel_style', 'whitelist', { action: 'whitelist', book: A }],
         ['novel_style', 'whitelist_add', { action: 'whitelist_add', book: A, text: '他抬了抬眼皮' }],
@@ -2083,16 +2124,25 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_search', 'build', { action: 'build', book: A }],
         ['novel_search', 'status', { action: 'status', book: A }],
         ['novel_search', 'query', { action: 'query', book: A, q: '自检' }],
+        // annotate 依赖旁路引擎（本桩缺席）→ 业务性抛错计入覆盖（与 promise_review 同口径）
+        ['novel_search', 'annotate', { action: 'annotate', book: A }],
         ['novel_library', 'import', { action: 'import', title: '自检饲料', text: '第一章 试\n\n正文内容。' }],
         ['novel_library', 'list', { action: 'list' }],
         ['novel_library', 'read', { action: 'read', title: '自检饲料' }],
         ['novel_library', 'analyze', { action: 'analyze', title: '自检饲料' }],
+        // semantic 拆书依赖旁路引擎（本桩缺席）→ 业务性抛错计入覆盖
+        ['novel_library', 'semantic', { action: 'semantic', title: '自检饲料' }],
         ['novel_library', 'delete', { action: 'delete', title: '自检饲料' }],
         ['novel_import', 'preview', { action: 'preview', book: '自检导入书', title: '自检导入书', text: '第一章 试\n\n正文内容。' }],
+        // import 真建书 + backfill（A 无已写章 → generated 0，回执走真校验器）
+        ['novel_import', 'import', { action: 'import', book: '自检导入书', title: '自检导入书', text: '第一章 试\n\n正文内容。' }],
+        ['novel_import', 'backfill', { action: 'backfill', book: A }],
         ['novel_audit', null, { book: A, chapter: 1 }],
         ['novel_briefing', null, { book: A, chapter: 1 }],
         ['novel_diagnose', null, { book: A }],
         ['novel_polish', 'analyze', { action: 'analyze', book: A, chapter: 1 }],
+        // submit（润色提案登记）：走提案制落盘（rewrite-guard 对无改动稿的判定一并过校验器）
+        ['novel_polish', 'submit', { action: 'submit', book: A, chapter: 1, content: GOOD_CHAPTER.replace('咳嗽', '咳了两声'), reason: '自检润色提案' }],
         ['novel_propose', 'propose', { action: 'propose', book: A, chapter: 1, content: GOOD_CHAPTER.replace('咳嗽', '咳嗽了两声'), reason: '自检提案' }],
         ['novel_propose', 'list', { action: 'list', book: A }],
         ['novel_export', null, { book: A, format: 'md' }],
@@ -2127,9 +2177,15 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
     // 矩阵与「工具参数里声明的 action 枚举」必须严丝合缝：漏一个 action 就等于漏一条输出
     // 契约（v1.7.1 的 10 个新动作 + foreshadow_payoff 就是这样从测试里消失的；
     // 2026-12 的 outline_revisions/outline_restore 又漏了一次——回执 next/v 没声明 schema，
-    // 真机 INVALID_TOOL_OUTPUT，全绿测试却没拦住）。只对**本模块全量要求**的工具做硬断言：
-    // 其余工具的历史缺口另案清（见 OPEN 清单），但点名的工具绝不许再漏。
-    const MUST_COVER = ['novel_ledger', 'novel_character', 'novel_outline', 'novel_project'];
+    // 真机 INVALID_TOOL_OUTPUT，全绿测试却没拦住）。2026-12 收口：**全部带 action 枚举的
+    // 工具**进 MUST_COVER（此前的 4 工具清单之外有 19 个 action 不在强制覆盖内，另案清
+    // 的「OPEN 清单」已经清完）；新工具注册时天然进清单（扫 ctx._registered），不会再漏。
+    const MUST_COVER = [
+        'novel_ledger', 'novel_character', 'novel_outline', 'novel_project',
+        'novel_relation', 'novel_arc', 'novel_worldbook', 'novel_scene',
+        'novel_quality', 'novel_noai_scan', 'novel_import', 'novel_clone_project',
+        'novel_polish', 'novel_search', 'novel_library', 'novel_extract',
+    ];
     const missing = [];
     for (const t of ctx._registered) {
         if (!MUST_COVER.includes(t.name)) continue;

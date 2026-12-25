@@ -6,7 +6,7 @@
 //
 // 口径（代码强制 > 提示词自觉）：
 //   · 输入走严格词表「知道 / 不知道」，不做同义词解析（自然语言猜错会静默记反）；
-//   · 「读者|不知道」拒收：悬念是默认态，记账只记事件；
+//   · 「读者|不知道」剔除+告警（B4 2026-12-21，原整章 throw）：悬念是默认态，记账只记事件；
 //   · 负向条款整条呈现、按条数封顶、绝不按字符截断（截断否定句会反转语义）；
 //   · 倒退不拦但显形（失忆/装傻合法，不许静默）；
 //   · 不声明不校验——批量起草/面板保存零影响（向后兼容）。
@@ -43,8 +43,17 @@ test('parseCognitionLines：同义词不解析（严格词表，猜错就记反�
     assert.throws(() => parseCognitionLines('张三|察觉|有人跟梢'), /动词不认识/);
 });
 
-test('parseCognitionLines：「读者|不知道」拒收（悬念是默认态）', () => {
-    assert.throws(() => parseCognitionLines('读者|不知道|真相'), /读者\|不知道.*不收/);
+test('B4：「读者|不知道」剔除而非整章拒收（2026-12-21，原 throw 改剔除+告警）', () => {
+    const dropped = [];
+    const rows = parseCognitionLines('张三|知道|凶手是管家\n读者|不知道|管家身份\n读者|知道|张三身世', (m) => dropped.push(m));
+    assert.equal(rows.length, 2, '剔除行不进账');
+    assert.ok(rows.every((r) => !(r.subject === '读者' && r.verb === 'doesNotKnow')));
+    assert.equal(dropped.length, 1);
+    assert.match(dropped[0], /已剔除.*悬念是默认态/);
+    // 不传回调 → 静默剔除，零改动调用方不炸
+    assert.equal(parseCognitionLines('读者|不知道|真相').length, 0);
+    // 合法行不受影响
+    assert.deepEqual(parseCognitionLines('读者|知道|真相').length, 1);
 });
 
 // ── 纯函数：追加与视图 ───────────────────────────────────────────────────────

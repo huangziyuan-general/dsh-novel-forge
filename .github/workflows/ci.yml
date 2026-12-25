@@ -8,6 +8,13 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      # 宿主漂移是历史上最大的一类 bug 来源——只对一个旧 RC 跑测试，
+      # 新宿主（新增工具面/服务改名）要等真机才暴露。矩阵双版本：
+      # 最低支持线 + 当前发行线，升级宿主先在这里红。
+      fail-fast: false
+      matrix:
+        dsh: [0.2.2-rc.1, 0.3.0-rc.4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -18,11 +25,11 @@ jobs:
       # 宿主真实 SDK（@deepseek-ai/dsh-tools 等）不在依赖里，本地靠
       # setup-dev symlink 进来；CI 同构复刻：装一次 dsh，DSH_CHECKOUT 指
       # 到安装根（其 node_modules/@deepseek-ai 下有 hoist 出来的宿主包）。
-      - name: Link host SDK (dsh)
+      - name: Link host SDK (dsh ${{ matrix.dsh }})
         run: |
           # 钉精确版本：裸包名 @* 通配在 runner 侧曾报 ETARGET
           # （0.2.2-rc.1 发布起稳定复现，本地 npm 11 正常）——精确 spec
-          # 走 versions 表，绕开 dist-tag 通配解析。随宿主升级手动 bump。
-          npm install --prefix "$HOME/.dsh-ci" @deepseek-ai/dsh@0.2.2-rc.1
+          # 走 versions 表，绕开 dist-tag 通配解析。随宿主升级 bump 矩阵。
+          npm install --prefix "$HOME/.dsh-ci" "@deepseek-ai/dsh@${{ matrix.dsh }}"
           DSH_CHECKOUT="$HOME/.dsh-ci" npm run setup-dev
       - run: npm test

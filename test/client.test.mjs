@@ -2753,3 +2753,39 @@ test('★ 视图：提案卡账本区默认收起、按提案 id 分桶、陈旧
     root.append(orphan); orphan.dispatch('input');
     assert.match(controller.state.error, /data-pid/, '缺提案号必须报错（静默丢输入最难查）');
 });
+
+// ── 已核对，结清（H3 收口的作者通道）────────────────────────────────────────
+// 模型工具面 novel_quality settle 遇 hard 债拒绝（lib/debt-settle.js）；面板这个按钮
+// 是作者的唯一直结入口（POST /projects/:id/quality/settle，actor=user）。
+test('★ settle-debt：真打 POST /quality/settle，缺 data-id 报错不静默', async () => {
+    const seq = scriptedFetch([
+        { value: { chapter: 5, count: 2, view: { total: 0, byLevel: { hard: 0, major: 0, minor: 0 }, chapters: [] } } },
+    ]);
+    const dom = createDom();
+    const mod = loadClient(dom, BUNDLE, { fetch: seq.fetch });
+    const controller = mod.exports.__internals.createForgeController({ sessionId: 's1' });
+    controller.state.selected = '硬债书';
+
+    // 契约反面：data-id 缺失 → 显式报错（不许「点了没反应」）
+    await controller.handleAction('settle-debt', { dataset: {} });
+    assert.match(controller.state.error, /缺章号/, '拿不到章号必须报错（面板契约）');
+    assert.equal(seq.requests.length, 0, '报错路径不得发请求');
+
+    // 正面：按钮渲染 data-id=章号 → POST body {chapter}，成功后刷新驾驶舱
+    await controller.handleAction('settle-debt', { dataset: { id: '5' } });
+    const call = seq.requests.find((r) => /\/quality\/settle/.test(r.url));
+    assert.ok(call, '必须真的打出结清请求');
+    assert.equal(call.init.method, 'POST');
+    assert.deepEqual(JSON.parse(call.init.body), { chapter: 5 });
+    assert.match(controller.state.notice, /2 笔债已结清/, '回执笔数进提示');
+    assert.ok(seq.requests.some((r) => /\/dashboard(\?|$)/.test(r.url)), '结清后刷新驾驶舱（债表归零可见）');
+
+    // 失败可见：REST 400 → state.error 带服务端信息（不许静默清空）
+    const seq2 = scriptedFetch([{ error: { code: 'SETTLE_REJECTED', message: '该章没有未结的债' } }]);
+    const dom2 = createDom();
+    const mod2 = loadClient(dom2, BUNDLE, { fetch: seq2.fetch });
+    const controller2 = mod2.exports.__internals.createForgeController({ sessionId: 's1' });
+    controller2.state.selected = '硬债书';
+    await controller2.handleAction('settle-debt', { dataset: { id: '9' } });
+    assert.match(controller2.state.error, /结清失败.*没有未结的债/, '失败态必须可见');
+});

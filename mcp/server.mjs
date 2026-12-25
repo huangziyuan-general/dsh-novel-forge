@@ -28,9 +28,16 @@ const { version } = require('../package.json');
 
 const root = process.env.NOVEL_FORGE_ROOT ?? process.cwd();
 const readOnly = process.env.NOVEL_FORGE_READONLY === '1';
+// 人工闸（缺省关，行为不变）：宿主内这两道闸走 cordis.patch.yml 旋钮，MCP 通道靠环境
+// 变量。开 requireHumanApprove 后细纲批准在本通道**没有入口**（没有面板）——等价于
+// 「模型只读规划、人工在宿主侧批准」；INSTALL-MCP.md 写清了这个取舍。
+const requireHumanApprove = process.env.NOVEL_FORGE_REQUIRE_HUMAN_APPROVE === '1';
+const requireHumanProject = process.env.NOVEL_FORGE_REQUIRE_HUMAN_PROJECT === '1';
 const { tools, call } = await buildStandaloneTools(root, {
     readOnly,
     readOnlyReason: readOnly ? 'NOVEL_FORGE_READONLY=1（MCP 通道以只读装配）' : '',
+    requireHumanApprove,
+    requireHumanProject,
 });
 
 const toolDefs = tools.map((t) => ({
@@ -114,4 +121,9 @@ function handleMessage(line) {
     }
 }
 
-process.stderr.write(`[dsh-novel-forge-mcp] ready: ${tools.length} tools, workspace=${root}${readOnly ? ', mode=readonly（写库动作将 fail-loud 拒绝）' : ''}\n`);
+const gateNote = [
+    readOnly ? 'mode=readonly（写库动作将 fail-loud 拒绝）' : '',
+    requireHumanApprove ? 'requireHumanApprove=1（细纲批准模型面拒绝）' : '',
+    requireHumanProject ? 'requireHumanProject=1（阶段/承诺书/伏笔豁免的松动半模型面拒绝）' : '',
+].filter(Boolean).join('；');
+process.stderr.write(`[dsh-novel-forge-mcp] ready: ${tools.length} tools, workspace=${root}${gateNote ? `，${gateNote}` : ''}\n`);

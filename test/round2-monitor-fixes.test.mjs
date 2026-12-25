@@ -101,4 +101,23 @@ test('W5：ledger schema 暴露 list 动作', () => {
     const tool = defineLedgerTool(anyObj, anyObj);
     assert.ok(tool.parameters.properties.action.enum.includes('list'),
         'enum 应含 list: ' + JSON.stringify(tool.parameters.properties.action.enum));
+    // 兼容模型把 entity 写成 entities（线上 status_at 真实调用）
+    assert.ok(tool.parameters.properties.entities && tool.parameters.properties.entity,
+        'entity 与 entities 别名都应出现在 schema 里');
+});
+
+test('W5 回归：ledger list 渲染必须列出伏笔行（id/埋设章/预计回收章/回收状态）', () => {
+    const anyObj = new Proxy({}, { get: () => ({}) });
+    const tool = defineLedgerTool(anyObj, anyObj);
+    const blocks = tool.output.render({ action: 'list' }, {
+        action: 'list',
+        foreshadows: [
+            { id: 'F1', setup: '骨哨上的旧疤', chapter: 12, plan: 15 },
+            { id: 'F2', setup: '旧账本', chapter: 3, payoffChapter: 9 },
+        ],
+        pledges: [],
+    });
+    const text = blocks.map((b) => b.text).join('\n');
+    assert.match(text, /F1（第12章埋·预计第15章收·未回收）：骨哨上的旧疤/);
+    assert.match(text, /F2（第3章埋·已回收于第9章）：旧账本/);
 });
