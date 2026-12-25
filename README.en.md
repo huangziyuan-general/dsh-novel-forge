@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
-  <img src="assets/logo-light.svg" width="420" alt="Novel Forge" />
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/svg/lockup-dark.svg" />
+  <img src="assets/brand/svg/lockup-light.svg" width="360" alt="Novel Forge" />
 </picture>
 
 # Novel Forge
@@ -60,7 +60,13 @@ Install the dsh-novel-forge plugin on this machine and start my first book:
 
 ### ③ MCP install (no DSH needed)
 
-No DSH? Use the MCP channel (Node ≥ 20) — zero-install npx:
+Copy the block below into any AI assistant that can edit MCP configuration, and let it handle both setup and book creation:
+
+```text
+Please configure https://github.com/huangziyuan-general/dsh-novel-forge as an MCP service on this machine, then create my first book.
+```
+
+Or configure it manually (Node ≥ 20) — zero-install npx:
 
 ```json
 {

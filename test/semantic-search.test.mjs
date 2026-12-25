@@ -357,3 +357,116 @@ test('自动打标三闸：config 关掉不排队；引擎缺席跳过不谎报�
     if (inflight !== null) await inflight;
     assert.equal(pendingAutoAnnotate(INFLIGHT), null, '任务落定后在飞表必须清空');
 });
+
+// ── 收口三回归（2026-12-25 评审）────────────────────────────────────────────
+
+test('空索引：弱查询不烧扩写调用（扩写在空索引上注定空手而回）', async () => {
+    const BOOK = '空索引书';
+    await setupBook(BOOK); // 有书有细纲，但从不 build——index.db 为空
+    const search = tool('novel_search');
+    const before = engineCalls.filter((c) => c.system.startsWith(EXPAND_PREFIX)).length;
+    const v = await search.execute({ action: 'query', book: BOOK, q: '坐化真人' }, exec);
+    const after = engineCalls.filter((c) => c.system.startsWith(EXPAND_PREFIX)).length;
+    assert.equal(after, before, '空索引不得触发扩写调用');
+    assert.equal(v.hits.length, 0);
+    assert.equal(v.expandedQueries, undefined, '未生效不得谎报 expanded');
+    assert.ok(v.notes.some((n) => n.includes('索引为空')), `notes 要指路 build，实得：${v.notes.join('；')}`);
+});
+
+test('自动打标失败也落审计行：排队说过的话，失败要有下文', async () => {
+    const { commitChapter, pendingAutoAnnotate } = await import('../lib/chapter-commit.js');
+    const { createFsio, sessionCwd } = await import('../lib/fsio.js');
+    const { pathsFor } = await import('../lib/store.js');
+    const { requireBook } = await import('../lib/tools/common.js');
+    const BOOK = '败标书';
+    await setupBook(BOOK);
+    {
+        const io = createFsio(ctx, exec, sessionCwd(exec));
+        const p = pathsFor(BOOK);
+        const { novel } = await requireBook(io, BOOK);
+        await commitChapter({
+            config: CFG, io, p, book: BOOK, novel, n: 1,
+            title: '码头', content: CH, summary: '周砚夜会斗笠人', castNames: ['周砚'],
+            engine: {
+                isAvailable: () => true,
+                run: async () => ({ ok: false, attempts: 1, error: { code: 'MODEL_DOWN', message: '引擎打标失败' } }),
+            },
+        });
+        const inflight = pendingAutoAnnotate(BOOK);
+        if (inflight !== null) await inflight;
+        const auditPath = path.join(root, BOOK, '.novel', 'audit.jsonl');
+        const auditText = fs.existsSync(auditPath) ? fs.readFileSync(auditPath, 'utf8') : '';
+        const line = auditText.split('\n').find((l) => l.includes('search/auto-annotate'));
+        assert.ok(line, '打标失败必须落审计行（此前只有成功才落）');
+        assert.ok(line.includes('"ok":false'), `审计行要带失败标记，实得：${line}`);
+        assert.ok(line.includes('引擎打标失败'), `审计行要带失败原因，实得：${line}`);
+    }
+});
+
+test('annotateChunks：代表块失败时，同文本 dupes 也进 failures（不再静默消失）', async () => {
+    const { openIndexForBook } = await import('../lib/index-store.js');
+    const { annotateChunks } = await import('../lib/engine-tasks.js');
+    const { createFsio, sessionCwd } = await import('../lib/fsio.js');
+    const { pathsFor } = await import('../lib/store.js');
+    const io = createFsio(ctx, exec, sessionCwd(exec));
+    const opened = await openIndexForBook(io, pathsFor('败标书'));
+    assert.ok(opened.ok, `索引打开失败：${opened.reason}`);
+    try {
+        const r = await annotateChunks({
+            db: opened.db,
+            engine: { run: async () => ({ ok: false, attempts: 1, error: { code: 'X', message: 'boom' } }) },
+            rows: [
+                { ch: 1, seq: 0, text: '同一段文本甲' },
+                { ch: 1, seq: 1, text: '同一段文本甲' },
+                { ch: 1, seq: 2, text: '另一段文本乙' },
+            ],
+            maxFailures: 5,
+        });
+        assert.equal(r.calls, 2, '两个唯一文本各调一次（dupe 不调）');
+        assert.equal(r.failures.length, 3, `2 条 miss + 1 条失败代表块的 dupe，实得：${JSON.stringify(r.failures)}`);
+        assert.ok(r.failures.some((l) => l.includes('同文本代表块打标失败')), 'dupe 失败要单独点名');
+        assert.ok(r.failures.some((l) => l.includes('第1章#1')), `dupe 失败要指出块位置，实得：${r.failures.join('；')}`);
+    } finally {
+        try { opened.db.close(); } catch { /* 已关闭则忽略 */ }
+    }
+});
+
+test('自动打标部分失败也落审计明细：成功块与失败块同时进审计行', async () => {
+    const { commitChapter, pendingAutoAnnotate } = await import('../lib/chapter-commit.js');
+    const { createFsio, sessionCwd } = await import('../lib/fsio.js');
+    const { pathsFor } = await import('../lib/store.js');
+    const { requireBook } = await import('../lib/tools/common.js');
+    const BOOK = '半标书';
+    await setupBook(BOOK);
+    {
+        const io = createFsio(ctx, exec, sessionCwd(exec));
+        const p = pathsFor(BOOK);
+        const { novel } = await requireBook(io, BOOK);
+        let calls = 0;
+        // 六段正文 → 前五段凑满 CHUNK_TARGET 成块一，第六段成块二：块一失败、块二成功
+        const content = `${CH}\n\n江对岸的灯火一盏盏灭了，只剩渡口还亮着。`;
+        await commitChapter({
+            config: CFG, io, p, book: BOOK, novel, n: 1,
+            title: '码头', content, summary: '周砚夜会斗笠人', castNames: ['周砚'],
+            engine: {
+                isAvailable: () => true,
+                run: async () => {
+                    calls += 1;
+                    if (calls === 1) return { ok: false, attempts: 1, error: { code: 'MODEL_DOWN', message: '第一块失败' } };
+                    return { ok: true, text: '码头 斗笠 夜会 江风', attempts: 1 };
+                },
+            },
+        });
+        const inflight = pendingAutoAnnotate(BOOK);
+        if (inflight !== null) await inflight;
+        const auditPath = path.join(root, BOOK, '.novel', 'audit.jsonl');
+        const auditText = fs.existsSync(auditPath) ? fs.readFileSync(auditPath, 'utf8') : '';
+        const line = auditText.split('\n').find((l) => l.includes('search/auto-annotate'));
+        assert.ok(line, '部分失败也必须落审计行');
+        const rec = JSON.parse(line);
+        assert.equal(rec.ok, false, '部分失败要明确标 ok:false');
+        assert.equal(rec.annotated, 1, '成功块数照记');
+        assert.ok(Array.isArray(rec.failures) && rec.failures.length === 1, `失败明细要进审计行，实得：${line}`);
+        assert.ok(rec.failures[0].includes('第一块失败'), `失败原因要逐条落账，实得：${line}`);
+    }
+});
