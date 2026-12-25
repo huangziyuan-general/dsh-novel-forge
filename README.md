@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
-  <img src="assets/logo-light.svg" width="420" alt="小说锻炉" />
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/svg/lockup-dark.svg" />
+  <img src="assets/brand/svg/lockup-light.svg" width="360" alt="小说锻炉" />
 </picture>
 
 # 小说锻炉 · Novel Forge
@@ -48,20 +48,21 @@ dsh web                                            # 启动，右侧栏出现「
 
 ### ② 自动装：让 Agent 帮你装（DSH 宿主）
 
-复制整段发给 dsh 会话：
+复制下面这段发给 dsh 会话：
 
 ```text
-请帮我在本机安装 dsh-novel-forge 插件并建第一本书：
-1. 核对 dsh 已安装且模型已跑通；Node ≥ 22。
-2. 执行 dsh plugin --profile web add npm:dsh-novel-forge，然后 dsh web 重启。
-3. 右侧栏应出现「锻炉」tab；在会话里让模型执行 novel_project init 建一本新书，
-   一句话立意你来定（例如「废柴觉醒了不该属于他的力量」）。
-4. 装完不要自动写章——按九阶段看板逐步推进，写章前先 novel_outline approve 细纲。
+请帮我在本机安装 dsh-novel-forge 插件，装好后直接帮我创建一本小说。
 ```
 
 ### ③ MCP 装（无需 DSH）
 
-不用 DSH？走 MCP 通道（Node ≥ 20），npx 直跑、零安装：
+复制下面这段发给任意能改 MCP 配置的 AI 助手，配置和建书都交给它：
+
+```text
+请帮我把 https://github.com/huangziyuan-general/dsh-novel-forge 配成 MCP 服务，装好后直接帮我创建一本小说。
+```
+
+或自己动手，走 MCP 通道（Node ≥ 20），npx 直跑、零安装：
 
 ```json
 {

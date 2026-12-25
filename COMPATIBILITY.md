@@ -4,7 +4,7 @@
 
 | dsh-novel-forge | 宿主 dsh（已验证） | 依据 |
 | --- | --- | --- |
-| **1.15.17（当前）** | **0.3.0-rc.4** | CI 矩阵同构验证：`@deepseek-ai/dsh@0.3.0-rc.4` 与 0.2.2-rc.1 双版本各跑全量 `npm test` 全绿；本机对 0.3.0-rc.4 长期真机运行。注意 0.3.0-rc.4 的 `dsh-tool-fs` 注册 `write` / `edit` / `read` / `read_image` / **`apply_patch`**（apply_patch 在 Web 的 standard/ptc/cordis preset 默认提供）——派生面直写守卫（lib/derive-guard.js）按这份工具表设防 |
+| **1.15.18（当前）** | **0.3.0-rc.4** | CI 矩阵同构验证：`@deepseek-ai/dsh@0.3.0-rc.4` 与 0.2.2-rc.1 双版本各跑全量 `npm test` 全绿；本机对 0.3.0-rc.4 长期真机运行。注意 0.3.0-rc.4 的 `dsh-tool-fs` 注册 `write` / `edit` / `read` / `read_image` / **`apply_patch`**（apply_patch 在 Web 的 standard/ptc/cordis preset 默认提供）——派生面直写守卫（lib/derive-guard.js）按这份工具表设防 |
 | 1.0.x – 1.15.x | 0.2.2-rc.1 | CI 最低支持线；0.2.x 系宿主全量用例绿 |
 | 0.2.x – 0.15.x | 0.2.0-rc.2 | 10-06 起真机运行 + 376 用例对 0.2.0-rc.2 SDK 全绿（宿主大版本 0.1.5 → 0.2.0 跳跃已回归验证）；插件只消费稳定面 |
 | 0.13.1+（旁路引擎双路传输） | 同上 | web profile 走 `subagents`，直连 `ctx.llm` 保留（见下方依赖表） |
