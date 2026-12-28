@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.15.19 (2026-12-28)
+
+- 修复（旁路引擎路由读取，DSH 0.4 兼容）：`agentDefaultModel` 由 Service 类提供（DSH 0.4.0-rc.1），没有 `.provider/.model` 属性，旧实现读取恒落空 → 润色/校对直连路径报 `NO_ROUTE`。现优先取当前会话 agent 的 `model.current()`，其次调用 `agentDefaultModel.currentSelection()`（兼容旧宿主/测试替身的 plain 对象），并透传 `reasoningEffort`；面板与报错文案提示「先在 dsh 里选定模型（正常对话一次）」，仍可显式配 `engine.channels.<通道>.provider/model`；engine-diag 服务探测加入 `agentDefaultModel`。
+- 文档与文案：CONFIG 中英两版 `engine.channels.*` 的默认值说明改为「继承当前选中的模型」并写明解析顺序；面板润色/校对 `NO_ROUTE` 报错指路 dsh 模型选择。
+- 测试与护栏：新增 2 个回归用例（DSH 0.4 默认模型 Service 形状与 `reasoningEffort` 透传、会话模型选择优先/默认回落/通道覆写），全套 1676 用例。
+
 ## v1.15.18 (2026-12-25)
 
 - 修复（检索打标闭环）：自动打标失败/部分失败必须落审计——此前 `fireAutoAnnotate` 只对成功打标写 `search/auto-annotate` 审计行（异常仅 `console.warn`，全部失败与部分失败在审计里都无痕，与落盘回执「自动打标已排队」对不上）；现在排队后的任何失败（引擎异常、全部失败、部分失败）都写审计行并带 `ok:false`、失败条数与明细（`failures`），部分失败同时保留成功块计数。`annotateChunks` 里同文本代表块打标失败时，复用它的重复块也进 `failures`（此前静默跳过，回执的失败数比真实未标块少）；`autoAnnotateChapter` 的 `failures` 字段在所有返回路径齐平。

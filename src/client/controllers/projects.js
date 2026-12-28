@@ -352,7 +352,7 @@ export function createProjectsController(ctx) {
 		const raw = String(error?.message ?? error);
 		const what = mode === 'proofread' ? '校对' : '润色';
 		if (/ENGINE_UNAVAILABLE|引擎未就绪/.test(raw)) return `${what}需要模型服务：本进程还没有可用的模型路由，先在会话里正常对话一次再试。`;
-		if (/NO_ROUTE/.test(raw)) return `${what}通道没有可用路由：检查插件配置里的 engine.channels.${mode}。`;
+		if (/NO_ROUTE/.test(raw)) return `${what}通道没有可用模型：先在 dsh 里选定模型（正常对话一次即可，润色/校对会直接用当前选中的模型），或检查插件配置里的 engine.channels.${mode}。`;
 		if (/GUARD_BLOCKED|守卫/.test(raw)) return `${what}结果被守卫拦下（改动过大或与原文偏离太多），已丢弃——正文没动。`;
 		if (/ABORTED/.test(raw)) return `${what}被中止。`;
 		return raw;

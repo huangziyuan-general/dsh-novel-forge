@@ -12,7 +12,7 @@
 | skipPresetDeploy | false | 跳过预设部署 |
 | requireHumanApprove | false | **闸门收紧 B**：开=细纲批准只剩人工通道（面板/REST），模型工具面 `novel_outline approve` 与导入补批直接拒绝；关（默认）时行为不变 |
 | requireHumanProject | false | **闸门收紧 C**：开=项目面四类松动入口只剩人工通道（阶段重置/九阶段 force 越级/承诺书模板覆盖/伏笔回收 force），模型面拒绝、REST 人通道恒可用 |
-| engine.channels.\* | 继承当前路由 | 旁路通道（polish/proofread/annotate/expand/draft/ledger/consistency）按通道覆盖；长文通道（polish/proofread/draft）`timeoutMs` 默认 600000，短任务通道（annotate/expand/ledger）默认 512 tok（ledger 超时 120s；consistency 2048 tok / 120s，仅 `consistencyReview.enabled` 开启时调用） |
+| engine.channels.\* | 继承当前选中的模型 | 旁路通道（polish/proofread/annotate/expand/draft/ledger/consistency）按通道覆盖；不配时优先用当前会话的模型选择（`agent.model.current()`），其次用 DSH 默认模型服务（`agentDefaultModel.currentSelection()`，兼容旧宿主 plain 对象），长文通道（polish/proofread/draft）`timeoutMs` 默认 600000，短任务通道（annotate/expand/ledger）默认 512 tok（ledger 超时 120s；consistency 2048 tok / 120s，仅 `consistencyReview.enabled` 开启时调用） |
 | engine.channels.\*.maxTokens | 0 | 0＝不传，继承宿主按模型校准的上限（推荐保持默认）；显式设小会被推理模型的思考+整章重写烧穿（报 `OUTPUT_TRUNCATED`） |
 | engine.retries | 2 | 旁路调用的指数退避重试次数 |
 | engine.attachSession | false | 旁路流是否写进会话记录；默认不写（这才是"不占主对话"） |

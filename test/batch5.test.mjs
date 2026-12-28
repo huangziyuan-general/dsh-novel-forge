@@ -236,6 +236,52 @@ test('engine: 默认继承会话路由，通道可覆写；带 sessionId 的归�
     assert.equal(llm.last.sessionId, 'sess-1');
 });
 
+test('engine: DSH 0.4 的 agentDefaultModel 是 Service（只有 currentSelection），routeFor 能取到路由并透传 reasoningEffort', async () => {
+    const llm = fakeLlm(textChunks('润色结果'));
+    let calls = 0;
+    const service = {
+        currentSelection() {
+            calls += 1;
+            return { provider: 'deepseek', model: 'deepseek-chat', reasoningEffort: 'high' };
+        },
+        // 真实 DSH 0.4 Service 没有 .provider/.model 属性（旧实现据此恒落空 → NO_ROUTE）
+    };
+    const ctx = { llm, get(name) { return name === 'agentDefaultModel' ? service : undefined; } };
+    const engine = createEngine({ ctx, config: {}, sleep: noSleep });
+    assert.deepEqual(engine.routeFor('polish'), { provider: 'deepseek', model: 'deepseek-chat', source: 'default', reasoningEffort: 'high' });
+    assert.equal(calls, 1);
+    const r = await engine.run('polish', { prompt: 'p' });
+    assert.equal(r.ok, true);
+    assert.equal(llm.last.provider, 'deepseek');
+    assert.equal(llm.last.model, 'deepseek-chat');
+    assert.equal(llm.last.reasoningEffort, 'high');
+});
+
+test('engine: 当前会话已选模型优先于默认路由（agent.model.current()）；未选时回落 currentSelection；通道覆写最高优先', async () => {
+    const llm = fakeLlm(textChunks('结果'));
+    const defaultService = { currentSelection: () => ({ provider: 'default-p', model: 'default-m' }) };
+    const sessionAgent = { model: { current: () => ({ provider: 'sess-p', model: 'sess-m' }) } };
+    const agents = { get: (id) => (id === 'sess-1' ? sessionAgent : undefined) };
+    const ctx = {
+        llm, agents,
+        get(name) {
+            if (name === 'agents') return agents;
+            if (name === 'agentDefaultModel') return defaultService;
+            return undefined;
+        },
+    };
+    const engine = createEngine({ ctx, config: {}, sleep: noSleep });
+    assert.deepEqual(engine.routeFor('polish', { sessionId: 'sess-1' }), { provider: 'sess-p', model: 'sess-m', source: 'session' });
+    assert.deepEqual(engine.routeFor('polish', { sessionId: 'other', sessionIds: ['sess-1'] }), { provider: 'sess-p', model: 'sess-m', source: 'session' });
+    assert.deepEqual(engine.routeFor('polish', { sessionId: 'none' }), { provider: 'default-p', model: 'default-m', source: 'default' });
+    const r = await engine.run('polish', { prompt: 'p', sessionId: 'sess-1' });
+    assert.equal(r.ok, true);
+    assert.equal(r.route.source, 'session');
+    assert.equal(llm.last.model, 'sess-m');
+    const override = createEngine({ ctx, config: { engine: { channels: { polish: { provider: 'ch', model: 'ch-m' } } } }, sleep: noSleep });
+    assert.deepEqual(override.routeFor('polish', { sessionId: 'sess-1' }), { provider: 'ch', model: 'ch-m', source: 'channel' });
+});
+
 test('engine: cordis 未 inject 的属性访问抛错时，readService 必须落到 ctx.get（desktop profile 实证场景）', async () => {
     // cordis 真机语义：服务已注册但未列入本 fiber 的 inject 时，ctx[prop] 访问**抛错**
     // （"cannot get property X without inject"），ctx.get(prop) 才是正确解析路径。
