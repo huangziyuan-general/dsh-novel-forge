@@ -8,7 +8,7 @@
 // （点开才占视线、不吃 React 事件、不需要事件代理）。时间线改成**左侧竖轴**：
 // 账本的价值在「按章推进」，平铺成一串灰字就看不出这件事了。
 import { h } from '../react.js';
-import { color, space, font, weight, hintStyle, tint, stackStyle } from '../styles.js';
+import { color, space, font, weight, hintStyle, tint, stackStyle, inputStyle } from '../styles.js';
 import { Card, Chip, StatTile, Fold, Empty, Section, Mono, KV, Btn } from '../ui.js';
 import { Ico } from '../icons.js';
 import { genreLabel } from '../genre.js';
@@ -276,6 +276,94 @@ export function ProjectOverviewView({ state: s }) {
 		: null;
 
 
+	// ── AI 写前简报（注入预览）：模型实际收到的上下文 + 预算报账 + token 粗估 ──
+	// 口径与 novel_briefing 同一份组装（GET /injection）；只读回显，不写盘、不调模型。
+	const inj = s.injection ?? null;
+	const injDefaultNo = Number.isFinite(inj?.defaultChapter) ? inj.defaultChapter : (writtenMax + 1);
+	const injChapterValue = s.injectionChapter !== undefined && s.injectionChapter !== null && String(s.injectionChapter) !== ''
+		? String(s.injectionChapter) : String(injDefaultNo);
+	const injectionBlock = h('div', { style: stackStyle(space.md) },
+		Card({ tone: 'plain', pad: space.md },
+			h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' } },
+				h('label', { style: { display: 'flex', alignItems: 'center', gap: space.xs, fontSize: font.small, color: color.text3 } },
+					'章号',
+					h('input', {
+						'data-field': 'injection-chapter', type: 'number', min: 1,
+						value: injChapterValue,
+						style: { ...inputStyle, width: '72px' },
+					})),
+				Btn({ variant: 'primary', action: 'load-injection', disabled: s.injectionLoading === true },
+					s.injectionLoading ? '读取中…' : '预览注入内容'),
+				h('span', { style: { ...hintStyle, fontSize: font.caption } },
+					'按 novel_briefing 同一实现组装；不写盘、不调模型。留空默认最新已写章 + 1。'),
+			),
+			s.injectionError
+				? h('div', { style: { marginTop: space.sm, fontSize: font.small, color: color.danger, lineHeight: 1.7 } }, `注入预览读取失败：${s.injectionError}`)
+				: null,
+		),
+		inj ? (() => {
+			const budget = inj.budget ?? null;
+			const total = Number.isFinite(inj.totalChars) ? inj.totalChars : 0;
+			const cap = budget && Number.isFinite(budget.packBudget) && Number.isFinite(budget.appendBudget)
+				? budget.packBudget + budget.appendBudget : null;
+			const pct = cap && cap > 0 ? Math.min(100, Math.round((total / cap) * 100)) : null;
+			return Card({ tone: 'plain', pad: space.md },
+				h('div', { style: stackStyle(space.sm) },
+					h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: space.xs, alignItems: 'center' } },
+						Chip({ tone: 'accent' }, `第 ${inj.chapter} 章`),
+						Chip({ tone: 'neutral' }, `合计 ${total} 字`),
+						budget ? Chip({ tone: 'neutral' }, `核心包 ${budget.pack}/${budget.packBudget}`) : null,
+						budget ? Chip({ tone: 'neutral' }, `追加段 ${budget.append}/${budget.appendBudget}`) : null,
+						inj.tokens ? Chip({ tone: 'neutral' }, `约 ${inj.tokens.approx} tokens`) : null,
+					),
+					pct !== null
+						? h('div', { style: { height: '6px', borderRadius: '3px', background: tint(color.text3, 18), overflow: 'hidden' } },
+							h('div', { style: { width: `${pct}%`, height: '100%', background: pct >= 95 ? color.danger : color.accent } }))
+						: null,
+					inj.tokens?.note ? h('div', { style: { ...hintStyle, fontSize: font.caption } }, inj.tokens.note) : null,
+					(inj.dropped ?? []).length > 0
+						? h('div', { style: { fontSize: font.caption, color: color.warn, lineHeight: 1.7 } },
+							`预算丢弃 ${inj.dropped.length} 块：${inj.dropped.join('、')}——这些块本次写作看不到（内容仍在源文件里）。`)
+						: h('div', { style: { fontSize: font.caption, color: color.text3 } }, '预算：所有块都进了上下文，没有丢弃。'),
+					(inj.truncated ?? []).length > 0
+						? h('div', { style: { fontSize: font.caption, color: color.warn, lineHeight: 1.7 } },
+							`被截断 ${inj.truncated.length} 块：${inj.truncated.map((t) => `${t.name}（${t.original}→${t.kept} 字）`).join('、')}`)
+						: null,
+					(inj.conflicts ?? []).length > 0
+						? h('div', { style: { fontSize: font.caption, color: color.warn, lineHeight: 1.7 } },
+							`设定冲突裁决 ${inj.conflicts.length} 处：${inj.conflicts.map((c) => `${c.loser} 与 ${c.winner}`).join('；')}`)
+						: null,
+					(inj.warnings ?? []).length > 0
+						? h('div', { style: stackStyle(space.xs) },
+							...inj.warnings.map((w, i) => h('div', { key: i, style: { fontSize: font.caption, color: color.warn, lineHeight: 1.7 } }, `⚠ ${w}`)))
+						: null,
+					(inj.sections ?? []).length > 0
+						? Fold({ title: h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, Ico('layers', { size: 13 }), `分段（${inj.sections.length} 段）`) },
+							h('div', { style: stackStyle(2) },
+								...inj.sections.map((sec, i) => h('div', {
+									key: i,
+									style: { display: 'flex', justifyContent: 'space-between', gap: space.sm, fontSize: font.small, color: color.text2 },
+								},
+									h('span', { style: { minWidth: 0, wordBreak: 'break-word' } }, sec.name),
+									h('span', { style: hintStyle }, `${sec.chars} 字`)))))
+						: null,
+					h('details', { style: { marginTop: space.xs } },
+						h('summary', { style: { cursor: 'pointer', fontSize: font.small, color: color.accent } }, '查看注入全文（模型实际收到的文字）'),
+						h('div', {
+							style: {
+								...preStyle, marginTop: space.sm, padding: space.sm, borderRadius: '6px',
+								background: tint(color.text3, 6), maxHeight: '420px', overflow: 'auto',
+							},
+						}, inj.rendered || '（空）')),
+				));
+		})()
+			: Empty({
+				icon: Ico('layers', { size: 22 }),
+				title: '还没预览过注入内容',
+				hint: '点「预览注入内容」，看模型写这一章时实际收到的上下文包里有什么、用了多少预算。',
+			}),
+	);
+
 	return h('div', { style: stackStyle(space.xl) },
 		Section({ icon: Ico('book', { size: 13 }), title: '档案' }, profile, tiles),
 		Section({ icon: Ico('map', { size: 13 }), title: '大纲' }, outlineBlock),
@@ -284,5 +372,6 @@ export function ProjectOverviewView({ state: s }) {
 		Section({ icon: Ico('clock', { size: 13 }), title: '时间线 · 账本' }, timelineBlock, ledgerBlock),
 		foreshadowBlock ? Section({ icon: Ico('thread', { size: 13 }), title: '伏笔' }, foreshadowBlock) : null,
 		ladderBlock ? Section({ icon: Ico('layers', { size: 13 }), title: '进度阶梯' }, ladderBlock) : null,
+		Section({ icon: Ico('layers', { size: 13 }), title: 'AI 写前简报（注入预览）' }, injectionBlock),
 	);
 }

@@ -1,0 +1,56 @@
+[
+  {
+    "entity": "沈青梧",
+    "key": "身份",
+    "value": "长夜灯铺灯倌",
+    "status": "confirmed",
+    "chapter": 1,
+    "note": "",
+    "ts": "2026-12-30T07:30:55.990Z"
+  },
+  {
+    "entity": "沈青梧",
+    "key": "怀中的木牌",
+    "value": "刻着师父名讳的旧木牌",
+    "status": "confirmed",
+    "chapter": 1,
+    "note": "",
+    "ts": "2026-12-30T07:30:55.990Z"
+  },
+  {
+    "entity": "周砚",
+    "key": "身份",
+    "value": "自称替沈青梧师父跑腿的周家少爷",
+    "status": "confirmed",
+    "chapter": 1,
+    "note": "",
+    "ts": "2026-12-30T07:30:55.990Z"
+  },
+  {
+    "entity": "沈青梧",
+    "key": "红线",
+    "value": "一截浸水会显字的红线",
+    "status": "confirmed",
+    "chapter": 2,
+    "note": "",
+    "ts": "2026-12-30T07:30:56.041Z"
+  },
+  {
+    "entity": "周砚",
+    "key": "腕上红线",
+    "value": "缠了三年的另一截红线",
+    "status": "confirmed",
+    "chapter": 2,
+    "note": "",
+    "ts": "2026-12-30T07:30:56.041Z"
+  },
+  {
+    "entity": "师父",
+    "key": "下落",
+    "value": "三年前初雪后失踪，留下两截红线",
+    "status": "confirmed",
+    "chapter": 2,
+    "note": "",
+    "ts": "2026-12-30T07:30:56.041Z"
+  }
+]

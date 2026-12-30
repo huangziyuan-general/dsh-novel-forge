@@ -1,0 +1,24 @@
+[
+  {
+    "id": "W1",
+    "keywords": [
+      "长夜灯铺",
+      "灯期"
+    ],
+    "selective": false,
+    "content": "长夜灯铺替无名客点灯，七只灯碗，第七盏灯不在子时前点，是老辈传下的灯期规矩。",
+    "always": false,
+    "priority": 50
+  },
+  {
+    "id": "W2",
+    "keywords": [
+      "红线",
+      "土地庙"
+    ],
+    "selective": false,
+    "content": "红线是点灯人之间留信的旧办法，遇清水会浮出墨字；城北土地庙是旧时交接物件的地方。",
+    "always": false,
+    "priority": 50
+  }
+]

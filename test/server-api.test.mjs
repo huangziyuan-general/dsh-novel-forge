@@ -66,6 +66,8 @@ const ROUTES = [
     { name: 'GET /projects/:id/chapters/:no/review-issues', method: 'GET', url: `${PREFIX}/projects/护栏本/chapters/1/review-issues` },
     { name: 'POST /projects/:id/chapters/:no/annotations/:id', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1/annotations/A1` },
     { name: 'GET /projects/:id/continuity', method: 'GET', url: `${PREFIX}/projects/护栏本/continuity` },
+    { name: 'GET /projects/:id/injection', method: 'GET', url: `${PREFIX}/projects/护栏本/injection` },
+    { name: 'GET /update-check', method: 'GET', url: `${PREFIX}/update-check?current=1.0.0` },
     { name: 'GET /projects/:id/diagnose', method: 'GET', url: `${PREFIX}/projects/护栏本/diagnose` },
     { name: 'GET /projects/:id/dashboard', method: 'GET', url: `${PREFIX}/projects/护栏本/dashboard` },
     { name: 'POST /projects/:id/chapters/:no（保存）', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1` },
@@ -285,6 +287,8 @@ function walkFiles(dir, out = []) {
 
 /** 会话轮换能力桩：null = 无能力（其余既有测试全部走 501/false 形态，不受污染）。 */
 let rotateProbeResult;
+/** 更新检测的假 npm registry（R10 用）：默认回 9.9.9，用例内可替换。 */
+let updateFetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ name: 'dsh-novel-forge', version: '9.9.9' }) });
 
 let registryFixturePath;
 let hostPatchPath;
@@ -312,6 +316,7 @@ before(() => {
         sessionProbe: () => rotateProbeResult ?? { sessions: null, workspace: null, full: false },
         // R-建会话-9 用：getter 惰性读模块级变量，用例内换夹具不污染其他用例
         get workspaceRegistryFile() { return registryFixturePath; },
+        get checkUpdateFetch() { return updateFetchImpl; },
     });
     assert.equal(registrations.length, 1, 'registerServerApi 必须恰好注册一条 prefix 路由');
     assert.equal(registrations[0].kind, 'prefix');
@@ -3053,4 +3058,83 @@ test('★ 面板保存不带账本：provided=false，正文照常保存（旧�
     assert.equal(value.ledger?.provided, false);
     assert.equal(value.ledger.facts, 0);
     assert.equal(fs.existsSync(path.join(root, book, '账本', 'facts.json')), false, '没带账本就不该凭空造账本文件');
+});
+
+// ── R9：/injection 注入预览（模型收到的写前简报 + 预算，只读零 token）────────
+test('R9 /injection 返回简报全文/预算/token 粗估，默认章=最新已写章+1，且零写盘', async () => {
+    const created = await createBook('注入书');
+    assert.equal(created.statusCode, 200);
+    const bookDir = path.join(root, '注入书');
+    fs.mkdirSync(path.join(bookDir, '正文'), { recursive: true });
+    fs.mkdirSync(path.join(bookDir, '大纲', '细纲'), { recursive: true });
+    fs.writeFileSync(path.join(bookDir, '正文', '第1章-开篇-v1.md'), '他推门进去，灯还亮着，桌上有一只冷掉的碗。');
+    fs.writeFileSync(path.join(bookDir, '大纲', '细纲', '第2章.md'), '第2章：主角发现灯芯有异。');
+    fs.writeFileSync(path.join(bookDir, 'novel.json'), JSON.stringify({
+        id: 'nb_r9', title: '注入书', stage: 'writing', sessions: [],
+        cast: [], chapters: {
+            1: { title: '开篇', latest: 1, versions: [1], chars: 20, summary: '开篇', path: '注入书/正文/第1章-开篇-v1.md', files: [{ file: '注入书/正文/第1章-开篇-v1.md', version: 1 }] },
+        },
+    }, null, 2));
+    const before = walkFiles(root).map((f) => path.relative(root, f)).sort();
+
+    const res = await drive({ method: 'GET', url: `${PREFIX}/projects/注入书/injection` });
+    assert.equal(res.statusCode, 200, res.body);
+    const v = res.json.value;
+    assert.equal(v.chapter, 2, '默认章 = 最新已写章 + 1');
+    assert.equal(v.defaultChapter, 2);
+    assert.ok(Array.isArray(v.sections) && v.sections.length > 0, '要有分段统计');
+    assert.ok(v.totalChars > 0);
+    assert.ok(v.budget && Number.isFinite(v.budget.packBudget) && Number.isFinite(v.budget.appendBudget));
+    assert.ok(v.tokens && v.tokens.approx > 0 && typeof v.tokens.note === 'string');
+    assert.ok(v.rendered.includes('第2章'), '注入全文应含本章细纲（模型收到的就是这段）');
+
+    // 显式章号
+    const explicit = await drive({ method: 'GET', url: `${PREFIX}/projects/注入书/injection?chapter=5` });
+    assert.equal(explicit.statusCode, 200, explicit.body);
+    assert.equal(explicit.json.value.chapter, 5);
+    // 非法章号 fail-loud
+    const bad = await drive({ method: 'GET', url: `${PREFIX}/projects/注入书/injection?chapter=abc` });
+    assert.equal(bad.statusCode, 400);
+    assert.equal(bad.json.error.code, 'BAD_CHAPTER');
+    // 只读：不新增任何文件（不写 basis、不建索引库）
+    const after = walkFiles(root).map((f) => path.relative(root, f)).sort();
+    assert.deepEqual(after, before, '注入预览不得产生任何写盘副作用');
+});
+
+
+// ── R10：/update-check 更新检测（只读 registry、只报不装、错误人话）────────
+test('R10 /update-check：有新版本/已最新/参数非法/上游失败 四种回包', async () => {
+    const orig = updateFetchImpl;
+    try {
+        updateFetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ name: 'dsh-novel-forge', version: '9.9.9' }) });
+        const r1 = await drive({ method: 'GET', url: `${PREFIX}/update-check?current=1.2.3` });
+        assert.equal(r1.statusCode, 200, r1.body);
+        assert.equal(r1.json.value.current, '1.2.3');
+        assert.equal(r1.json.value.latest, '9.9.9');
+        assert.equal(r1.json.value.available, true);
+        assert.equal(r1.json.value.relation, 'outdated');
+        assert.match(r1.json.value.command, /npm install -g dsh-novel-forge@latest/);
+        assert.ok(!('installed' in r1.json.value), '只报不装：回包不得有已安装/已执行字段');
+
+        updateFetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ version: '1.2.3' }) });
+        const r2 = await drive({ method: 'GET', url: `${PREFIX}/update-check?current=1.2.3` });
+        assert.equal(r2.json.value.available, false);
+        assert.equal(r2.json.value.relation, 'current');
+
+        const r3 = await drive({ method: 'GET', url: `${PREFIX}/update-check?current=not-a-version` });
+        assert.equal(r3.statusCode, 400);
+        assert.equal(r3.json.error.code, 'BAD_VERSION');
+
+        const r4 = await drive({ method: 'GET', url: `${PREFIX}/update-check` });
+        assert.equal(r4.statusCode, 400);
+        assert.equal(r4.json.error.code, 'BAD_VERSION');
+
+        updateFetchImpl = async () => ({ ok: false, status: 503, json: async () => ({}) });
+        const r5 = await drive({ method: 'GET', url: `${PREFIX}/update-check?current=1.2.3` });
+        assert.equal(r5.statusCode, 502);
+        assert.equal(r5.json.error.code, 'UPDATE_CHECK_FAILED');
+        assert.match(r5.json.error.message, /HTTP 503/);
+    } finally {
+        updateFetchImpl = orig;
+    }
 });

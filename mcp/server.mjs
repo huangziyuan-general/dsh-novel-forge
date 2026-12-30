@@ -22,6 +22,11 @@
 // 姿势是「查一下这本书」，把整本写口全权交给任意客户端没必要；要写入就改开读写授权。
 import { buildStandaloneTools, toInputSchema } from '../lib/mcp-standalone.js';
 import { httpConfigFromEnv, embedHttpFromEnv } from '../lib/engine-http.js';
+import {
+    parseBookScope, parseMaxResultChars, parsePermissionSpec, summarizeAuditEntry, truncateResultText,
+} from '../lib/mcp-policy.js';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -29,6 +34,37 @@ const { version } = require('../package.json');
 
 const root = process.env.NOVEL_FORGE_ROOT ?? process.cwd();
 const readOnly = process.env.NOVEL_FORGE_READONLY === '1';
+// 模块级三级权限（NOVEL_FORGE_MODULES，如 chapters=ro,settings=ro,ledger=rw）+ 作品白名单
+// （NOVEL_FORGE_BOOKS）+ 读返回预算（NOVEL_FORGE_MAX_RESULT_CHARS）+ 调用审计日志
+// （NOVEL_FORGE_AUDIT_LOG）——策略判定在 lib/mcp-policy.js（纯函数），这里只读环境变量
+// 并 fail-fast：配错就拒绝启动，别带病跑成「悄悄全放行」。
+const permissionSpec = parsePermissionSpec(process.env.NOVEL_FORGE_MODULES ?? '');
+if (!permissionSpec.ok) {
+    process.stderr.write(`[dsh-novel-forge-mcp] 启动失败：${permissionSpec.error}\n`);
+    process.exit(1);
+}
+const bookScope = parseBookScope(process.env.NOVEL_FORGE_BOOKS ?? '');
+if (!bookScope.ok) {
+    process.stderr.write(`[dsh-novel-forge-mcp] 启动失败：${bookScope.error}\n`);
+    process.exit(1);
+}
+const maxResult = parseMaxResultChars(process.env.NOVEL_FORGE_MAX_RESULT_CHARS ?? '');
+if (!maxResult.ok) {
+    process.stderr.write(`[dsh-novel-forge-mcp] 启动失败：${maxResult.error}\n`);
+    process.exit(1);
+}
+const auditLog = (process.env.NOVEL_FORGE_AUDIT_LOG ?? '').trim();
+
+/** 调用审计（JSONL）：只记动作/对象/结果/耗时/返回字符数，不记正文（summarizeAuditEntry 白名单）。 */
+function writeAudit(entry) {
+    if (auditLog === '') return;
+    try {
+        fs.mkdirSync(path.dirname(auditLog), { recursive: true });
+        fs.appendFileSync(auditLog, `${JSON.stringify(entry)}\n`);
+    } catch (error) {
+        process.stderr.write(`[dsh-novel-forge-mcp] 审计日志写入失败（不影响调用）：${error.message}\n`);
+    }
+}
 // 人工闸（缺省关，行为不变）：宿主内这两道闸走 cordis.patch.yml 旋钮，MCP 通道靠环境
 // 变量。开 requireHumanApprove 后细纲批准在本通道**没有入口**（没有面板）——等价于
 // 「模型只读规划、人工在宿主侧批准」；INSTALL-MCP.md 写清了这个取舍。
@@ -54,6 +90,8 @@ const { tools, call } = await buildStandaloneTools(root, {
     readOnlyReason: readOnly ? 'NOVEL_FORGE_READONLY=1（MCP 通道以只读装配）' : '',
     requireHumanApprove,
     requireHumanProject,
+    permissions: permissionSpec.permissions,
+    books: bookScope.books,
     ...(engineHttp.config !== null ? { engineHttp: engineHttp.config } : {}),
     ...(embedHttp.config !== null ? { embedHttp: embedHttp.config } : {}),
 });
@@ -117,13 +155,25 @@ function handleMessage(line) {
             case 'tools/call': {
                 const name = params?.name;
                 const args = params?.arguments ?? {};
+                const startedAt = Date.now();
                 call(name, args)
                     .then((result) => {
+                        const fullText = JSON.stringify(result, null, 2);
+                        const shown = truncateResultText(fullText, maxResult.maxResultChars);
+                        writeAudit(summarizeAuditEntry({
+                            tool: name, args, ok: true, ms: Date.now() - startedAt,
+                            resultChars: shown.originalChars,
+                        }));
                         reply(id, {
-                            content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+                            content: [{ type: 'text', text: shown.text }],
                         });
                     })
                     .catch((error) => {
+                        const denied = error?.code === 'CAPABILITY_DENIED' || error?.code === 'BOOK_SCOPE_DENIED';
+                        writeAudit(summarizeAuditEntry({
+                            tool: name, args, ok: false, ms: Date.now() - startedAt,
+                            resultChars: 0, error: String(error?.message ?? error), denied,
+                        }));
                         reply(id, {
                             content: [{ type: 'text', text: `${error.message}` }],
                             isError: true,
@@ -141,6 +191,12 @@ function handleMessage(line) {
 
 const gateNote = [
     readOnly ? 'mode=readonly（写库动作将 fail-loud 拒绝）' : '',
+    Object.keys(permissionSpec.permissions).length > 0
+        ? `modules=${Object.entries(permissionSpec.permissions).map(([k, v]) => `${k}:${v}`).join(',')}`
+        : '',
+    Array.isArray(bookScope.books) ? `books=${bookScope.books.join(',')}` : '',
+    maxResult.maxResultChars !== null ? `maxResultChars=${maxResult.maxResultChars}` : '',
+    auditLog !== '' ? 'audit=on' : '',
     requireHumanApprove ? 'requireHumanApprove=1（细纲批准模型面拒绝）' : '',
     requireHumanProject ? 'requireHumanProject=1（阶段/承诺书/伏笔豁免的松动半模型面拒绝）' : '',
     engineHttp.config !== null ? `engine=byo-http（model=${engineHttp.config.model}）` : 'engine=off（未配置 NOVEL_FORGE_API_BASE，旁路引擎不可用）',

@@ -2007,6 +2007,13 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_project', 'synopsis_update', { action: 'synopsis_update', book: A, synopsis: '主角：墨\n目标：复仇\n阻碍：旧敌\n代价：失去所爱\n结局：归于平静' }],
         ['novel_project', 'init', { action: 'init', book: '自检副书', genre: '测试' }],
         ['novel_project', 'promise_template', { action: 'promise_template', book: A, force: true }],
+        // 书稿状态快照 + 回收站（备份/列表/恢复/回收站三动作；恢复用不存在的 id 走业务性 skip）
+        ['novel_project', 'backup', { action: 'backup', book: A, tag: '自检' }],
+        ['novel_project', 'backups', { action: 'backups', book: A }],
+        ['novel_project', 'backup_restore', { action: 'backup_restore', book: A, backupId: 'b_missing' }],
+        ['novel_project', 'trash', { action: 'trash', book: A }],
+        ['novel_project', 'trash_restore', { action: 'trash_restore', book: A, backupId: 't_missing' }],
+        ['novel_project', 'trash_purge', { action: 'trash_purge', book: A }],
         // promise_review 需要模型引擎（本桩缺席）→ 业务性 skip，但必须在覆盖集里
         ['novel_project', 'promise_review', { action: 'promise_review', book: A }],
         ['novel_outline', 'save_book', { action: 'save_book', book: A, outline: '# 全书大纲\n自检用大纲' }],
@@ -2039,6 +2046,8 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         ['novel_worldbook', 'export', { action: 'export', book: A }],
         // 批量导入（payload 行式/自由文本 → parseWorldbookImport，errors 走真校验器）
         ['novel_worldbook', 'import', { action: 'import', book: A, payload: '自检导入设定|自检关键词|批量导入的设定内容' }],
+        // 酒馆只读导入（世界书/预设/角色卡）：默认预览不落盘，回执 tavern 走真校验器
+        ['novel_worldbook', 'import_tavern', { action: 'import_tavern', book: A, payload: '{"entries":{"0":{"key":["自检酒馆"],"content":"来自酒馆的自检设定"}}}' }],
         ['novel_worldbook', 'remove', { action: 'remove', book: A, id: '自检设定' }],
         ['novel_worldbook', 'remove', { action: 'remove', book: A, id: '自检双键' }],
         // 世界规则台账四动作（设定域 × 冲突优先级：report-only，简报带「世界设定纪律」段）

@@ -114,6 +114,10 @@ stdio，零第三方依赖——宿主 peer 包缺席也能启动（输出校验
 | `NOVEL_FORGE_READONLY` | 可选 | `1` = 只读 | 只读授权：读全开、写全拒（写正文/改账本/删文件/导出 fail-loud）。适合「让我查一下这本书」的客户端；检索索引在只读模式下不建不写。 |
 | `NOVEL_FORGE_REQUIRE_HUMAN_APPROVE` | 可选 | `1` = 开 | 细纲批准只剩人工——MCP 通道里的模型 `novel_outline approve` / 导入补批被拒。注意：MCP 通道没有面板，开启后批准**在本通道没有入口**（等价于「模型只读规划、人工在宿主侧批准」），要么去 DSH 宿主里批，要么别开。 |
 | `NOVEL_FORGE_REQUIRE_HUMAN_PROJECT` | 可选 | `1` = 开 | 项目面松动闸门锁死：阶段重置、phase 带 force（绕过入场条件）、承诺书覆盖、伏笔回收豁免证据校验——模型面全拒。与宿主内的 `requireHumanProject` 旋钮同语义（宿主内走 cordis.patch.yml，MCP 通道走这里）。 |
+| `NOVEL_FORGE_MODULES` | 可选 | 如 `chapters=ro,planning=rw,quality=none` | 按模块三级权限（`rw` 读写 / `ro` 只读 / `none` 不可见）：`project,planning,settings,ledger,chapters,search,quality,library`。未写的模块不限制；`ro` 只列有只读能力的工具并拒写调用；`none` 工具不出现在列表里。写法非法启动即失败退出。 |
+| `NOVEL_FORGE_BOOKS` | 可选 | 如 `书甲,书乙` | 作品范围白名单（逗号/顿号/换行分隔；不配＝全部书）。范围外的 `book` 调用被拒（`BOOK_SCOPE_DENIED`，无副作用）。 |
+| `NOVEL_FORGE_MAX_RESULT_CHARS` | 可选 | 正整数 ≥ 100 | 单次工具返回文本的字符预算；超了截断并在文末标注原始字数。用于控制外部客户端的上下文占用。 |
+| `NOVEL_FORGE_AUDIT_LOG` | 可选 | 文件路径 | 调用审计 JSONL：每次 `tools/call` 记工具名、脱敏参数（参数名+字符数，不记正文）、耗时、结果字符数、成功/拒绝。写不进只打 stderr，不阻断调用。 |
 
 ### 出网端点（可选；不配＝不出网）
 

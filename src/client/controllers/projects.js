@@ -143,6 +143,45 @@ export function createProjectsController(ctx) {
 		finally { state.listDeleting = false; notify(); }
 	};
 
+	/** 更新检测（GET /update-check）：只读 npm registry 最新版本号，只展示升级命令，不自动安装。 */
+	const checkUpdate = async () => {
+		if (state.updateChecking) return;
+		const current = String(state.version || (typeof window !== 'undefined' && window.__NOVEL_FORGE_VERSION__) || '').trim();
+		if (current === '') {
+			state.updateError = '读不到当前面板版本号，无法检测更新（刷新面板重试）';
+			notify();
+			return;
+		}
+		state.updateChecking = true; state.updateError = ''; notify();
+		try {
+			state.updateInfo = await apiFetch(`/update-check?current=${encodeURIComponent(current)}`);
+		} catch (error) {
+			state.updateInfo = null;
+			state.updateError = String(error?.message ?? error);
+		} finally { state.updateChecking = false; notify(); }
+	};
+
+	/** 写前注入预览：模型收到的简报全文 + 预算报账（GET /injection，只读零 token）。 */
+	const loadInjection = async (id, chapter) => {
+		const bookId = id || state.selected;
+		if (!bookId) return;
+		const mine = seq.open;
+		const arg = chapter !== undefined && chapter !== null ? String(chapter) : String(state.injectionChapter ?? '');
+		const wanted = arg.trim();
+		const qs = wanted === '' ? '' : `?chapter=${encodeURIComponent(wanted)}`;
+		state.injectionLoading = true; state.injectionError = ''; notify();
+		try {
+			const value = await apiFetch(`/projects/${encodeURIComponent(bookId)}/injection${qs}`);
+			if (mine !== seq.open) return; // 期间已切书：丢弃陈旧简报
+			state.injection = value;
+			if (value?.chapter !== undefined) state.injectionChapter = String(value.chapter);
+		} catch (error) {
+			if (mine !== seq.open) return;
+			state.injection = null;
+			state.injectionError = String(error?.message ?? error);
+		} finally { if (mine === seq.open) { state.injectionLoading = false; notify(); } }
+	};
+
 	const openProject = async (id) => {
 		const myOpen = ++seq.open;
 		// 换书必然换章内容：使所有在途 loadChapter 的响应作废（它们的 seq 已过期）
@@ -168,6 +207,8 @@ export function createProjectsController(ctx) {
 		state.continuity = null; state.continuityError = ''; state.batchResult = null; state.revising = null;
 		state.dashboard = null; state.dashboardError = '';
 		state.diagnosis = null; state.diagnosisError = '';
+		// 注入预览也属于「上一本书」：连着上一本书的简报全文挂在 B 书头上 = 假依据
+		state.injection = null; state.injectionError = ''; state.injectionChapter = '';
 		state.reader = null; // 阅读器也属于「上一本书」
 		player.stop();
 		notify();
@@ -659,6 +700,6 @@ export function createProjectsController(ctx) {
 	return {
 		loadElements, loadChapterList, refreshProjects, claimProject, renameProject, cloneProject,
 		deleteListProject, openProject, createProject, deleteProject, goBack, rotateSession, createSession,
-		loadContinuity, loadDiagnosis, loadDashboard, runRevision, loadReviewIssues, setReviewSelection, setReviewIssueStatus, writeSingleChapter, runBatch, saveBookChars, loadRecoveryCandidate,
+		loadContinuity, loadDiagnosis, loadDashboard, loadInjection, checkUpdate, runRevision, loadReviewIssues, setReviewSelection, setReviewIssueStatus, writeSingleChapter, runBatch, saveBookChars, loadRecoveryCandidate,
 	};
 }

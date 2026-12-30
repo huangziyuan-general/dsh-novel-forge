@@ -26,6 +26,8 @@
    ├─ batch-checkpoint.json # 批量断点 + records 逐章状态/错误/调用指标（status: running→done|partial）
    ├─ index.db            # 检索索引（派生物：删了重跑 novel_search build 即得）
    ├─ invocations/         # 幂等回执（重复请求识别；保留最近 200 个 / 30 天）
+   ├─ backups/            # 书稿状态快照（index.json + 每份快照目录；写章/提案/面板保存自动拍，保最近 5 份；不含正文多版本文件）
+   ├─ trash/              # 回收站（index.json + 被删条目存证：世界书条目/场景契约/术语/整书 novel.json）
    ├─ recovery-pruned.json # 已清理恢复候选的有界索引（404 区分已清理与不存在）
    ├─ annotations.json    # 可重定位审稿批注（open / resolved / stale）
    ├─ extraction-proposals.json # 待人工编辑、选择和应用的档案候选

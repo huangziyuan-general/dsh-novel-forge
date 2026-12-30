@@ -1,0 +1,16 @@
+[
+  {
+    "id": "F1",
+    "setup": "后屋封了三年的木门外半夜响起叩门声",
+    "chapter": 1,
+    "plan": 3,
+    "payoffChapter": null
+  },
+  {
+    "id": "F2",
+    "setup": "周砚腕上缠着另一截红线，两截红线对上师父就会回来",
+    "chapter": 2,
+    "plan": 5,
+    "payoffChapter": null
+  }
+]

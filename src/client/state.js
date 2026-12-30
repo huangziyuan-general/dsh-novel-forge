@@ -63,6 +63,12 @@ export function initialState() {
 		dashboard: null, dashboardLoading: false, dashboardError: '',
 		// 黄金三章诊断（GET /diagnose，同为纯函数零 token）：null = 没查过
 		diagnosis: null, diagnosisLoading: false, diagnosisError: '',
+		// 写前注入预览（GET /injection，只读零 token）：模型收到的简报全文 + 预算报账。
+		// injectionChapter 是输入框值（空串 = 用服务端默认「最新已写章+1」）。
+		injection: null, injectionLoading: false, injectionError: '', injectionChapter: '',
+		// 更新检测（GET /update-check，按需触发、只读不装）：version 是面板版本号（apply 写入）。
+		version: typeof window !== 'undefined' && window.__NOVEL_FORGE_VERSION__ ? String(window.__NOVEL_FORGE_VERSION__) : '',
+		updateInfo: null, updateChecking: false, updateError: '',
 		// 批量起草（D2）：表单值 + 忙标记 + 结果
 		batchFrom: 1, batchCount: 3, batchConcurrency: 1, batchForce: false,
 		batchBusy: false, batchResult: null,

@@ -1,0 +1,183 @@
+{
+  "id": "nb_my9tfwi7_v4moun6m",
+  "schemaVersion": 1,
+  "title": "灯下归客",
+  "genre": "悬疑",
+  "logline": "替无名客点灯的灯倌，在每一截红线里找回失踪的师父。",
+  "sessions": [],
+  "platform": "qidian",
+  "stage": "writing",
+  "phases": {
+    "writing": {
+      "status": "in_progress",
+      "at": "2026-12-30T07:30:56.022Z"
+    }
+  },
+  "createdAt": "2026-12-30T07:30:55.951Z",
+  "updatedAt": "2026-12-30T07:30:56.061Z",
+  "approvals": {
+    "outline": {
+      "1": true,
+      "2": true
+    },
+    "outlinePrints": {
+      "1": "997f8c327a21ed9dd94b44dfc98fa2b776027883",
+      "2": "305afd7227dfa46f652264f4d01193157e7964cf"
+    },
+    "outlineVia": {
+      "1": "tool",
+      "2": "tool"
+    }
+  },
+  "chapters": {
+    "1": {
+      "title": "灯下无客",
+      "versions": [
+        1
+      ],
+      "files": [
+        {
+          "version": 1,
+          "file": "灯下归客/正文/第1章-灯下无客-v1.md"
+        }
+      ],
+      "latest": 1,
+      "path": "灯下归客/正文/第1章-灯下无客-v1.md",
+      "chars": 2112,
+      "summary": "沈青梧雨夜点灯发现红线，周砚取灯留下师父的木牌，后屋木门响起叩门声。",
+      "keyLines": [
+        "她正要转身回铺，身后却传来不紧不慢的三声叩门。",
+        "声音是从后屋那扇封了三年的木门外传来的。"
+      ],
+      "gate": {
+        "at": "2026-12-30T07:30:56.009Z",
+        "coverage": 100,
+        "drift": null,
+        "missedScenes": [],
+        "bannedHits": [],
+        "requirements": [],
+        "conditional": [],
+        "passed": true,
+        "chars": 2112,
+        "targetRatio": 70
+      },
+      "sourceRefs": {
+        "version": 1,
+        "basis": {
+          "version": 2,
+          "digest": "a1742883935ba6f2",
+          "sources": [
+            {
+              "type": "outline",
+              "hash": "94af46bf82690b95"
+            },
+            {
+              "type": "contract",
+              "hash": "140bedbf9c3f6d56"
+            },
+            {
+              "type": "worldbook",
+              "hash": "24b613da0e464c02"
+            }
+          ]
+        },
+        "factsSig": [],
+        "foreshadowsHash": "ba13e9c1d9e703eb",
+        "previousChapter": null,
+        "contentHash": "8e2ab4f12b3a9fc4"
+      },
+      "updatedAt": "2026-12-30T07:30:56.022Z"
+    },
+    "2": {
+      "title": "红线",
+      "versions": [
+        1
+      ],
+      "files": [
+        {
+          "version": 1,
+          "file": "灯下归客/正文/第2章-红线-v1.md"
+        }
+      ],
+      "latest": 1,
+      "path": "灯下归客/正文/第2章-红线-v1.md",
+      "chars": 2123,
+      "summary": "红线浸水显出城北土地庙，沈青梧从庙祝口中问出周家管家取线旧事，在巷口与周砚对质。",
+      "keyLines": [
+        "所以我得先问一句，小灯倌，你敢不敢跟我去看看，他留下的那盏灯？"
+      ],
+      "gate": {
+        "at": "2026-12-30T07:30:56.048Z",
+        "coverage": 100,
+        "drift": null,
+        "missedScenes": [],
+        "bannedHits": [],
+        "requirements": [],
+        "conditional": [],
+        "passed": true,
+        "chars": 2123,
+        "targetRatio": 71
+      },
+      "sourceRefs": {
+        "version": 1,
+        "basis": {
+          "version": 2,
+          "digest": "c583e6f282e8eca7",
+          "sources": [
+            {
+              "type": "outline",
+              "hash": "4e0c7a31b405fb10"
+            },
+            {
+              "type": "contract",
+              "hash": "140bedbf9c3f6d56"
+            },
+            {
+              "type": "worldbook",
+              "hash": "24b613da0e464c02"
+            }
+          ]
+        },
+        "factsSig": [
+          "周砚|身份=自称替沈青梧师父跑腿的周家少爷",
+          "沈青梧|怀中的木牌=刻着师父名讳的旧木牌",
+          "沈青梧|身份=长夜灯铺灯倌"
+        ],
+        "foreshadowsHash": "ba13e9c1d9e703eb",
+        "previousChapter": {
+          "chapter": 1,
+          "version": 1,
+          "contentHash": "1978af7d78aea2ca"
+        },
+        "contentHash": "872258001d03da93"
+      },
+      "updatedAt": "2026-12-30T07:30:56.061Z"
+    }
+  },
+  "cast": [
+    "沈青梧",
+    "周砚"
+  ],
+  "proposals": [],
+  "gateFailures": {},
+  "outlineContract": "strict",
+  "pacing": {
+    "chapters": {
+      "1": {
+        "types": [
+          "locale"
+        ],
+        "tier": "normal",
+        "tension": 3
+      },
+      "2": {
+        "types": [],
+        "tier": "normal",
+        "tension": 3
+      }
+    }
+  },
+  "quality": {
+    "debts": {}
+  }
+}

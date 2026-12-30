@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.17.0 (2026-12-30)
+
+- 新增（数据安全）：书稿状态快照与回收站。写章提交、提案应用、面板保存前自动快照（`novel.json` + 大纲/人物/设定/账本，保留最近 5 份；正文版本化永不覆盖故不备份）；`novel_project` 增 `backup` / `backups` / `backup_restore`（恢复前自动再拍一份 pre-restore）；世界书条目、场景契约、术语删除与整书软删的 `novel.json` 写入 `.novel/trash/` 并可恢复（`trash` / `trash_restore` / `trash_purge`）。
+- 新增（MCP 协作层）：外部 stdio 通道按模块三级权限（`NOVEL_FORGE_MODULES`：`project,planning,settings,ledger,chapters,search,quality,library`，`rw/ro/none`；只读工具列表与读写判定同源）、作品范围白名单（`NOVEL_FORGE_BOOKS`）、调用审计 JSONL（`NOVEL_FORGE_AUDIT_LOG`，参数脱敏只记名与字数）、返回字符预算（`NOVEL_FORGE_MAX_RESULT_CHARS`）；非法配置启动即失败退出。
+- 新增（酒馆只读导入）：`novel_worldbook action=import_tavern` 自动识别酒馆世界书 / 预设 / 角色卡（V1/V2/V3），默认预览、`apply:true` 才落盘；预设转 Markdown 时宏按字面保留、脚本不执行并告警；角色卡落人物卡并登记 cast；目标文件已存在则拒绝覆盖。
+- 新增（注入预览）：REST `GET /projects/:id/injection?chapter=N` 与面板「AI 写前简报（注入预览）」——与 `novel_briefing` 同一组装实现，返回分段字数、核心包/追加段预算、丢弃块、截断/冲突/告警、token 粗估与注入全文；只读、零写盘、零模型调用。
+- 新增（更新检测与旧数据迁移）：设置页「检测更新」走 REST `GET /update-check?current=x.y.z`，只读 npm registry latest 版本号并展示升级命令（不自动安装；离线/上游失败给可读原因）；`scripts/migrate-legacy.mjs`（`npm run migrate-legacy`）对工作区全部书 dry-run 或 `--apply` 迁移（复用 `migrateNovel` 单一实现；每本先备份到 `.novel/legacy-backup-*.json` 并写审计行；超前版本/坏 JSON 不碰）。
+- 新增（合成样例库与发布验收）：`samples/灯下归客/` 合成样例书 + 说明；`npm run verify-release` 检查版本四落点、客户端产物版本与时效、`files` 清单、CHANGELOG 段头、静态审计三件套、发行面隐私扫描与样例库结构完整性（`--tests` 附跑全量测试）。
+- 文档：同步 TOOLS / DATA-LAYOUT / PANEL / CONFIG / DEVELOPMENT / INSTALL-MCP（新动作、新环境变量、出网行为：设置页「检测更新」仅在你点击时访问 `registry.npmjs.org`）。
+
 ## v1.16.0 (2026-12-30)
 
 - 修复（审查项·工程词误伤）：工程词正则里的「钩子落」会拦下普通叙述（如「铁钩子落在地上」）→ 内容门禁误报 blocking `engineering-term-leak`、审计面同步误报；现移除该词，保留「卷末/章末/章首/情节钩子」「埋下钩子」等明确工程词。

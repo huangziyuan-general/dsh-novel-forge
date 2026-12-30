@@ -18,7 +18,7 @@
 
 import { h } from '../react.js';
 import { color, space, font, weight, footerStyle, stackStyle, inputStyle } from '../styles.js';
-import { Card, Btn, Chip, Section, Fold, Feedback } from '../ui.js';
+import { Card, Btn, Chip, Section, Fold, Feedback, Mono } from '../ui.js';
 import { Ico } from '../icons.js';
 
 /**
@@ -151,6 +151,46 @@ function HostSaveBar({ draftCount, saving, savedAt, error, notice, writable }) {
 	);
 }
 
+/** 版本与更新：当前版本 + 按需检测（只读 npm registry，只展示升级命令，不自动安装）。 */
+function VersionCard({ state: s }) {
+	const current = s.version || (typeof window !== 'undefined' ? window.__NOVEL_FORGE_VERSION__ : '') || '';
+	const info = s.updateInfo ?? null;
+	const busy = s.updateChecking === true;
+	return Card({ tone: 'plain' },
+		Section({
+			icon: Ico('bolt', { size: 13 }),
+			title: '版本与更新',
+			right: h('span', { style: { display: 'flex', alignItems: 'center', gap: space.xs } },
+				Chip({}, 'v' + (current || '?')),
+				Btn({ variant: 'secondary', size: 'sm', action: 'check-update', disabled: busy },
+					busy ? '检测中…' : '检测更新'),
+			),
+		},
+		h('span', { style: { fontSize: font.caption, color: color.text3, lineHeight: 1.7 } },
+			'检测只读 npm registry 的最新版本号，不自动安装；升级命令自己在终端执行。'),
+		s.updateError
+			? h('div', { style: { marginTop: space.sm } }, Feedback({ tone: 'err' }, s.updateError))
+			: null,
+		info
+			? h('div', { style: { marginTop: space.sm, display: 'flex', flexDirection: 'column', gap: space.xs } },
+				h('div', { style: { display: 'flex', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' } },
+					Chip({ tone: info.available ? 'warn' : info.relation === 'current' ? 'ok' : 'neutral' },
+						info.available ? `有新版本 v${info.latest}` : info.relation === 'current' ? '已是最新' : `registry v${info.latest}`),
+					h('span', { style: { fontSize: font.caption, color: color.text2, lineHeight: 1.7 } }, info.message || ''),
+				),
+				info.available
+					? h('div', { style: { display: 'flex', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' } },
+						h('span', { style: { fontSize: font.caption, color: color.text3 } }, '升级命令：'),
+						Mono({}, info.command || 'npm install -g dsh-novel-forge@latest'))
+					: null,
+				info.checkedAt
+					? h('span', { style: { fontSize: font.caption, color: color.textDim } }, `检测时间 ${info.checkedAt}`)
+					: null,
+			)
+			: null,
+	));
+}
+
 /** 书级设置去向：一句话说清去哪改，不在此展示当前值（全局页不摆书的数据）。 */
 function BookSettingHint() {
 	return h('div', {
@@ -227,6 +267,7 @@ export function SettingsView({ state: s }) {
 			error: s.error, notice: s.notice,
 			writable: pc === null ? true : pc.hostConfigWritable !== false,
 		}),
+		VersionCard({ state: s }),
 		BookSettingHint(),
 		CapabilityFold(),
 

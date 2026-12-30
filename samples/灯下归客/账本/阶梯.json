@@ -1,0 +1,28 @@
+[
+  {
+    "name": "主线",
+    "rungs": [
+      {
+        "chapter": 3,
+        "label": "灯铺夜遇周砚，灯芯红线牵出三年前的旧案，沈青梧…",
+        "check": "核对节点情节点是否兑现（novel_outline align 里程碑台账同源）"
+      },
+      {
+        "chapter": 7,
+        "label": "两人沿两截红线寻访旧人，发现师父当年借点灯之名…",
+        "check": "核对节点情节点是否兑现（novel_outline align 里程碑台账同源）"
+      },
+      {
+        "chapter": 10,
+        "label": "周家旧宅的最后一盏灯被人提前点亮，师父的下落浮…",
+        "check": "核对节点情节点是否兑现（novel_outline align 里程碑台账同源）"
+      },
+      {
+        "chapter": 20,
+        "label": "真相收束，沈青梧接过长夜灯铺，把师父定下的灯期…",
+        "check": "核对节点情节点是否兑现（novel_outline align 里程碑台账同源）"
+      }
+    ],
+    "id": "L1"
+  }
+]

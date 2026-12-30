@@ -238,6 +238,8 @@ export function createEventsController(ctx) {
 					if (!target.dataset.id) { state.error = '恢复按钮缺少 data-id，未载入任何候选'; notify(); break; }
 					await ctx.loadRecoveryCandidate(target.dataset.id); break;
 			case 'diagnose': await ctx.loadDiagnosis(); break;
+			case 'load-injection': await ctx.loadInjection(); break;
+			case 'check-update': await ctx.checkUpdate(); break;
 			case 'import-demo': case 'import-file': needsModel('请在会话中调用 novel_import 导入'); break;
 			case 'save': state.saveBlocked = ''; await ctx.saveChapter(); break;
 			// 本书每章字数区间（用户 2026-10-20）：保存读编辑框当前值；
@@ -445,6 +447,7 @@ export function createEventsController(ctx) {
 		}
 		// 批量起草表单：留成受控值，但只在提交时才校验（边输边报错太吵）
 		else if (field === 'batch-from') state.batchFrom = e.target.value;
+		else if (field === 'injection-chapter') state.injectionChapter = e.target.value;
 		else if (field === 'batch-count') state.batchCount = e.target.value;
 		else if (field === 'batch-concurrency') state.batchConcurrency = e.target.value;
 		else if (field === 'batch-force') state.batchForce = e.target.checked === true;
