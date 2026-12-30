@@ -46,6 +46,10 @@ dsh web                                            # start; a "🔨 Forge" tab a
 
 Then tell the model "use novel_project init to create a book" and follow the nine-phase board.
 
+> **Scripted / unattended runs (`dsh headless`)**: pass `--permission-mode workspace-write`.
+> The default read-only sandbox rejects every plugin write (the book cannot be created and
+> chapters cannot be stored; the error message points at this flag).
+
 ### ② Agent-installed: let the Agent install it (DSH host)
 
 Copy the whole block into a dsh session:
@@ -179,7 +183,7 @@ Evidence and calibration data in [design philosophy](docs/en/PHILOSOPHY.md).
 | --- | --- |
 | [Installation](docs/en/INSTALL.md) | DSH plugin, three sources / hard refresh / verification / preset deploy / MCP clients |
 | [MCP setup](docs/zh/INSTALL-MCP.md) | Claude Desktop / Cursor / Codex / any stdio client |
-| [24 tools](docs/en/TOOLS.md) | Every `novel_*` tool: parameters, responsibilities, hard constraints |
+| [25 tools](docs/en/TOOLS.md) | Every `novel_*` tool: parameters, responsibilities, hard constraints |
 | [Hard constraints](docs/en/HARD-RULES.md) | 22 AI-writing failure modes and their code-level fixes |
 | [Design philosophy](docs/en/PHILOSOPHY.md) | Why code enforcement beats prompt discipline + real-book evidence |
 | [Panel features](docs/en/PANEL.md) | Session vs panel / typical session flow / panel feature overview |

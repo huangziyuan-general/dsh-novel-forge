@@ -43,7 +43,7 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
    内部走 `mkdir(directory, { recursive: true })` 建父目录。因此 `novel_project init`
    只写 `novel.json` 是**正确行为，不是缺陷**；别去造 `.gitkeep` 占位文件，
    也别为了建目录破例用 node:fs。工具描述已按此改口径（1.0.2）。
-2. **纯逻辑与 io 分离**：`lib/{noai,noai-cross,ledger,pacing,gate,versioning,audit,contextpack,contextpack-group,basis,quality-debt,tag-cache,cognition,ledger-core,relations,arcs,paragraphs,paragraph-merge,quotes,json-syntax,outline-overlap,retention,retention-runtime,annotations,extraction,preferences,reader-promises,impact,context-adaptive,library-semantic,voice,continuity,pledges,samples,derive-guard,style-whitelist,quality-trend,outline-continuity,related-chapters,writing-rules,emotion-beat,world-rules,ladders,outline-align,promise-terms,anchor-diff,ledger-flavor,guardrail-seed,xray,goldfinger,rewrite-guard,promise-revisions,rollback-advice,logline-align,recall-eval,preset-shadow,preset-reconcile,canon-locks,consistency-metrics,consistency-review,outline-log,book-check,rollback-tx,waivers,discipline,repair-scan,zip-write}.js` 必须保持
+2. **纯逻辑与 io 分离**：`lib/{noai,noai-cross,ledger,pacing,gate,versioning,audit,contextpack,contextpack-group,basis,quality-debt,tag-cache,cognition,ledger-core,relations,arcs,paragraphs,paragraph-merge,quotes,json-syntax,outline-overlap,retention,retention-runtime,annotations,extraction,preferences,reader-promises,impact,context-adaptive,library-semantic,voice,continuity,pledges,samples,derive-guard,style-whitelist,quality-trend,outline-continuity,related-chapters,writing-rules,emotion-beat,world-rules,ladders,outline-align,promise-terms,anchor-diff,ledger-flavor,guardrail-seed,xray,goldfinger,rewrite-guard,promise-revisions,rollback-advice,logline-align,recall-eval,preset-shadow,preset-reconcile,canon-locks,consistency-metrics,consistency-review,outline-log,book-check,rollback-tx,waivers,discipline,repair-scan,pov,promise-state,zip-write,engine-http-core}.js` 必须保持
    纯函数（输入输出皆数据），便于 `node --test` 直测；io 只发生在 `lib/fsio.js` 与工具层。
    两种**不算违反**的写法（别当违规去「修」）：**可注入时钟**——`now = Date.now()`
    写成默认参数，调用方传入即纯（`lib/retention-runtime.js`）；**固定纪元常量**——
@@ -136,6 +136,31 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
     历史条目同样受此约束（1.0.0 已全量清洗）。书名只允许出现在仓库内不入发行面的
     监控/工作日志（tmp/ 等 gitignore 面）。
 
+13. **两条新链路的硬纪律（BYO 直连 HTTP + 检索向量层）**：
+    - **纯函数与传输分层**：`lib/engine-http-core.js`（端点规范化/请求体/响应解析/状态码
+      映射/env 解析，零 IO，可 `node --test` 直测）与 `lib/engine-http.js`（传输层 +
+      `export *` 转出纯函数）分开。⚠️ `export *` **只转出不引入作用域**——传输层要直接
+      调用纯函数，必须**显式 import**，否则运行时 ReferenceError。
+    - **向量缓存键必须带模型标识**（`lib/retrieval.js` 的 `vecKey`/`vecKeyOf`：键 =
+      「嵌入模型哈希:内容指纹」）。嵌入向量活在**模型自己的坐标系**里，换模型后旧向量
+      与新查询向量算余弦＝噪声；维度恰好相同时新旧向量还会混在一张表里算 →
+      **静默的错检索**（无任何提示）。因此换模型＝缓存整体失效＝重新嵌入，旧行（裸指纹
+      无前缀）自然查不到、按陈旧处理。`chunks.fp` 列存内容指纹（省掉 kNN 逐块重算
+      sha256），键的取法**只有 `vecKeyOf` 一处**——回填侧与查询侧各写一份必然漂移。
+    - **写章路径的向量回填必须后台**（`lib/index-store.js` 的 `fireVecBackfill`，与
+      `fireLedgerExtract` 同款纪律：按书串行 promise 链 + 每环吞异常 + 链尾兜底 catch）。
+      嵌入是网络调用（批 16 / 60s 超时 / 重试 2 → 最坏一轮 180s），放在同步路径上等于
+      让成稿等三分钟。同步部分只建词法索引（`indexChapters` 的 `embed: null`），后台
+      **不带 exec.signal**（写章落盘即 abort 的信号会把回填一起掐掉＝永远做不成）。
+      三条写路径（写章 / 面板保存 / 提案应用）都走这一条后台旁路，向量层不许只跟上手动 build。
+    - **多路合并的采纳判定用集合差**（`mergeAdoption`），不是「合并比词法长」：合并结果
+      同样被 limit 截断，词法路填满时长度相等 → 长度判据恒假 → 向量/扩写召回被整体丢弃
+      （那正是它们唯一的存在理由）。判据 =「某路带来了词法没有**且进了合并结果**的块」。
+    - **出网必须写进文档**：两条链路默认**不出网**（宿主路由优先）；配了端点后什么会离开
+      本机写在 `docs/zh/CONFIG.md`「出网行为」节（含 MCP 环境变量形态）。含密钥的旋钮
+      **不进 `lib/host-config.js` 的 `HOST_KNOB_KEYS` 白名单**（面板配不了＝安全），代价是
+      作者要手改 `~/.dsh/cordis.patch.yml`——文档里写清改法。
+
 ## 开发与测试
 
 ```bash
@@ -144,6 +169,7 @@ npm run build       # src/client/ → lib/client.js（改客户端源码后必�
 npm run audit       # 静态自检：① 调用了但没导入/声明（硬故障，退出码 1）② 孤儿 dataset.X 读取 ③ 预设
                     # 引用的 novel_* 工具/动作与源码真值对账（scripts/audit-preset.mjs，判定逻辑单一
                     # 实现在 lib/preset-reconcile.js，test/preset-deploy.test.mjs 共用同一份——防两处正则漂移）
+                    # + 中英 docs/*/TOOLS.md 逐工具覆盖与标题计数对账（工具增删漏写文档即失败）
 npm run preview     # 生成可交互 UI 预览 preview/forge-ui.html（内联真产物 + 宿主真 token，离线可开；preview/ 已 gitignore）
 npm test            # node --test test/（纯逻辑单测 + 假 fs 冒烟 + headless 行为测试）
 npm run bench       # 性能基线（scripts/benchmark.mjs，纯本地零模型调用）：文风六维 / 写章门禁编排 /

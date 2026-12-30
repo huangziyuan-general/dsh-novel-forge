@@ -44,7 +44,7 @@ dsh plugin --profile web add link:/path/to/dsh-novel-forge
 
 **Step 2 · Restart DSH web, then hard-refresh the browser** (the client bundle is snapshotted at process start; without a restart it's as if you never installed it).
 
-**Step 3 · Verify the install**: a standalone "🔨 Forge" tab appears in the right sidebar; in a session, ask the model to "list the novel tools" — you should see 24 `novel_*` tools. The agent preset "Novel Forge" is also auto-deployed to `~/.dsh/.agent-presets/novel-forge/` (skipped if already present, never overwritten; `DSH_NOVEL_FORGE_REDEPLOY=1` forces a redeploy, `DSH_NOVEL_FORGE_SKIP_DEPLOY=1` disables it).
+**Step 3 · Verify the install**: a standalone "🔨 Forge" tab appears in the right sidebar; in a session, ask the model to "list the novel tools" — you should see 25 `novel_*` tools. The agent preset "Novel Forge" is also auto-deployed to `~/.dsh/.agent-presets/novel-forge/` (skipped if already present, never overwritten; `DSH_NOVEL_FORGE_REDEPLOY=1` forces a redeploy, `DSH_NOVEL_FORGE_SKIP_DEPLOY=1` disables it).
 
 Installed and want to start writing? Three steps:
 
@@ -96,7 +96,7 @@ No DSH required (Node ≥ 20). Put the following config into your client's MCP s
 >    - Claude Desktop: add mcpServers.novel-forge (command=npx, args=["-y","dsh-novel-forge@latest"], env.NOVEL_FORGE_ROOT=<workspace>) to ~/Library/Application Support/Claude/claude_desktop_config.json, then restart.
 >    - Cursor: add the same mcpServers block to ~/.cursor/mcp.json, then restart.
 >    - Codex / other stdio: register the same entry in the mcp server list.
-> 3. After setup, send "list the novel_* tools" in the session — you should see 24 tools; create a book via novel_project init (nine-phase board).
+> 3. After setup, send "list the novel_* tools" in the session — you should see 25 tools; create a book via novel_project init (nine-phase board).
 > 4. Do not auto-write chapters — novel_outline approve the outline before each chapter.
 > ```
 

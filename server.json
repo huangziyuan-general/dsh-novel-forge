@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.huangziyuan-general/dsh-novel-forge",
   "title": "dsh-novel-forge",
-  "description": "中文长篇写作 MCP Server：24 个工具，用硬门禁治理 AI 写长篇的失忆、设定崩坏与 AI 味",
+  "description": "中文长篇写作 MCP Server：25 个工具，用硬门禁治理 AI 写长篇的失忆、设定崩坏与 AI 味",
   "repository": {
     "url": "https://github.com/huangziyuan-general/dsh-novel-forge",
     "source": "github"

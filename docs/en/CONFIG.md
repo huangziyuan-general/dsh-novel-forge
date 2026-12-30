@@ -25,9 +25,37 @@
 | draftRepair.enabled | false | batch drafting **bounded repair loop**: when the body gate rejects a commit (mechanical audit / content gate / outline bans), feed the rejection reason back to the model for a full rewrite and resubmit; off by default (keeps "rejected chapters stay candidates, resume manually") |
 | draftRepair.rounds | 2 | repair rounds per chapter cap (1–3; the 3rd rejection trips the same-chapter breaker, hard cap 3). Budget exhausted and still rejected → chapter settles as a `needs-attention` checkpoint (fix outline/contract and resume), no runaway calls |
 | includeHostCompensation | false | **host-compensation discipline switch**: entries marked `compensation` in `lib/discipline.js` (present-delivery degradation, turn output budget eaten by preamble) are not injected by default — they compensate for host/protocol problems, not writing discipline, and cost resident tokens every turn. Turn on when an older host still hits those shapes (finish deadlock / a write turn truncated by preamble); behavior returns to 1.15.x. Originals stay in the single source — no knowledge lost |
+| engine.http.baseUrl | (empty = off) | **BYO direct HTTP**: side channels (polish / proofread / annotate / expand / draft / ledger extract / consistency review) call your own OpenAI-compatible endpoint instead of the host route. Give the root **including the version segment** (e.g. `https://<your-endpoint>/v1`; the plugin appends `/chat/completions`); protocol must be http/https. When the host has a model service the **host route wins** — this block only matters when the host has none |
+| engine.http.apiKey | (empty) | Bearer credential for that endpoint. Empty = the endpoint needs no credential (common for local inference servers). **The panel does not offer this knob** — secret-bearing knobs stay out of the panel whitelist; edit `~/.dsh/cordis.patch.yml` by hand |
+| engine.http.model | (empty) | Model name. On the HTTP transport the model has a single source: per-channel `engine.channels.*.model` overrides do not apply on this line |
+| search.embedding.enabled | false | **Retrieval vector layer**: adds a semantic recall route to long-form search (a paraphrase still finds the original paragraph). On = body chunks are sent to your embedding endpoint to be vectorized; off = purely local lexical retrieval, zero outbound traffic |
+| search.embedding.baseUrl | (empty) | Embedding endpoint root (including the version segment; the plugin appends `/embeddings`). Required when `enabled=true` |
+| search.embedding.model | (empty) | Embedding model name. Required when `enabled=true`. **Changing the model invalidates the whole vector cache** (cache keys carry the model identity, so vectors from one model are never mixed into another model's coordinate space — that would silently retrieve the wrong passage) |
+| search.embedding.apiKey | (empty) | Embedding endpoint credential. Also not in the panel — edit the patch file by hand |
+| search.embedding.dims | 0 | 0 = take the dimension from the endpoint's response (no pre-check); a positive number = verify dimensions up front, skip and report the batch on mismatch (keeps wrong-dimension vectors out of the cache) |
 
 > The entire `engine` block can be omitted — omitting means "use the current route, retry 2×, don't write session", the most worry-free default.
 > The plugin still loads when the host has no model service; only when a side channel is actually called does it return a readable error.
+
+### Outbound traffic (what leaves your machine once you configure an endpoint)
+
+By default **nothing leaves**: when the host route is available, every model call goes through the host;
+retrieval, gates and audits are computed locally. The plugin only talks to the network on its own when you
+**explicitly configure** one of the two endpoint kinds below — and those requests **bypass the host** and go
+straight to the address you wrote.
+
+| Channel | What leaves the machine | When | How to turn it off |
+| --- | --- | --- | --- |
+| `engine.http` (BYO direct HTTP) | prompts and model output of the side channels (polish / proofread / annotate / expand / draft / ledger extract / consistency review input fragments) | when those side channels are called | drop the whole `engine.http` block → back to the host route |
+| `search.embedding` (retrieval vector layer) | **chunks of your own manuscript** (~300 chars each) and your search queries | during index build / after a chapter write / panel save / proposal apply (vector backfill), and on every `novel_search query` | `search.embedding.enabled: false` → local lexical retrieval only |
+
+Two things worth knowing: vector backfill runs in the **background** (the chapter commit returns immediately,
+it does not wait for embeddings), and an embedding failure only disables the semantic route — lexical
+retrieval keeps working. The vector cache is a **derived artifact**: delete `book/.novel/index.db` and re-run
+`novel_search build` to rebuild it.
+
+The MCP channel configures both endpoint kinds through environment variables
+(`NOVEL_FORGE_API_BASE/KEY/MODEL`, `NOVEL_FORGE_EMBED_BASE/KEY/MODEL`) — see the MCP install guide.
 
 ---
 

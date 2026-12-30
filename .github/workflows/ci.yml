@@ -14,12 +14,18 @@ jobs:
       # 最低支持线 + 当前发行线，升级宿主先在这里红。
       fail-fast: false
       matrix:
-        dsh: [0.2.2-rc.1, 0.3.0-rc.4]
+        # 0.2.2-rc.1 最低支持线 / 0.3.0-rc.4 当前发行线 / 0.4.0-rc.1 兼容声明线（COMPATIBILITY.md）
+        dsh: [0.2.2-rc.1, 0.3.0-rc.4, 0.4.0-rc.1]
+        node: [22]
+        include:
+          # engines 声明 >=24：最新宿主线加测 Node 24（其余组合跑 Node 22 控制矩阵规模）
+          - dsh: 0.4.0-rc.1
+            node: 24
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       # 宿主真实 SDK（@deepseek-ai/dsh-tools 等）不在依赖里，本地靠

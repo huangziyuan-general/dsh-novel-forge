@@ -46,6 +46,9 @@ dsh web                                            # 启动，右侧栏出现「
 
 在会话里说一句「用 novel_project init 建一本书」，跟着九阶段看板走即可开写。
 
+> **脚本化 / 无人值守跑（`dsh headless`）**：必须加 `--permission-mode workspace-write`。
+> 默认的只读沙箱会把插件的写盘全拒（书建不出来、正文也存不进，报错文案会指路这一条）。
+
 ### ② 自动装：让 Agent 帮你装（DSH 宿主）
 
 复制下面这段发给 dsh 会话：
@@ -175,7 +178,7 @@ Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局�
 | --- | --- |
 | [安装方式](docs/zh/INSTALL.md) | DSH 插件三种来源 / 硬刷新 / 验证 / 预设部署 / MCP 客户端 |
 | [MCP 接入](docs/zh/INSTALL-MCP.md) | Claude Desktop / Cursor / Codex / 任意 stdio 客户端 |
-| [24 个工具](docs/zh/TOOLS.md) | `novel_*` 全量工具参数、职责、硬约束 |
+| [25 个工具](docs/zh/TOOLS.md) | `novel_*` 全量工具参数、职责、硬约束 |
 | [硬约束全表](docs/zh/HARD-RULES.md) | 22 条 AI 写作通病与对应代码解法 |
 | [设计哲学](docs/zh/PHILOSOPHY.md) | 为什么代码强制 > 提示词自觉 + 真机证据 |
 | [面板功能](docs/zh/PANEL.md) | 会话与面板分工 / 典型会话流 / 面板功能一览 |

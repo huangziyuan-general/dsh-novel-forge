@@ -38,7 +38,7 @@ test('★ parse：行式可省验证法 + 坏行进 errors + 同线多级归组'
     assert.equal(bad.errors.length, 2, '坏行进 errors 不炸整批');
     assert.match(bad.errors[0], /缺线名/);
     assert.match(bad.errors[1], /章号/);
-    assert.deepEqual(parseLadderLines(''), { lines: [], errors: [] }, '空输入零线零错');
+    assert.deepEqual(parseLadderLines(''), { lines: [], errors: [], notices: [] }, '空输入零线零错');
 });
 
 test('★ reconcile：线按 name upsert + 同章级覆盖保留 reached + id gap 安全 + remove 删整线', () => {

@@ -137,16 +137,16 @@ test('ledger: 时点推演——第 n 章看到的是当时的值，不是最新
         { entity: '测试角色', key: '境界', value: '筑基一层', chapter: 12, note: '' },
         { entity: '测试角色', key: '境界', value: '练气九层', chapter: 8, note: '' }, // 补录：章号居中、写入最后
         { entity: '测试角色', key: '位置', value: '青云峰', chapter: 5, note: '' },
-        { entity: '沈砚', key: '境界', value: '金丹', chapter: 4, note: '' },
+        { entity: '陆昭', key: '境界', value: '金丹', chapter: 4, note: '' },
     ];
     const at10 = factsAt(facts, 10);
     assert.equal(at10.find((r) => r.entity === '测试角色' && r.key === '境界').value, '练气九层', '取章号 ≤10 里最大的那条，与写入顺序无关');
     assert.equal(at10.find((r) => r.key === '位置').value, '青云峰', '第5章的位置记到第10章仍有效');
     assert.equal(factsAt(facts, 12).find((r) => r.entity === '测试角色' && r.key === '境界').value, '筑基一层', '第12章之后才是最新值');
     assert.equal(factsAt(facts, 2).length, 0, '第2章时还没人登场');
-    assert.equal(factsAt(facts, 5).length, 3, '第5章：测试角色两键 + 沈砚一键');
+    assert.equal(factsAt(facts, 5).length, 3, '第5章：测试角色两键 + 陆昭一键');
     assert.deepEqual(factsAt(facts, 6, { entities: ['测试角色'] }).map((r) => r.key).sort(), ['位置', '境界'].sort(), '实体过滤');
-    assert.deepEqual(factsAt(facts, 6, { keys: ['境界'] }).map((r) => r.entity).sort(), ['测试角色', '沈砚'].sort(), '键过滤');
+    assert.deepEqual(factsAt(facts, 6, { keys: ['境界'] }).map((r) => r.entity).sort(), ['测试角色', '陆昭'].sort(), '键过滤');
     assert.throws(() => factsAt(facts, 0), /正整数/);
 });
 
@@ -163,7 +163,7 @@ test('ledger: statusTimeline——按章升序给演化线', () => {
         { entity: '测试角色', key: '境界', value: '筑基一层', chapter: 12, note: '突破' },
         { entity: '测试角色', key: '境界', value: '练气三层', chapter: 3, note: '' },
         { entity: '测试角色', key: '位置', value: '青云峰', chapter: 5, note: '' },
-        { entity: '沈砚', key: '境界', value: '金丹', chapter: 4, note: '' },
+        { entity: '陆昭', key: '境界', value: '金丹', chapter: 4, note: '' },
     ];
     const t = statusTimeline(facts, '测试角色');
     assert.deepEqual(t.map((r) => r.chapter), [3, 5, 12], '章号升序，与写入顺序无关');

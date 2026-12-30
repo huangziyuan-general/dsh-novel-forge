@@ -36,10 +36,24 @@ const registerCount = (indexSrc.match(/ctx\.tools\.register\(/g) ?? []).length;
 
 const { ok, findings } = reconcilePreset({ registry, presetText, registerCount });
 
-if (ok) {
-    console.log(`audit-preset: 预设对账通过（${registry.size} 个工具 × ${fs.readdirSync(PRESET_DIR).filter((n) => n.endsWith('.yml')).length} 份 yml，哨兵 ${registerCount}）`);
+// ④ 工具文档覆盖：中英文 TOOLS.md 必须逐工具列条目、且标题计数与源码真值一致
+// （工具新增后文档漏写 = 发行漂移：用户看到的工具表缺项、数量说法对不上）。
+const docFindings = [];
+for (const [rel, label] of [['docs/zh/TOOLS.md', '个工具'], ['docs/en/TOOLS.md', 'tools']]) {
+    let doc = null;
+    try { doc = fs.readFileSync(path.join(root, rel), 'utf8'); } catch { docFindings.push(`${rel} 不存在`); continue; }
+    const head = doc.match(new RegExp(`^##\\s*(\\d+)\\s*${label}`, 'm'));
+    if (head === null) docFindings.push(`${rel} 缺「## N ${label}」标题`);
+    else if (Number(head[1]) !== registry.size) docFindings.push(`${rel} 标题写 ${head[1]} ${label}，源码真值 ${registry.size}`);
+    for (const name of registry.keys()) {
+        if (!doc.includes(name)) docFindings.push(`${rel} 缺工具条目：${name}`);
+    }
+}
+
+if (ok && docFindings.length === 0) {
+    console.log(`audit-preset: 预设对账通过（${registry.size} 个工具 × ${fs.readdirSync(PRESET_DIR).filter((n) => n.endsWith('.yml')).length} 份 yml，哨兵 ${registerCount}；工具文档覆盖 zh/en TOOLS.md 齐备）`);
     process.exit(0);
 }
-for (const f of findings) console.log(`  ✗ ${f}`);
-console.log(`audit-preset: 发行漂移 ${findings.length} 处`);
+for (const f of [...findings, ...docFindings]) console.log(`  ✗ ${f}`);
+console.log(`audit-preset: 发行漂移 ${findings.length + docFindings.length} 处`);
 process.exit(1);

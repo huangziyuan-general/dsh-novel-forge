@@ -85,9 +85,13 @@ function SessionFatigueBanner({ session, copied }) {
 				Ico('warn', { size: 13 }), hard ? '上下文体量将满' : '会话疲劳'),
 			h('span', { style: hintStyle },
 				`本会话已写 ${session.chapters} 章 · 首稿均长 ${session.firstAvg} 字`
-				// 口径必须写出来：首稿＝门禁驳回前的初稿，不是成稿字数（0.18.0——旧文案只写
-				// 「全书基线」，读者把 1459 当成"放行了短章"，实际那是被顶回来之前的初稿）
-				+ '（首稿＝门禁驳回前的初稿，非成稿'
+				// 口径必须写出来，但**按事实分流**（0.21.x）：0.18.0 的文案一律写
+				// 「首稿＝门禁驳回前的初稿，非成稿」——可本章一次过时首稿**就是**成稿，
+				// 那句话自相矛盾（真机实测：一次过的章，回执仍说首稿不是成稿）。
+				// 现在看「本会话有几章的首稿被门禁驳回过」再落笔。
+				+ ((session.rejectedFirstDrafts ?? 0) > 0
+					? `（首稿＝门禁驳回前的初稿，非成稿（本会话 ${session.rejectedFirstDrafts} 章的首稿被驳回过）`
+					: '（首稿＝该章第一次提交的稿；本会话各章均一次过，首稿即成稿')
 				+ (session.bookFirstAvg > 0 ? ` · 其它会话首稿均值 ${session.bookFirstAvg} 字` : '')
 				+ '）'),
 		),

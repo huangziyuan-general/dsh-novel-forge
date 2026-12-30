@@ -35,7 +35,7 @@ dsh plugin --profile web add npm:dsh-novel-forge
 
 **第 2 步 · 重启 DSH web，然后浏览器硬刷新**（客户端 bundle 在进程启动时快照，不重启等于没装）。
 
-**第 3 步 · 验证安装**：右侧栏出现「🔨 锻炉」独立 tab；在会话里让模型「列出小说工具」，应能看到 24 个 `novel_*` 工具。同时 agent 预设「小说锻炉」已自动部署到 `~/.dsh/.agent-presets/novel-forge/`（已存在则跳过，永不覆盖；`DSH_NOVEL_FORGE_REDEPLOY=1` 强制重铺，`DSH_NOVEL_FORGE_SKIP_DEPLOY=1` 关闭）。
+**第 3 步 · 验证安装**：右侧栏出现「🔨 锻炉」独立 tab；在会话里让模型「列出小说工具」，应能看到 25 个 `novel_*` 工具。同时 agent 预设「小说锻炉」已自动部署到 `~/.dsh/.agent-presets/novel-forge/`（已存在则跳过，永不覆盖；`DSH_NOVEL_FORGE_REDEPLOY=1` 强制重铺，`DSH_NOVEL_FORGE_SKIP_DEPLOY=1` 关闭）。
 
 装完想立刻开写？三步走：
 
@@ -87,7 +87,7 @@ dsh plugin --profile web add npm:dsh-novel-forge
 >    - Claude Desktop：写入 ~/Library/Application Support/Claude/claude_desktop_config.json 的 mcpServers.novel-forge（command=npx，args=["-y","dsh-novel-forge@latest"]，env.NOVEL_FORGE_ROOT=<工作区>），然后重启。
 >    - Cursor：写入 ~/.cursor/mcp.json 的同名 mcpServers 块，然后重启。
 >    - Codex / 其它 stdio：在 mcp server 列表里注册同名条目。
-> 3. 接入后在会话里发一句「列出 novel_* 工具」，应能看到 24 个工具；建书走 novel_project init（九阶段看板引导）。
+> 3. 接入后在会话里发一句「列出 novel_* 工具」，应能看到 25 个工具；建书走 novel_project init（九阶段看板引导）。
 > 4. 装完不要自动写章——写章前先 novel_outline approve 细纲。
 > ```
 

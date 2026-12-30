@@ -115,9 +115,25 @@ stdio，零第三方依赖——宿主 peer 包缺席也能启动（输出校验
 | `NOVEL_FORGE_REQUIRE_HUMAN_APPROVE` | 可选 | `1` = 开 | 细纲批准只剩人工——MCP 通道里的模型 `novel_outline approve` / 导入补批被拒。注意：MCP 通道没有面板，开启后批准**在本通道没有入口**（等价于「模型只读规划、人工在宿主侧批准」），要么去 DSH 宿主里批，要么别开。 |
 | `NOVEL_FORGE_REQUIRE_HUMAN_PROJECT` | 可选 | `1` = 开 | 项目面松动闸门锁死：阶段重置、phase 带 force（绕过入场条件）、承诺书覆盖、伏笔回收豁免证据校验——模型面全拒。与宿主内的 `requireHumanProject` 旋钮同语义（宿主内走 cordis.patch.yml，MCP 通道走这里）。 |
 
+### 出网端点（可选；不配＝不出网）
+
+MCP 通道没有宿主模型服务时，可以自己指定端点。两组变量互相独立，**全不配＝零出网**；
+只配一半（给了 BASE/KEY 却没给 MODEL）会在**启动时**直接报错退出，不带病运行。
+
+| 变量 | 取值 | 说明 |
+| --- | --- | --- |
+| `NOVEL_FORGE_API_BASE` | 如 `https://<你的端点>/v1` | BYO 直连的引擎端点根（**含版本段**，插件拼 `/chat/completions`）。旁路工序（润色/校对/打标/扩写/起草/账本抽取/一致性复核）改走它 |
+| `NOVEL_FORGE_API_KEY` | 可选 | 该端点的 Bearer 凭证；本地推理服务可不配 |
+| `NOVEL_FORGE_MODEL` | 如你端点上的模型名 | 引擎模型名（HTTP 传输下 model 单一来源） |
+| `NOVEL_FORGE_EMBED_BASE` | 如 `https://<你的端点>/v1` | 检索向量层的嵌入端点根（插件拼 `/embeddings`）。开了它，**正文块**会被送到这个端点做向量化 |
+| `NOVEL_FORGE_EMBED_KEY` | 可选 | 嵌入端点凭证 |
+| `NOVEL_FORGE_EMBED_MODEL` | 嵌入模型名 | 换这个模型＝向量缓存整体失效（不会把旧模型的向量混进新模型） |
+
+> 出网口径与副作用见 [配置文档 · 出网行为](CONFIG.md#出网行为配了端点之后什么会离开你的机器)。
+
 ## 验证
 
-接入后在对话里说「列出小说工具」：应看到 **24 个** `novel_*` 工具；再说
+接入后在对话里说「列出小说工具」：应看到 **25 个** `novel_*` 工具；再说
 「用 novel_project init 建一本测试书」，`NOVEL_FORGE_ROOT` 下出现新书目录即通。
 
 ## 能力边界
@@ -129,6 +145,6 @@ stdio，零第三方依赖——宿主 peer 包缺席也能启动（输出校验
 ## 常见问题
 
 - **启动失败（server 起不来 / 立刻退出）**：多半是 Node 版本不够（需 ≥ 20；≥ 22 才能启用检索索引，缺 `node:sqlite` 时自动降级为关键词匹配，不影响其他工具）；或装到的是 1.7.2 之前的旧版本（在宿主外启动有缺陷）——`npx -y dsh-novel-forge@latest` 会拉最新，全局安装先 `npm view dsh-novel-forge version` 确认。
-- **工具不显示（客户端里看不到 24 个 `novel_*`）**：改完配置必须**重启客户端**才生效；确认 server 进程在客户端的 MCP 面板/日志里是 connected；再确认 `NOVEL_FORGE_ROOT` 填了——路径不存在或不可写时 server 启动即报错，工具自然一个都列不出来。
+- **工具不显示（客户端里看不到 25 个 `novel_*`）**：改完配置必须**重启客户端**才生效；确认 server 进程在客户端的 MCP 面板/日志里是 connected；再确认 `NOVEL_FORGE_ROOT` 填了——路径不存在或不可写时 server 启动即报错，工具自然一个都列不出来。
 - **路径错误（找不到书 / 找不到工作区）**：`NOVEL_FORGE_ROOT` 缺省取进程 cwd；GUI 客户端的 cwd 不可控，务必用绝对路径显式设置。确认该目录存在且当前用户对它有读写权限（权限不足时同样表现为「找不到书」）。
 - **权限问题（写不了）**：书稿只落在 `NOVEL_FORGE_ROOT` 下（containment 与宿主同语义），该目录不可写时全部写入类工具报错；把路径指到你有写权限的目录即可，别用 `/` 或系统目录。

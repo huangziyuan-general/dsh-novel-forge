@@ -21,6 +21,7 @@
 // 导出二进制）一律 fail-loud（FS_READONLY）**，查询/读取类工具照常。外部客户端最常的
 // 姿势是「查一下这本书」，把整本写口全权交给任意客户端没必要；要写入就改开读写授权。
 import { buildStandaloneTools, toInputSchema } from '../lib/mcp-standalone.js';
+import { httpConfigFromEnv, embedHttpFromEnv } from '../lib/engine-http.js';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -33,11 +34,28 @@ const readOnly = process.env.NOVEL_FORGE_READONLY === '1';
 // 「模型只读规划、人工在宿主侧批准」；INSTALL-MCP.md 写清了这个取舍。
 const requireHumanApprove = process.env.NOVEL_FORGE_REQUIRE_HUMAN_APPROVE === '1';
 const requireHumanProject = process.env.NOVEL_FORGE_REQUIRE_HUMAN_PROJECT === '1';
+// BYO 直连 HTTP（第三传输）：配了 NOVEL_FORGE_API_BASE/KEY/MODEL 后，润色/打标/扩写/
+// 批量起草等旁路引擎工序在本通道点亮（此前 MCP 模式引擎恒不可用）。三缺二 fail-fast：
+// 配了一半宁可拒绝启动，也不要让「引擎为什么不可用」变成一轮排障。
+const engineHttp = httpConfigFromEnv(process.env);
+if (engineHttp.error !== null) {
+    process.stderr.write(`[dsh-novel-forge-mcp] 启动失败：${engineHttp.error}\n`);
+    process.exit(1);
+}
+// 检索向量层（embedding）：独立旋钮（NOVEL_FORGE_EMBED_BASE/KEY/MODEL）——嵌入是检索
+// 基建，不占 engine 通道；没配 = 词法档照常，配了一半同样 fail-fast 拒绝启动。
+const embedHttp = embedHttpFromEnv(process.env);
+if (embedHttp.error !== null) {
+    process.stderr.write(`[dsh-novel-forge-mcp] 启动失败：${embedHttp.error}\n`);
+    process.exit(1);
+}
 const { tools, call } = await buildStandaloneTools(root, {
     readOnly,
     readOnlyReason: readOnly ? 'NOVEL_FORGE_READONLY=1（MCP 通道以只读装配）' : '',
     requireHumanApprove,
     requireHumanProject,
+    ...(engineHttp.config !== null ? { engineHttp: engineHttp.config } : {}),
+    ...(embedHttp.config !== null ? { embedHttp: embedHttp.config } : {}),
 });
 
 const toolDefs = tools.map((t) => ({
@@ -125,5 +143,7 @@ const gateNote = [
     readOnly ? 'mode=readonly（写库动作将 fail-loud 拒绝）' : '',
     requireHumanApprove ? 'requireHumanApprove=1（细纲批准模型面拒绝）' : '',
     requireHumanProject ? 'requireHumanProject=1（阶段/承诺书/伏笔豁免的松动半模型面拒绝）' : '',
+    engineHttp.config !== null ? `engine=byo-http（model=${engineHttp.config.model}）` : 'engine=off（未配置 NOVEL_FORGE_API_BASE，旁路引擎不可用）',
+    embedHttp.config !== null ? `embed=on（model=${embedHttp.config.model}）` : 'embed=off（未配置 NOVEL_FORGE_EMBED_BASE，检索走词法档）',
 ].filter(Boolean).join('；');
 process.stderr.write(`[dsh-novel-forge-mcp] ready: ${tools.length} tools, workspace=${root}${gateNote ? `，${gateNote}` : ''}\n`);

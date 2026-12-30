@@ -59,7 +59,7 @@ test('进入 analyzeParagraphs 的 issues，且改写建议指向正确形态', 
 });
 
 test('正常章不产生任何语句不通顺告警（整章级反证）', () => {
-    const clean = '他把话说清楚，转身就走。\n\n沈砚掐住笔杆，笔尖在纸上顿了半拍，才落下去。\n\n他把账本搬到了西厢。';
+    const clean = '他把话说清楚，转身就走。\n\n陆昭掐住笔杆，笔尖在纸上顿了半拍，才落下去。\n\n他把账本搬到了西厢。';
     const r = analyzeParagraphs(clean);
     const bad = r.paragraphs.filter((p) => p.issues.some((i) => i.includes('语句不通顺')));
     assert.equal(bad.length, 0, `误报了：${JSON.stringify(r.paragraphs)}`);

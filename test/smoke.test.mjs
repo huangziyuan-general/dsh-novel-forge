@@ -183,9 +183,9 @@ const GOOD_CHAPTER = [
     '她忽然吹熄了灯。',
 ].join('\n');
 
-test('装载：24 个工具注册 + 系统提示注入', () => {
+test('装载：25 个工具注册 + 系统提示注入', () => {
     assert.equal(hasSdk, true, '缺宿主 SDK symlink：先 npm run setup-dev');
-    assert.equal(ctx._registered.length, 24);
+    assert.equal(ctx._registered.length, 25);
     // 全工具 schema 形状守卫（parameters 已被 define-tool 归一为 JSON Schema）：
     // 新工具最容易漏 output.schema 声明 / additionalProperties:false / required 指向不存在的字段。
     for (const t of ctx._registered) {
@@ -235,7 +235,8 @@ test('严格参数：垫片包装 execute 拒绝未知字段（宿主参数 sche
         ['novel_project', 'novel_outline', 'novel_character', 'novel_worldbook', 'novel_scene', 'novel_briefing',
          'novel_write_chapter', 'novel_ledger', 'novel_relation', 'novel_arc', 'novel_quality', 'novel_noai_scan', 'novel_audit', 'novel_style',
          'novel_propose', 'novel_import', 'novel_export', 'novel_glossary', 'novel_clone_project',
-         'novel_diagnose', 'novel_polish', 'novel_search', 'novel_library', 'novel_extract'],
+         'novel_diagnose', 'novel_polish', 'novel_search', 'novel_library', 'novel_extract',
+         'novel_chars'],
     );
     assert.equal(ctx._sections.length, 1);
     assert.ok(ctx._sections[0].text.includes('代码强制') === false);
@@ -1862,10 +1863,10 @@ test('★ B2 死后状态变更（账本级）：死亡后的新状态被一致�
     assert.ok(hit.where.includes('陈九'));
 
     // 只有死亡记录、没有任何后续状态变更 → 不误报
-    await tool('novel_ledger').execute({ action: 'update', book, chapter: 2, updates: '沈砚|状态|阵亡' }, exec);
+    await tool('novel_ledger').execute({ action: 'update', book, chapter: 2, updates: '陆昭|状态|阵亡' }, exec);
     const aud2 = await tool('novel_audit').execute({ book, chapter: 1, continuity: true }, exec);
     assert.ok(
-        !aud2.continuityResult.issues.some((i) => i.code === 'posthumous-change' && i.where.includes('沈砚')),
+        !aud2.continuityResult.issues.some((i) => i.code === 'posthumous-change' && i.where.includes('陆昭')),
         '同章死亡且无后续变更 → 不误报',
     );
 });
@@ -2278,7 +2279,7 @@ test('★ 接线：写章简报注入契约到期提醒与样稿；润色 analyz
 // ── P4a：落盘后的审计写失败不得拖垂整章 ────────────────────────────────
 
 const AUDIT_CHAPTER = [
-    '沈砚把族谱摊在长案上，指腹顺着墨迹一行行往下走。祠堂的灯芯爆了个火星，他也没抬头。',
+    '陆昭把族谱摊在长案上，指腹顺着墨迹一行行往下走。祠堂的灯芯爆了个火星，他也没抬头。',
     '',
     '「这一页不对。」他说。',
     '',
@@ -2288,7 +2289,7 @@ const AUDIT_CHAPTER = [
     '',
     '「少爷，天黑了。」老头把灯搁在案角，灯焰歪了歪，「族谱不是给您对账用的。」',
     '',
-    '沈砚笑了一下，把册子合上，压在手掌底下。',
+    '陆昭笑了一下，把册子合上，压在手掌底下。',
     '',
     '「那它是给谁用的？」',
     '',
@@ -2296,7 +2297,7 @@ const AUDIT_CHAPTER = [
     '',
     '他把灯芯拨亮，重新把册子从第一行走了一遍。墨色新旧不齐，第七行那处毛边的纤维还发白，撕走的时间不长，也许就在昨夜。',
     '',
-    '沈砚盯着那点泥，忽然觉得第七行空出来的位置，正好能写下一个人的名字。',
+    '陆昭盯着那点泥，忽然觉得第七行空出来的位置，正好能写下一个人的名字。',
 ].join('\n');
 
 test('★ 落盘成功后的 saved 审计写失败：整章不得被报成失败（假阴性会诱导出重复版本）', async () => {
@@ -2305,7 +2306,7 @@ test('★ 落盘成功后的 saved 审计写失败：整章不得被报成失败
     await setOutlineContract(B, 'warn'); // 本用例只关心审计断链，不关心细纲格式
     await tool('novel_outline').execute({
         action: 'save_chapter', book: B, chapter: 1,
-        outline: '第1章：祠堂对账。出场：沈砚。事件：族谱第七行被撕走（伏笔：河滩青泥）。',
+        outline: '第1章：祠堂对账。出场：陆昭。事件：族谱第七行被撕走（伏笔：河滩青泥）。',
     }, exec);
     await tool('novel_outline').execute({ action: 'approve', book: B, chapter: 1 }, exec);
 
@@ -2328,7 +2329,7 @@ test('★ 落盘成功后的 saved 审计写失败：整章不得被报成失败
     try {
         const r = await tool('novel_write_chapter').execute({
             book: B, chapter: 1, title: '祠堂对账', content: AUDIT_CHAPTER,
-            summary: '沈砚在祠堂发现族谱第七行被撕走，守祠人袖口有河滩青泥。', cast: '沈砚',
+            summary: '陆昭在祠堂发现族谱第七行被撕走，守祠人袖口有河滩青泥。', cast: '陆昭',
         }, exec);
         assert.ok(tripped >= 1, '前置：这一章必须真的撞上 saved 审计写失败');
         assert.equal(r.version, 1,

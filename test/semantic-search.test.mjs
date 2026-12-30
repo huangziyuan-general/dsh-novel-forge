@@ -161,7 +161,7 @@ test('纯函数：isWeakResult——零命中必扩，命中够多或已有扎�
     assert.equal(isWeakResult(Array.from({ length: 5 }, () => ({ hitRatio: 0.2 })), { limit: 8 }), false, '命中过半就不扩');
 });
 
-test('纯函数：mergeExpandedHits——去重按证据重排、剥 evidence、取最好 bm25', () => {
+test('纯函数：mergeExpandedHits——多路 RRF 融合、剥内部 credit、取最好 bm25', () => {
     const A1 = { chapter: 1, seq: 0, score: -3, hitRatio: 0.25, snippet: '甲路摘录' };
     const A2 = { chapter: 1, seq: 0, score: -1, hitRatio: 0.5, snippet: '乙路摘录' };
     const B = { chapter: 2, seq: 1, score: -2, hitRatio: 1, snippet: '仅乙路', tags: '斗笠' };
