@@ -135,6 +135,21 @@ test('★ 主线 label：卷头章区间括注必须整段剥掉（不留「（�
     }
 });
 
+test('★ 主线 label：带空格的区间（第 1–3 章）同样整段剥掉，卷头主题词不抢具体章节节点', () => {
+    const { lines } = seedLadderFromOutline([
+        '# 大纲',
+        '## 卷一：雨夜（第 1–3 章）',
+        '- 第 1 章「多走的一刻」：角色甲发现刻漏每夜多走一刻。',
+        '- 第 2 章「钟里旧名」：角色甲开锁窥钟见到旧布卷。',
+        '- 第 3 章「三更换人」：角色丙验漏撕开封条一角。',
+    ].join('\n'));
+    const rung = lines[0].rungs.find((x) => x.chapter === 3);
+    assert.ok(rung, '第 3 章有级');
+    assert.ok(!/（第|（\s|雨夜；/.test(rung.label), `不得残留区间碎片或卷头占位：${rung.label}`);
+    assert.ok(rung.label.includes('多走的一刻'), `label 要带具体章节节点：${rung.label}`);
+    assert.ok(!rung.label.includes('第 1–3'), `不得残留章号区间：${rung.label}`);
+});
+
 test('★ 非数值弧线：有关键词但无「从X到Y」结构的设定 bullet 不派生（不误抽）', () => {
     // 真实书稿实证：卷内设定 bullet「主角＝某机构顾问…身份错位反复立威」「入某派为外门杂役…」
     // 命中 NON_NUMERIC_LINE 的关键词（身份/打脸）但没有弧线结构，旧实现走

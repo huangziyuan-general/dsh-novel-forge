@@ -161,6 +161,22 @@ test('M3 手工承诺书派生出结构化清单，promise_review 不再被「�
         assert.deepEqual(promiseItemsFromMarkdown(manual).map((i) => i.id), ['clue']);
         assert.deepEqual(promiseItemsFromMarkdown('## 可核验条款\n师徒互动|师傅,徒弟|1').map((i) => i.label), ['师徒互动']);
         assert.deepEqual(promiseItemsFromMarkdown('没有清单段的承诺书'), []);
+        // 清单段写成自然行文条目（无 id｜label 格式）也要派生出清单——手工承诺书常见写法
+        const natural = promiseItemsFromMarkdown([
+            '## 读者承诺清单',
+            '- 前三章内让异常变成可追查的线索链，不悬置。',
+            '- 每章给一次微兑现：信息揭示或情绪落点。',
+        ].join('\n'));
+        assert.deepEqual(natural.map((i) => i.label), ['前三章内让异常变成可追查的线索链', '每章给一次微兑现']);
+        assert.deepEqual(natural.map((i) => i.id), ['term-1', 'term-2']);
+        // 结构化条目与自然条目混写：两者都保留，自然条目不许被静默丢弃
+        const mixed = promiseItemsFromMarkdown([
+            '## 读者承诺清单',
+            '- clue｜线索有伏笔：关键线索必须提前出现。',
+            '- 每章给一次微兑现。',
+        ].join('\n'));
+        assert.deepEqual(mixed.map((i) => i.id), ['clue', 'term-1']);
+        assert.deepEqual(mixed.map((i) => i.label), ['线索有伏笔', '每章给一次微兑现']);
         // 手工承诺书**没有**清单段 → 复核明确报错并给出补法（不再指向会覆盖承诺书的模板）
         await project.execute({ action: 'promise', book: BOOK, promise: '只有一段散文，没有清单。' }, exec);
         await assert.rejects(() => project.execute({ action: 'promise_review', book: BOOK }, exec), /手工承诺书/);

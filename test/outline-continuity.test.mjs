@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { checkOutlineContinuity } from '../lib/outline-continuity.js';
+import { checkOutlineContinuity, checkOutlineFactAttribution } from '../lib/outline-continuity.js';
 
 const DEATH_FACTS = [
     { entity: '沈青', key: '生死', value: '已死', chapter: 5 },
@@ -80,6 +80,37 @@ test('细纲用当前值 → 零命中', () => {
 test('空细纲/空台账 → 零命中不炸', () => {
     assert.deepEqual(checkOutlineContinuity({ chapter: 1, outline: '', facts: [], relations: [] }).issues, []);
     assert.deepEqual(checkOutlineContinuity({ chapter: 1, outline: '正文若干。', facts: [], relations: [] }).issues, []);
+});
+
+test('★ 细纲把前章账本事实安到另一个角色嘴上 → warning；归属正确不误报', () => {
+    const facts = [
+        { entity: '角色甲', key: '发现', value: '灯绳比旧年紧了一指', chapter: 1 },
+        { entity: '角色乙', key: '态度', value: '劝角色甲别多事', chapter: 1 },
+    ];
+    const bad = checkOutlineFactAttribution({
+        chapter: 2,
+        outline: '- 暗扣来历：他想起角色乙说「绳比旧年紧了一指」，暗扣是近年新加的。',
+        facts, castNames: ['角色甲', '角色乙', '角色丙'],
+    });
+    assert.equal(bad.issues.length, 1, '第2章细纲同型冲突必须点名');
+    assert.equal(bad.issues[0].code, 'outline-fact-misattribution');
+    assert.equal(bad.issues[0].severity, 'warning', 'advisory 不拦');
+    assert.match(bad.issues[0].message, /角色乙/);
+    assert.match(bad.issues[0].message, /角色甲/);
+
+    const good = checkOutlineFactAttribution({
+        chapter: 2,
+        outline: '- 暗扣来历：角色甲说「绳比旧年紧了一指」。',
+        facts, castNames: ['角色甲', '角色乙'],
+    });
+    assert.deepEqual(good.issues, [], '归属与账本一致不报');
+
+    const noVerb = checkOutlineFactAttribution({
+        chapter: 2,
+        outline: '- 批语：角色乙「绳比旧年紧了一指」。',
+        facts, castNames: ['角色甲', '角色乙'],
+    });
+    assert.deepEqual(noVerb.issues, [], '没有言说动词不猜归属');
 });
 
 // ── 接线层：approve 真跑一遍，预检警告并入 note 且批准不被阻断 ──────────

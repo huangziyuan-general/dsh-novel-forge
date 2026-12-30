@@ -32,9 +32,9 @@ const CFG = {
 
 // 与 smoke 同款的码头夹具（覆盖场景「码头斗笠」、含乌篷船/斗笠身影等可扩写召回的词面）
 const CH = [
-    '周砚把斗笠的系带解开，随手搁在码头的石阶上。风灯在桅杆之间摇晃，把江面照成一条条抖动的碎金。他数着远处的更鼓，一声，两声，直到夜风把他的衣角掀起来，又落下。',
+    '林一把斗笠的系带解开，随手搁在码头的石阶上。风灯在桅杆之间摇晃，把江面照成一条条抖动的碎金。他数着远处的更鼓，一声，两声，直到夜风把他的衣角掀起来，又落下。',
     '他等的人没有来。倒是江心有艘乌篷船悄悄靠了岸，船头立着个戴斗笠的身影，一动不动地望了他许久，像是在确认什么。岸上的纤夫收工了，绳索在石桩上勒出细响。',
-    '「你是周砚？」那人终于开口。周砚没有应声，只是把袖中的短刃往里收了半寸。脚下的石阶被夜露浸得发滑，他退半步，靴底碾过一粒碎石。',
+    '「你是林一？」那人终于开口。林一没有应声，只是把袖中的短刃往里收了半寸。脚下的石阶被夜露浸得发滑，他退半步，靴底碾过一粒碎石。',
     '远处有狗吠，吠了两声，很快又停了。他忽然想起师父临走前那句没头没尾的话：这一带的水底下埋着不该埋的东西。那时他只当是醉话。',
     '如今站在码头上，他才觉出江风里那股散不去的腥气是从哪里来的——上游船坞新补的船板在滴桐油，而桐油底下压着的是别的什么。',
 ].join('\n\n');
@@ -197,7 +197,7 @@ test('★ 查询扩写：弱结果触发多路重查，合并召回原词捞不�
     const { validateJsonSchemaValue } = await import('@deepseek-ai/dsh-tools');
     const BOOK = '扩写书';
     await setupBook(BOOK);
-    await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '周砚夜会斗笠人', cast: '周砚' }, exec);
+    await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '林一夜会斗笠人', cast: '林一' }, exec);
     const search = tool('novel_search');
     const built = await search.execute({ action: 'build', book: BOOK }, exec);
     if (built.degraded) { t.skip('本运行时无 sqlite'); return; }
@@ -246,7 +246,7 @@ test('★ 自动打标：落盘即排队补标，查询结果带标签；审计�
     const { pendingAutoAnnotate } = await import('../lib/chapter-commit.js');
     const BOOK = '打标书';
     await setupBook(BOOK);
-    const saved = await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '周砚夜会斗笠人', cast: '周砚' }, exec);
+    const saved = await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '林一夜会斗笠人', cast: '林一' }, exec);
     assert.ok(saved.indexNote.includes('自动打标已排队'), `indexNote 要说实况，实得：${saved.indexNote}`);
     // 任务在飞就等它落定（已完成则 Map 里没有，直接过）
     const inflight = pendingAutoAnnotate(BOOK);
@@ -284,7 +284,7 @@ test('自动打标三闸：config 关掉不排队；引擎缺席跳过不谎报�
         const { novel } = await requireBook(io, OFF);
         const r = await commitChapter({
             config: { ...CFG, search: { autoAnnotate: false } }, io, p, book: OFF, novel, n: 1,
-            title: '码头', content: CH, summary: '周砚夜会斗笠人', castNames: ['周砚'],
+            title: '码头', content: CH, summary: '林一夜会斗笠人', castNames: ['林一'],
             engine: { isAvailable: () => true, run: async () => { throw new Error('不该被调用'); } },
         });
         assert.ok(!r.indexNote.includes('自动打标已排队'), '关掉后 indexNote 不得谎报排队');
@@ -300,7 +300,7 @@ test('自动打标三闸：config 关掉不排队；引擎缺席跳过不谎报�
         const { novel } = await requireBook(io, SKIP);
         const r = await commitChapter({
             config: CFG, io, p, book: SKIP, novel, n: 1,
-            title: '码头', content: CH, summary: '周砚夜会斗笠人', castNames: ['周砚'],
+            title: '码头', content: CH, summary: '林一夜会斗笠人', castNames: ['林一'],
             engine: { isAvailable: () => false, run: async () => { throw new Error('不该被调用'); } },
         });
         assert.ok(!r.indexNote.includes('自动打标已排队'), '引擎缺席不得谎报排队');
@@ -334,7 +334,7 @@ test('自动打标三闸：config 关掉不排队；引擎缺席跳过不谎报�
             const { novel } = await requireBook(io, INFLIGHT);
             await commitChapter({
                 config: CFG, io, p, book: INFLIGHT, novel, n: 1,
-                title: '码头', content: CH, summary: '周砚夜会斗笠人', castNames: ['周砚'],
+                title: '码头', content: CH, summary: '林一夜会斗笠人', castNames: ['林一'],
                 engine: gatedEngine,
             });
         }
@@ -345,7 +345,7 @@ test('自动打标三闸：config 关掉不排队；引擎缺席跳过不谎报�
             const { novel } = await requireBook(io, INFLIGHT);
             second = await commitChapter({
                 config: CFG, io, p, book: INFLIGHT, novel, n: 1,
-                title: '码头', content: CH, summary: '周砚夜会斗笠人', castNames: ['周砚'],
+                title: '码头', content: CH, summary: '林一夜会斗笠人', castNames: ['林一'],
                 engine: gatedEngine,
             });
         }
@@ -386,7 +386,7 @@ test('自动打标失败也落审计行：排队说过的话，失败要有下�
         const { novel } = await requireBook(io, BOOK);
         await commitChapter({
             config: CFG, io, p, book: BOOK, novel, n: 1,
-            title: '码头', content: CH, summary: '周砚夜会斗笠人', castNames: ['周砚'],
+            title: '码头', content: CH, summary: '林一夜会斗笠人', castNames: ['林一'],
             engine: {
                 isAvailable: () => true,
                 run: async () => ({ ok: false, attempts: 1, error: { code: 'MODEL_DOWN', message: '引擎打标失败' } }),
@@ -447,7 +447,7 @@ test('自动打标部分失败也落审计明细：成功块与失败块同时�
         const content = `${CH}\n\n江对岸的灯火一盏盏灭了，只剩渡口还亮着。`;
         await commitChapter({
             config: CFG, io, p, book: BOOK, novel, n: 1,
-            title: '码头', content, summary: '周砚夜会斗笠人', castNames: ['周砚'],
+            title: '码头', content, summary: '林一夜会斗笠人', castNames: ['林一'],
             engine: {
                 isAvailable: () => true,
                 run: async () => {

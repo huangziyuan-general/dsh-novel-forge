@@ -194,9 +194,9 @@ test('vec 表：超限淘汰**先孤儿后最老**——被当前块引用的旧
 // ── backfillVecCache：fp 回填与降级矩阵 ─────────────────────────────────────
 
 const CHUNKS = [
-    { chapter: 1, seq: 0, text: '周砚把斗笠的系带解开，随手搁在码头的石阶上。' },
+    { chapter: 1, seq: 0, text: '林一把斗笠的系带解开，随手搁在码头的石阶上。' },
     { chapter: 1, seq: 1, text: '风灯在桅杆之间摇晃，把江面照成一条条抖动的碎金。' },
-    { chapter: 1, seq: 2, text: '周砚把斗笠的系带解开，随手搁在码头的石阶上。' }, // 与 seq0 同文本 → 同指纹，只嵌一次
+    { chapter: 1, seq: 2, text: '林一把斗笠的系带解开，随手搁在码头的石阶上。' }, // 与 seq0 同文本 → 同指纹，只嵌一次
 ];
 
 test('backfillVecCache：miss 批量嵌入落表、同文本去重（3 块只发 2 条 input）、二次回填全命中零调用', async () => {
@@ -330,7 +330,7 @@ function makeBookIo(book, { readonly = false } = {}) {
     const bookDir = path.join(root, book);
     fs.mkdirSync(path.join(bookDir, '正文'), { recursive: true });
     const content = [
-        '周砚把斗笠的系带解开，随手搁在码头的石阶上。风灯在桅杆之间摇晃，把江面照成一条条抖动的碎金。他数着远处的更鼓，一声，两声，直到夜风把他的衣角掀起来，又落下。',
+        '林一把斗笠的系带解开，随手搁在码头的石阶上。风灯在桅杆之间摇晃，把江面照成一条条抖动的碎金。他数着远处的更鼓，一声，两声，直到夜风把他的衣角掀起来，又落下。',
         '他等的人没有来。倒是江心有艘乌篷船悄悄靠了岸，船头立着个戴斗笠的身影，一动不动地望了他许久，像是在确认什么。岸上的纤夫收工了，绳索在石桩上勒出细响。',
     ].join('\n\n');
     fs.writeFileSync(path.join(bookDir, '正文', '001-码头.md'), content);
@@ -536,9 +536,9 @@ function makeBackend(root2) {
 
 if (hasSdk) {
     const CH = [
-        '周砚把斗笠的系带解开，随手搁在码头的石阶上。风灯在桅杆之间摇晃，把江面照成一条条抖动的碎金。他数着远处的更鼓，一声，两声，直到夜风把他的衣角掀起来，又落下。',
+        '林一把斗笠的系带解开，随手搁在码头的石阶上。风灯在桅杆之间摇晃，把江面照成一条条抖动的碎金。他数着远处的更鼓，一声，两声，直到夜风把他的衣角掀起来，又落下。',
         '他等的人没有来。倒是江心有艘乌篷船悄悄靠了岸，船头立着个戴斗笠的身影，一动不动地望了他许久，像是在确认什么。岸上的纤夫收工了，绳索在石桩上勒出细响。',
-        '「你是周砚？」那人终于开口。周砚没有应声，只是把袖中的短刃往里收了半寸。脚下的石阶被夜露浸得发滑，他退半步，靴底碾过一粒碎石。',
+        '「你是林一？」那人终于开口。林一没有应声，只是把袖中的短刃往里收了半寸。脚下的石阶被夜露浸得发滑，他退半步，靴底碾过一粒碎石。',
         '远处有狗吠，吠了两声，很快又停了。他忽然想起师父临走前那句没头没尾的话：这一带的水底下埋着不该埋的东西。那时他只当是醉话。',
         '如今站在码头上，他才觉出江风里那股散不去的腥气是从哪里来的——上游船坞新补的船板在滴桐油，而桐油底下压着的是别的什么。',
     ].join('\n\n');
@@ -603,7 +603,7 @@ if (hasSdk) {
             await tool('novel_outline').execute({ action: 'save_chapter', book: BOOK, chapter: 1, outline: '## 本章必写场景\n1. 码头斗笠\n' }, exec2);
             await tool('novel_outline').execute({ action: 'approve', book: BOOK, chapter: 1 }, exec2);
             const before = calls.length;
-            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '周砚夜会斗笠人', cast: '周砚' }, exec2);
+            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '林一夜会斗笠人', cast: '林一' }, exec2);
             // 向量回填是**后台旁路**（M4：同步嵌入最坏阻塞 180s，成稿不能等）——
             // 所以断言前要等那条后台链跑完（面板/模型看到的回执不含这段等待）。
             const chain = indexStore.pendingVecBackfill(BOOK);
@@ -642,8 +642,8 @@ if (hasSdk) {
         //   丙段含「孤舟」「帽子」→ 词法 0 命中，但向量上与查询同槽（余弦 1.0）→ 只有向量路捞得到
         const mkFill = (tag, n) => Array.from({ length: n }, (_, i) => `${tag}${i}号的那盏灯在风里晃了晃，光落在水面上碎成一片。`).join('');
         const TXT = [
-            '周砚把斗笠的系带解开，随手搁在码头的石阶上。他坐在码头斗笠的阴影里，看江面上的碎金一点点暗下去。' + mkFill('甲', 12),
-            '老艄公把缆绳在石桩上绕了两圈，绳索勒进木头的缝隙里，发出细碎的响声。周砚抬手扶正斗笠，江风从桅杆之间灌进来。' + mkFill('乙', 12),
+            '林一把斗笠的系带解开，随手搁在码头的石阶上。他坐在码头斗笠的阴影里，看江面上的碎金一点点暗下去。' + mkFill('甲', 12),
+            '老艄公把缆绳在石桩上绕了两圈，绳索勒进木头的缝隙里，发出细碎的响声。林一抬手扶正斗笠，江风从桅杆之间灌进来。' + mkFill('乙', 12),
             '江心那条孤舟迟迟没有靠岸，撑船的汉子只把帽子压得很低，隔着雾看了他很久，随即又把橹摇了起来。' + mkFill('丙', 12),
         ].join('\n\n');
         let registered = [];
@@ -669,7 +669,7 @@ if (hasSdk) {
             await tool('novel_project').execute({ action: 'init', book: BOOK, title: BOOK }, exec2);
             await tool('novel_outline').execute({ action: 'save_chapter', book: BOOK, chapter: 1, outline: '## 本章必写场景\n1. 码头斗笠\n' }, exec2);
             await tool('novel_outline').execute({ action: 'approve', book: BOOK, chapter: 1 }, exec2);
-            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: TXT, summary: '周砚夜会斗笠人', cast: '周砚' }, exec2);
+            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: TXT, summary: '林一夜会斗笠人', cast: '林一' }, exec2);
             const chain = indexStore.pendingVecBackfill(BOOK);
             if (chain !== null) await chain;
             const search = tool('novel_search');
@@ -725,7 +725,7 @@ if (hasSdk) {
             await tool('novel_project').execute({ action: 'init', book: BOOK, title: BOOK }, exec2);
             await tool('novel_outline').execute({ action: 'save_chapter', book: BOOK, chapter: 1, outline: '## 本章必写场景\n1. 码头斗笠\n' }, exec2);
             await tool('novel_outline').execute({ action: 'approve', book: BOOK, chapter: 1 }, exec2);
-            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '周砚夜会斗笠人', cast: '周砚' }, exec2);
+            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '林一夜会斗笠人', cast: '林一' }, exec2);
             writeDone = true;
             // 因果序断言（不是耗时阈值）：写章返回的那一刻，嵌入**还没**结束
             const chain = indexStore.pendingVecBackfill(BOOK);
@@ -768,7 +768,7 @@ if (hasSdk) {
             await tool('novel_project').execute({ action: 'init', book: BOOK, title: BOOK }, exec2);
             await tool('novel_outline').execute({ action: 'save_chapter', book: BOOK, chapter: 1, outline: '## 本章必写场景\n1. 码头斗笠\n' }, exec2);
             await tool('novel_outline').execute({ action: 'approve', book: BOOK, chapter: 1 }, exec2);
-            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '周砚夜会斗笠人', cast: '周砚' }, exec2);
+            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '林一夜会斗笠人', cast: '林一' }, exec2);
             // 后台回填在坏端点下也必须自己吞掉失败（不影响成稿，也不裸 rejection）
             const chain = indexStore.pendingVecBackfill(BOOK);
             if (chain !== null) await chain;
@@ -825,7 +825,7 @@ if (hasSdk) {
             await tool('novel_project').execute({ action: 'init', book: BOOK, title: BOOK }, exec2);
             await tool('novel_outline').execute({ action: 'save_chapter', book: BOOK, chapter: 1, outline: '## 本章必写场景\n1. 码头斗笠\n' }, exec2);
             await tool('novel_outline').execute({ action: 'approve', book: BOOK, chapter: 1 }, exec2);
-            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '周砚夜会斗笠人', cast: '周砚' }, exec2);
+            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '林一夜会斗笠人', cast: '林一' }, exec2);
             const chain = indexStore.pendingVecBackfill(BOOK);
             if (chain !== null) await chain;
             // 缓存已就绪，端点此刻坏掉 → 查询侧该走的是「嵌入失败显形」，不是「缓存为空」短路
@@ -871,7 +871,7 @@ if (hasSdk) {
             await tool('novel_project').execute({ action: 'init', book: BOOK, title: BOOK }, exec2);
             await tool('novel_outline').execute({ action: 'save_chapter', book: BOOK, chapter: 1, outline: '## 本章必写场景\n1. 码头斗笠\n' }, exec2);
             await tool('novel_outline').execute({ action: 'approve', book: BOOK, chapter: 1 }, exec2);
-            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '周砚夜会斗笠人', cast: '周砚' }, exec2);
+            await tool('novel_write_chapter').execute({ book: BOOK, chapter: 1, title: '码头', content: CH, summary: '林一夜会斗笠人', cast: '林一' }, exec2);
             const chain = indexStore.pendingVecBackfill(BOOK);
             if (chain !== null) await chain;
             const search = tool('novel_search');

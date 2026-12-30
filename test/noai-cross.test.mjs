@@ -110,6 +110,20 @@ test('单一意象：同一意象在一章里刷屏要报', () => {
     assert.ok(r.issues.some((x) => x.includes('单一意象')), `必须报意象刷屏：${r.issues.join(' | ')}`);
 });
 
+test('★ 跨章逐字复句：整句照搬前章（≥12 字）要报，短句不报', () => {
+    const sentence = '潮气顺着木梯一层层往上爬，栏杆摸上去发涩。';
+    const history = [{ chapter: 1, content: `开头一句无关的话。\n\n${sentence}\n\n另一句无关的话。` }];
+    const content = `他把灯罩扣好。\n\n${sentence}\n\n门外安静下来。`;
+    const r = crossChapterFlavor({ content, chapter: 2, history, options: { totalChapters: 2 } });
+    assert.ok(r.issues.some((x) => x.includes('跨章逐字复句') && x.includes('第1章')), `必须报整句照搬：${r.issues.join(' | ')}`);
+    const short = '他点了点头。';
+    const r2 = crossChapterFlavor({
+        content: `他把灯罩扣好。\n\n${short}\n\n门外安静下来。`, chapter: 2,
+        history: [{ chapter: 1, content: `开头一句无关的话。\n\n${short}\n\n另一句无关的话。` }], options: { totalChapters: 2 },
+    });
+    assert.ok(!r2.issues.some((x) => x.includes('跨章逐字复句')), '短句不算整句照搬');
+});
+
 test('干净章节不报跨章问题（不许制造噪声）', () => {
     const clean = '他把灯芯又捻短了一截，屋子里亮了一些。外头有人在敲门，一下，两下，三下。他没有应。';
     const r = crossChapterFlavor({ content: chapter(clean), chapter: 1, history: [], options: { totalChapters: 1 } });

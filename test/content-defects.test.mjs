@@ -50,6 +50,12 @@ test('工程词泄漏：叙述里出现细纲/prompt 等阻断，引号内不误
 
     const dialogue = contentGate({ content: '他推门进来。\n\n“细纲是什么？能吃吗？”她问。', chapter: 1 });
     assert.ok(!codes(dialogue).includes('engineering-term-leak'), '引号内合法对白不误报');
+
+    const hook = contentGate({ content: '他按住灯绳没松。\n\n卷末钩子，就落在这声潮里。', chapter: 1 });
+    assert.ok(codes(hook).includes('engineering-term-leak'), '卷末钩子/埋下钩子等钩子类工程词同样阻断');
+
+    const physicalHook = contentGate({ content: '他甩出铁钩子落在地上，铁链哗啦响。', chapter: 1 });
+    assert.ok(!codes(physicalHook).includes('engineering-term-leak'), '普通名词「铁钩子落…」不是工程词，不误拦');
 });
 
 test('章内逐字复读：相邻同段 ≥8 字、同句 ≥12 字 ×3 阻断；引号内重复与两次重复放行', () => {

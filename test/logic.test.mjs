@@ -399,6 +399,13 @@ test('detectHookKind: 章末强调标记不再吞检——语义钩不被排版�
     assert.equal(detectHookKind('夜色平静地合拢，一切如常。'), null, '真没钩子的照旧报 null');
 });
 
+test('detectHookKind: 倒计时式收尾「还有…就到」检出，普通陈述不误报', () => {
+    assert.equal(detectHookKind('三更的梆子还有一刻就到。'), 'countdown', '真机第1章末「还有一刻就到」漏检');
+    assert.equal(detectHookKind('离潮信还有半炷香就到了。'), 'countdown');
+    assert.equal(detectHookKind('桌上还有三块糕没吃。'), null, '无时间量词与落点词不误报');
+    assert.equal(detectHookKind('他还有一口气没咽。'), null);
+});
+
 test('detectHookKind: 修辞性问句（句号收尾）按 question 检出——样本B第 2 章真机漏检样例（E3）', () => {
     assert.equal(detectHookKind('小禾把照片攥得更紧了。沈一觉看了一眼表，零点零一分，又看了一眼门。三声之内，应，还是不应。'), 'question', '★ 「，还是不应。」句号问句');
     assert.equal(detectHookKind('他望着那扇门。走，还是不走。'), 'question', '★ 「，还是不走。」');
@@ -1003,6 +1010,32 @@ test('continuity: 数值口径漂移——短值数词不一致警告，长叙�
         { entity: '矿账', key: '塌方记录', value: '七次塌方、四十九条命', chapter: 61 },
     ] });
     assert.ok(!longValue.issues.some((i) => i.code === 'numeric-drift'), '长叙述值不做数词抽取（无分词器，噪声爆炸）');
+
+    const proseEvent = validateContinuity({ novel, facts: [
+        { entity: '角色甲', key: '决定', value: '三更开锁查钟', chapter: 1 },
+        { entity: '角色甲', key: '决定', value: '明早逼角色乙说一句真话', chapter: 2 },
+    ] });
+    assert.ok(!proseEvent.issues.some((i) => i.code === 'numeric-drift'), '含数词的短事件记录（非数量短语）不误报口径漂移');
+
+    const months = validateContinuity({ novel, facts: [
+        { entity: '某角色', key: '归期', value: '三个月', chapter: 3 },
+        { entity: '某角色', key: '归期', value: '四个月', chapter: 9 },
+    ] });
+    assert.ok(months.issues.some((i) => i.code === 'numeric-drift'), '真正的数量短语漂移仍要报');
+
+    const commonQuantities = [
+        ['半个时辰', '一个时辰', '时限'],
+        ['三十余里', '四十里', '路程'],
+        ['十来天', '三五天', '工期'],
+        ['三日之内', '两日之内', '期限'],
+    ];
+    for (const [a, b, key] of commonQuantities) {
+        const r = validateContinuity({ novel, facts: [
+            { entity: '角色甲', key, value: a, chapter: 1 },
+            { entity: '角色甲', key, value: b, chapter: 2 },
+        ] });
+        assert.ok(r.issues.some((i) => i.code === 'numeric-drift'), `常见数量短语「${a}」vs「${b}」要报口径漂移`);
+    }
 });
 
 test('continuity: 死人复活报硬伤；细纲有闪回标记则降级为警告', () => {
@@ -1821,13 +1854,13 @@ test('★ C5 敏感自查：七类红线 + 未成年邻近共现 + 题材豁免'
 const LIB_TEXT = [
     '第一章 雪夜',
     '雪落了一夜。',
-    '「你来了。」周砚说。',
+    '「你来了。」林一说。',
     '「来了。」那人答。',
     '青铜古灯在案上跳了一下，火苗歪向门口，像在指路。',
     '',
     '第二章 铜灯',
     '青铜古灯又亮了一次，火苗这次没有歪。',
-    '「灯里有东西。」周砚说。',
+    '「灯里有东西。」林一说。',
     '他没有说完。窗外忽然传来一声闷响——',
     '',
     '第三章 长夜',

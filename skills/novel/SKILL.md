@@ -20,7 +20,7 @@ description: Use when the user asks to write, create, outline, or continue a nov
 ## 开新书（无书时按序走）
 
 1. `novel_project init`（book/genre/logline 一句话立意）——**开书前先问一句每章字数**：用户给了就写成 `chars: "2500-3500"`（落库成本书事实，之后所有门禁/简报/提案都按它判），给了平台就写 `platform`（qidian/fanqie/jjwxc/qimao/feilu），两个都不要就别传（回落到插件默认口径，不许自己替用户定）。用户中途想改：`novel_project action=chars`。
-2. `novel_project promise` 写故事承诺书（本书承诺什么爽点、绝不做的事——每次写章自动注入）；需要题材基准时用 `promise_template` 零 token 生成固定清单，已有承诺书须用户确认后 `force:true` 覆盖。写完若干章可用 `promise_review` 复核最近三章，非 uncertain 项必须带原文证据；它只是建议，不是门禁或评分。
+2. `novel_project promise` 写故事承诺书（本书承诺什么爽点、绝不做的事——每次写章自动注入）；需要题材基准时用 `promise_template` 零 token 生成固定清单，已有承诺书须用户确认后 `force:true` 覆盖。结构化清单从承诺书派生：「## 读者承诺清单」段每条「- 条目」或「- id｜label：promise」都会成项，「## 可核验条款」段用管道行式「要素|关键词,关键词|每章最低命中」才进机判条款。写完若干章可用 `promise_review` 复核最近三章，非 uncertain 项必须带原文证据；它只是建议，不是门禁或评分。
 3. 设定固化：`novel_worldbook add`（关键词触发或 always 常驻）；人物 `novel_character save`（多角色同台务必建 voice 语言基因卡：句长/口头禅/禁忌）
 4. `novel_outline save_book` 全书大纲
 5. 逐章循环：`novel_outline save_chapter`（含 `## 本章必写场景` 与 `## 本章禁止偏离项` 契约段）→ `novel_outline approve` → `novel_scene save`（出场人物/隐藏人物/禁项/**pov 视角人物 + povMode 人称**——第一人称稿填主角名，插件据此判「叙述越权」并豁免第一人称里本名不出现的假缺失；有反转要藏时 hidden 人物档案不进上下文、正文出现其名会被拦）→ `novel_write_chapter`（title/content/summary/facts_updates，可选 facts_evidence、cognition_updates）
@@ -49,6 +49,7 @@ description: Use when the user asks to write, create, outline, or continue a nov
 ## 写作纪律
 
 - 技法问题按下面「技法参考」的索引翻对应一篇（`novel_noai_scan` / `novel_audit` 报的是「哪里不对」，`references/` 给的是「怎么改」）
+- 细纲回指前章的事实（谁说了什么、谁做了什么、谁持有何物）先核对前章正文与账本；发现细纲与已写正文冲突，用 `novel_outline save_chapter` 改细纲并重新 `approve` 再写，不要靠临时闪回圆场（写前简报里「细纲把前章账本…写成某角色说的」就是这类警告）
 - 续写长篇先 `novel_style build` 建六维基线，交稿前 `check` 对照——报偏离方向即可，别把数字翻译成写作规则
 - 字数不足被退稿时：把细纲场景写细写透，不是注水
 
