@@ -17,7 +17,7 @@ AI 长篇写作的通病不是玄学，每一个都有对应的工程解法。�
 
 | AI 写作通病 | 本插件的硬约束 | 落点 |
 | --- | --- | --- |
-| 口头跳阶段 | 阶段门禁：细纲未批准，`novel_write_chapter` 直接拒绝；批准挂**内容指纹**——批准后细纲被改（save_chapter 换纲/文件直改），旧批准作废须重批。缺省（requireHumanApprove=false）批准可由模型经 `novel_outline approve` 完成，设 true 后只剩面板/REST 人工通道 | `novel_outline approve` |
+| 口头跳阶段 | 阶段门禁：细纲未批准，`novel_write_chapter` 直接拒绝；批准挂**内容指纹**——批准后细纲被改（save_chapter 换纲/文件直改），旧批准作废须重批。默认（requireHumanApprove=true）批准只剩面板/REST 人工通道，面板设置页可关（关后模型可经 `novel_outline approve` 自批） | `novel_outline approve` |
 | 跨章复读/水文 | 8 字 shingle 与前文重复检测，超阈值拒绝保存 | `novel_write_chapter` 机审 |
 | 章节字数失控 | 机审门槛默认 **2000–4000 字**（网文连载单章标准，目标 3000）；写前简报带「本章字数目标」段 | `novel_write_chapter` / `novel_briefing` |
 | 章末无钩子 | 章末钩子启发式（问句/悬念/省略/感叹），缺了给警告 | `novel_audit` |

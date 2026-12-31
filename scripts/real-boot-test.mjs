@@ -820,6 +820,9 @@ async function layerMcp() {
         check('M13c-0 BK 第 2 章细纲批准（写章前置）', !m13r.apBk.isError, m13r.apBk.text.slice(0, 160));
         m13r.st = await m7('novel_project', { action: 'status', book: BK });
         check('M13c status 通道正常（护栏派生后书状态可读）', !m13r.st.isError, m13r.st.text.slice(0, 160));
+        // 承诺书与护栏种子在 M13a/M13b 才写入（晚于 M12d 的简报）——按最新 basis 守卫需重取简报。
+        m13r.bfFresh = await m7('novel_briefing', { book: BK, chapter: 2 });
+        check('M13c-1 承诺书写入后重取第 2 章简报成功（basis 刷新）', !m13r.bfFresh.isError, m13r.bfFresh.text.slice(0, 160));
         // 上限条款触发链：第 2 章正文含禁词「枪/火铳」→ promise-term-over warning（report-only 不拦）。
         // 细纲契约：第 2 章已批准（M624 五场景），正文逐字嵌入场景短语天亮再查/铜钱对账/后门线索/字条/决定。
         m13r.w2 = await m7('novel_write_chapter', {

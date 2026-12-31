@@ -2,7 +2,8 @@
 //
 // 三件事，一个根：批准通道没有人的闸，是大纲漂移无人拦截的第一道缺口（真机实证某连载本
 // 曾 168/168 全自批——看板捕捉到后 B 版把「人工批准」落成工具层事实，不是提示词自觉）。
-//   ① 默认（requireHumanApprove 未开）：模型面 approve 照旧可用（不砍写章主流程的钥匙，
+//   ① 开关未传（bootPlugin 直接走 apply → 按关处理；宿主 Config schema 默认已是 true，
+//      见 audit-fixes 的 schema 断言）：模型面 approve 照旧可用（不砍写章主流程的钥匙，
 //      自动连载/批量起草不受影响），outlineVia='tool'，看板自批占比可见；
 //   ② 开了开关：模型面 approve / novel_import backfill approve 直接拒绝——批准只剩人通道；
 //   ③ 人通道（lib/outline-approve.js 的 approveOutline via:'panel'，REST /approve 同一实现）

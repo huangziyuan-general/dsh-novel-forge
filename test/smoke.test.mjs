@@ -2041,6 +2041,25 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         // 细纲留痕视图（账本/outline-log.json 的只读面；紧凑/带全文/full 全走真 schema 校验器）
         ['novel_outline', 'outline_log', { action: 'outline_log', book: A }],
         ['novel_outline', 'outline_log', { action: 'outline_log', book: A, chapter: 1, full: true }],
+        // 长线战略层五动作（lib/strategy.js）：空书先出骨架 → 完整蓝图 save → 复核 →
+        // 批准 → 复盘；strategy/review 两段输出走真 schema 校验器
+        ['novel_outline', 'strategy_backfill', { action: 'strategy_backfill', book: A }],
+        ['novel_outline', 'strategy_save', {
+            action: 'strategy_save', book: A,
+            strategy: JSON.stringify({
+                totalChapters: 60,
+                ending: '主角能否在不成为新魔头的前提下终结乱世',
+                volumes: [
+                    { name: '卷一·山门', from: 1, to: 30, goal: '立足山门', opponent: '执法堂', map: '青石镇', payoffType: '打脸立威', climax: '大比夺魁', protagonistFrom: '怯懦', protagonistTo: '敢担事' },
+                    { name: '卷二·郡城', from: 31, to: 60, goal: '郡城扬名', opponent: '郡守府', map: '郡城', payoffType: '以弱胜强', climax: '夜斩郡守', protagonistFrom: '敢担事', protagonistTo: '有担当的领袖' },
+                ],
+                arcTargets: [{ character: '测者甲', dimension: '心境', from: '怯懦', to: '无畏', volume: '卷二·郡城' }],
+                rhythm: { climaxEvery: 5, maxFlatRun: 6 },
+            }),
+        }],
+        ['novel_outline', 'strategy_check', { action: 'strategy_check', book: A }],
+        ['novel_outline', 'strategy_approve', { action: 'strategy_approve', book: A }],
+        ['novel_outline', 'strategy_review', { action: 'strategy_review', book: A }],
         ['novel_character', 'save', { action: 'save', book: A, name: '测者甲', card: '外在底色：自检用人物卡' }],
         ['novel_character', 'list', { action: 'list', book: A }],
         // v1.7.1 的 voice_repair 从没进过任何测试（12 个「测试文本里从不出现」的动作之一）

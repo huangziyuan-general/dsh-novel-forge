@@ -164,7 +164,8 @@ test('★ extractAndLandFacts：账本已有同章同键不同值 → 冲突行�
         ledger: { text: '沈诀|境界|筑基三层|境界升至筑基三层' },
     });
     const out = await extractAndLandFacts({ io, p: P, book: BOOK, chapter: 12, content: CHAPTER, engine });
-    assert.equal(out.ok, true);
+    assert.equal(out.ok, false, '冲突行没落 = 部分落账，盲区未关，不许报 ok 清债');
+    assert.equal(out.partial, true);
     assert.equal(out.landed, 0, '冲突行没落');
     assert.equal(out.conflicts, 1, '★ 冲突显形（reason 点名，不假装落进去了）');
     assert.match(out.reason, /同章冲突/);
@@ -224,7 +225,8 @@ test('★ extractAndLandFacts：canon 锁只拦命中键——同批其它行照
         ledger: { text: '沈诀|境界|筑基三层|境界升至筑基三层\n沈诀|持有|寒铁|刀换成了新打的寒铁' },
     });
     const out = await extractAndLandFacts({ io, p: P, book: BOOK, chapter: 12, content: CHAPTER, engine });
-    assert.equal(out.ok, true);
+    assert.equal(out.ok, false, '有行被锁拦下 = 部分落账，盲区未全关');
+    assert.equal(out.partial, true);
     assert.equal(out.landed, 1, '未锁的键照落');
     assert.ok(out.rejected.some((r) => r.key === '境界' && /canon 锁定/.test(r.reason)));
     const facts = JSON.parse(io.files.get(P.facts));
@@ -318,12 +320,13 @@ test('★ reconcileLedgerDebt：同章其它债保留；无 batch-no-ledger 可�
     await reconcileLedgerDebt({ io: io1, p: P, book: BOOK, chapter: 12, outcome: { ok: true, landed: 1 } });
     const debts1 = JSON.parse(io1.files.get(P.meta)).quality.debts['12'].map((d) => d.code);
     assert.deepEqual(debts1.sort(), ['content-gate-forced', 'ledger-pending'], 'hard 债不许被换债抹掉');
-    // ② 没有 batch-no-ledger（P2-lite 未记 / 已换过）→ 不动盘（幂等）
+    // ② 没有 batch-no-ledger（面板/提案路径）→ pending 行也要有可见债；重跑不叠债
     const io2 = memIo({ [P.meta]: JSON.stringify({ title: BOOK, chapters: {}, cast: [], quality: { debts: {} } }) });
-    const before = io2.files.get(P.meta);
     const r = await reconcileLedgerDebt({ io: io2, p: P, book: BOOK, chapter: 12, outcome: { ok: true, landed: 1 } });
-    assert.equal(r.swapped, false);
-    assert.equal(io2.files.get(P.meta), before, '无债可换不重写 novel.json（不放大并发写面）');
+    assert.equal(r.swapped, true);
+    assert.deepEqual(JSON.parse(io2.files.get(P.meta)).quality.debts['12'].map((d) => d.code), ['ledger-pending']);
+    await reconcileLedgerDebt({ io: io2, p: P, book: BOOK, chapter: 12, outcome: { ok: true, landed: 1 } });
+    assert.equal(JSON.parse(io2.files.get(P.meta)).quality.debts['12'].length, 1, '重跑对账不叠 pending 债');
 });
 
 // ── fireLedgerExtract（按书串行链）────────────────────────────────────────

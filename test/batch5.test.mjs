@@ -1689,6 +1689,8 @@ test('★ commitChapter extraDebts（P2 批量账本盲区）：追加债随本�
     const saved2 = JSON.parse(io.files.get(meta));
     assert.ok(!((saved2.quality?.debts?.['7'] ?? []).some((d) => d.code === 'batch-no-ledger')),
         '不追加即不欠债——重写的章把上次的盲区债清零（空债覆盖旧账语义不回归）');
+    // 重写未跑简报：batch 债清零；无简报只回执警告不记债（不污染清零语义）
+    assert.ok(out2.warnings.some((w) => w.includes('没有简报记录')), '无简报回执警告');
     assert.equal(out2.qualityDebt.level, 'none');
 });
 
@@ -1741,7 +1743,7 @@ test('★ P2 强方案端到端：ledgerExtract.enabled → 批量提交后抽�
         io, p, book, novel, from: 1, count: 2,
     });
     assert.equal(result.stats.committed, 2, '两章落盘');
-    // ① 批次返回时抽取是 fire-and-forget——必须排空链尾才能断言账本结果
+    // ① 批次返回时抽取已逐章等落账（下一章门禁要读 facts）；排空链尾兜底
     await pendingLedgerExtract(book);
     // ② 账本真的落了 pending 行（每章 2 行，证据双校验通过）
     const facts = JSON.parse(io.files.get(p.facts));
@@ -1755,7 +1757,7 @@ test('★ P2 强方案端到端：ledgerExtract.enabled → 批量提交后抽�
     assert.ok(codes.includes('ledger-pending'), '★ 债被换成 ledger-pending（minor）');
     assert.ok(!codes.includes('batch-no-ledger'), '原 major 债被换掉，不再欠「盲区」账');
     // ④ 批次级警示口径切换：enabled 时提示「已后台排队」，不再是「没有账本通道」
-    assert.ok(result.warnings.some((w) => w.includes('账本自动抽取已后台排队')), '收尾警示走强方案口径');
+    assert.ok(result.warnings.some((w) => w.includes('账本自动抽取已逐章完成')), '收尾警示走强方案口径（批次返回时抽取已落账）');
     assert.equal(ledgerCalls.length, 2, '两章各抽一次（按书串行链不漏章）');
 });
 

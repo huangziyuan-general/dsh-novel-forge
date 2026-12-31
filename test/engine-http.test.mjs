@@ -408,6 +408,35 @@ test('runEmbeddings：多批全失败时 attempts 累加（每批各自 retries 
     assert.equal(total, 6);
 });
 
+test('非 2xx 错误体读取有界：content-length 超限时不读响应体，detail 为空', async () => {
+    const header = (limit) => ({ get: (name) => (String(name).toLowerCase() === 'content-length' ? String(limit) : null) });
+    let chatReads = 0;
+    const chatRes = {
+        ok: false, status: 500, headers: header(core.MAX_CHAT_RESPONSE_BYTES + 1),
+        text: async () => { chatReads += 1; return 'x'.repeat(1000); },
+        body: { getReader() { chatReads += 1; return { read: async () => ({ done: true }), cancel: async () => {} }; } },
+    };
+    const r = await runHttpChat({
+        channel: 'annotate', config: { baseUrl: 'https://x/v1', model: 'm1' }, budget: BUDGET,
+        prompt: 'P', retries: 0, fetchImpl: async () => chatRes, sleep: async () => {},
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.error.detail, '');
+    assert.equal(chatReads, 0, '超限错误体未读取');
+    let embedReads = 0;
+    const embRes = {
+        ok: false, status: 500, headers: header(core.MAX_EMBEDDING_RESPONSE_BYTES + 1),
+        text: async () => { embedReads += 1; return 'x'; },
+    };
+    const r2 = await core.runEmbeddings({
+        config: { baseUrl: 'https://x/v1', model: 'e1' }, inputs: ['a'], retries: 0,
+        fetchImpl: async () => embRes, sleep: async () => {},
+    });
+    assert.equal(r2.ok, false);
+    assert.equal(r2.errors[0].error.detail, '');
+    assert.equal(embedReads, 0, '嵌入错误体同样有界');
+});
+
 // ── 坏 baseUrl 的两条防线：传输层不抛（契约） + 装配期 fail-fast ──────────────
 
 test('runHttpChat：坏 baseUrl 返回结构化 BAD_BASE_URL——兑现「@returns 不抛」契约', async () => {

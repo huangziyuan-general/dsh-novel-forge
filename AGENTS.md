@@ -43,7 +43,7 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
    内部走 `mkdir(directory, { recursive: true })` 建父目录。因此 `novel_project init`
    只写 `novel.json` 是**正确行为，不是缺陷**；别去造 `.gitkeep` 占位文件，
    也别为了建目录破例用 node:fs。工具描述已按此改口径（1.0.2）。
-2. **纯逻辑与 io 分离**：`lib/{noai,noai-cross,ledger,pacing,gate,versioning,audit,contextpack,contextpack-group,basis,quality-debt,tag-cache,cognition,ledger-core,relations,arcs,paragraphs,paragraph-merge,quotes,json-syntax,outline-overlap,retention,retention-runtime,annotations,extraction,preferences,reader-promises,impact,context-adaptive,library-semantic,voice,continuity,pledges,samples,derive-guard,style-whitelist,quality-trend,outline-continuity,related-chapters,writing-rules,emotion-beat,world-rules,ladders,outline-align,promise-terms,anchor-diff,ledger-flavor,guardrail-seed,xray,goldfinger,rewrite-guard,promise-revisions,rollback-advice,logline-align,recall-eval,preset-shadow,preset-reconcile,canon-locks,consistency-metrics,consistency-review,outline-log,book-check,rollback-tx,waivers,discipline,repair-scan,pov,promise-state,zip-write,engine-http-core}.js` 必须保持
+2. **纯逻辑与 io 分离**：`lib/{noai,noai-cross,ledger,pacing,gate,versioning,audit,contextpack,contextpack-group,basis,quality-debt,tag-cache,cognition,ledger-core,relations,arcs,paragraphs,paragraph-merge,quotes,json-syntax,outline-overlap,retention,retention-runtime,annotations,extraction,preferences,reader-promises,impact,context-adaptive,library-semantic,voice,continuity,pledges,samples,derive-guard,style-whitelist,quality-trend,outline-continuity,related-chapters,writing-rules,emotion-beat,world-rules,ladders,outline-align,promise-terms,anchor-diff,ledger-flavor,guardrail-seed,xray,goldfinger,rewrite-guard,promise-revisions,rollback-advice,logline-align,recall-eval,preset-shadow,preset-reconcile,canon-locks,consistency-metrics,consistency-review,outline-log,book-check,rollback-tx,waivers,discipline,repair-scan,pov,promise-state,zip-write,engine-http-core,strategy}.js` 必须保持
    纯函数（输入输出皆数据），便于 `node --test` 直测；io 只发生在 `lib/fsio.js` 与工具层。
    两种**不算违反**的写法（别当违规去「修」）：**可注入时钟**——`now = Date.now()`
    写成默认参数，调用方传入即纯（`lib/retention-runtime.js`）；**固定纪元常量**——
@@ -82,6 +82,10 @@ DSH（DeepSeek Harness）小说创作插件。设计主线：**代码强制 > �
      contentGate.waived/waivedItems 可见留痕。有界：单维度 ≤8 条、全书 ≤40 条（超了进
      errors 拒登——豁免不是垃圾桶，反复豁免 = 判据有病，该修判据）。登记通道
      novel_ledger waiver_add/waiver_remove/waiver_list。
+   - `大纲/战略蓝图.json`：长线战略层单一真相（卷表/弧线终点/节奏参数/复盘检查点；
+     `大纲/战略蓝图.md` 是渲染副本，手改不回流）。判定走 `lib/strategy.js` 纯函数，
+     io 编排走 `lib/strategy-io.js`（工具/REST 共用一份）；批准挂内容（保存即回草稿），
+     已批准蓝图的覆盖与批准在 requireHumanProject 开着时只剩人工通道。
    - **质量债三档的自动消费面**（`lib/quality-debt.js` 的 `DEBT_CODES` 是单一真相表）：
      hard 档（被 force 放行的历史事实）→ 机器/批量通道确定性 block
      （`lib/hard-debt-gate.js`）+ 人工通道复核清单置顶；**major 档（需重规划）→ 进写前

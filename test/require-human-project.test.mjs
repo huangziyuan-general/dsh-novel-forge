@@ -6,7 +6,8 @@
 //   ② novel_project phase 的 force 半（绕过九阶段入场条件）——不带 force 的合法推进不受影响
 //   ③ novel_project promise_template 的覆盖半（force 覆盖已有承诺书）——首次生成不受影响
 //   ④ novel_ledger foreshadow_payoff 的 force 半（豁免回收证据校验）——证据校验通过的正常回收不受影响
-// 总开关 config.requireHumanProject（默认关）：开着时模型面四项拒绝、REST 人通道恒可用；
+// 总开关 config.requireHumanProject（bootPlugin 未传 → 按关处理；宿主 Config schema 默认 true）：
+// 开着时模型面四项拒绝、REST 人通道恒可用；
 // 不开时模型面照旧（不砍主流程）。MCP 独立通道走固定 config，行为不变。
 // 章号闸（回收章必须已写）不受任何开关影响。
 import { test, before, after } from 'node:test';

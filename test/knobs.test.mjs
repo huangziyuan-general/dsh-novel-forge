@@ -25,10 +25,13 @@ test('readKnobs：host 旋钮缺省判 atDefault=true，显式给值才 atDefaul
     assert.equal(byKey.get('requireHumanApprove').atDefault, true, '没配 = 缺省档');
     assert.equal(byKey.get('contextBudgetChars').atDefault, true);
     assert.equal(byKey.get('contextBudgetChars').current, undefined, 'host 级没配就 current=undefined（不臆造值）');
-    // 显式改一个：requireHumanApprove=true → 脱离缺省
-    const on = readKnobs({ requireHumanApprove: true }, null, { preferenceCount: 0 });
-    assert.equal(on.find((r) => r.key === 'requireHumanApprove').atDefault, false, '显式开 B 闸门 = 非缺省');
-    assert.equal(on.find((r) => r.key === 'requireHumanApprove').current, true);
+    // 显式改一个：requireHumanApprove=false → 脱离缺省（默认 true，作者主权与文案对齐）
+    const on = readKnobs({ requireHumanApprove: false }, null, { preferenceCount: 0 });
+    assert.equal(on.find((r) => r.key === 'requireHumanApprove').atDefault, false, '显式关 B 闸门 = 非缺省');
+    assert.equal(on.find((r) => r.key === 'requireHumanApprove').current, false);
+    assert.equal(HOST_DEFAULTS.requireHumanApprove, true, '人工闸默认开');
+    assert.equal(HOST_DEFAULTS.requireHumanProject, true, '人工闸默认开');
+    assert.equal(HOST_DEFAULTS.strategyGate, 'block', '战略门禁默认 block');
 });
 
 test('readKnobs：host 嵌套键（pacing.brake / consistencyReview.enabled）按点号取值', () => {

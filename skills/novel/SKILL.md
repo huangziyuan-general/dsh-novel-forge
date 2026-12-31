@@ -23,7 +23,8 @@ description: Use when the user asks to write, create, outline, or continue a nov
 2. `novel_project promise` 写故事承诺书（本书承诺什么爽点、绝不做的事——每次写章自动注入）；需要题材基准时用 `promise_template` 零 token 生成固定清单，已有承诺书须用户确认后 `force:true` 覆盖。结构化清单从承诺书派生：「## 读者承诺清单」段每条「- 条目」或「- id｜label：promise」都会成项，「## 可核验条款」段用管道行式「要素|关键词,关键词|每章最低命中」才进机判条款。写完若干章可用 `promise_review` 复核最近三章，非 uncertain 项必须带原文证据；它只是建议，不是门禁或评分。
 3. 设定固化：`novel_worldbook add`（关键词触发或 always 常驻）；人物 `novel_character save`（多角色同台务必建 voice 语言基因卡：句长/口头禅/禁忌）
 4. `novel_outline save_book` 全书大纲
-5. 逐章循环：`novel_outline save_chapter`（含 `## 本章必写场景` 与 `## 本章禁止偏离项` 契约段）→ `novel_outline approve` → `novel_scene save`（出场人物/隐藏人物/禁项/**pov 视角人物 + povMode 人称**——第一人称稿填主角名，插件据此判「叙述越权」并豁免第一人称里本名不出现的假缺失；有反转要藏时 hidden 人物档案不进上下文、正文出现其名会被拦）→ `novel_write_chapter`（title/content/summary/facts_updates，可选 facts_evidence、cognition_updates）
+5. `novel_outline strategy_save` 战略蓝图（卷表从第1章连续排到预计总章数/弧线终点/节奏参数）→ `strategy_check` 补缺口 → 批准（默认人工闸开，作者在面板「体检」页批准；新书无完整已批准蓝图拒写正文）。每卷末或每 30 章 `strategy_review` 复盘；旧书无蓝图先 `strategy_backfill` 抽骨架再填空
+6. 逐章循环：`novel_outline save_chapter`（含 `## 本章必写场景` 与 `## 本章禁止偏离项` 契约段）→ `novel_outline approve` → `novel_scene save`（出场人物/隐藏人物/禁项/**pov 视角人物 + povMode 人称**——第一人称稿填主角名，插件据此判「叙述越权」并豁免第一人称里本名不出现的假缺失；有反转要藏时 hidden 人物档案不进上下文、正文出现其名会被拦）→ `novel_write_chapter`（title/content/summary/facts_updates/beat 节奏申报，可选 facts_evidence、cognition_updates）
    - 「必写场景」格式照抄这个样子（拍写在场景行内括号里，或场景行下方的「拍：…」独立行，两种都认；**「：」前的摘要短语要能在正文里逐字出现，拍不要求逐字**）：
 
      ```markdown

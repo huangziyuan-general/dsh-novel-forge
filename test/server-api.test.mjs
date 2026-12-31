@@ -72,6 +72,8 @@ const ROUTES = [
     { name: 'GET /projects/:id/dashboard', method: 'GET', url: `${PREFIX}/projects/护栏本/dashboard` },
     { name: 'POST /projects/:id/chapters/:no（保存）', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1` },
     { name: 'POST .../chapters/:no/approve（细纲批准·闸门收紧B 人通道）', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1/approve` },
+    { name: 'POST /projects/:id/strategy/approve（战略蓝图批准·人工通道）', method: 'POST', url: `${PREFIX}/projects/护栏本/strategy/approve` },
+    { name: 'POST /projects/:id/strategy/backfill（旧书蓝图骨架生成）', method: 'POST', url: `${PREFIX}/projects/护栏本/strategy/backfill` },
     { name: 'POST .../chapters/:no/write', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1/write` },
     { name: 'POST .../chapters/:no/polish', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1/polish` },
     { name: 'POST .../chapters/:no/proofread', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1/proofread` },
@@ -2527,7 +2529,7 @@ test('S-6 (#8) GET /panel-config：主 harness 未配置 → autoOpenPanel:true�
     assert.equal(v.autoOpenPanel, true, '缺省（未配置键）= true');
     // 旋钮家底表（lib/knobs.js 单一事实源）随面板配置下发——宿主级旋钮只读展示给设置页。
     // 未配置宿主 = 全 host 旋钮都未设 current（键被省略），atDefault 全 true。
-    assert.ok(Array.isArray(v.hostKnobs) && v.hostKnobs.length === 11, 'hostKnobs = 11 个宿主级旋钮');
+    assert.ok(Array.isArray(v.hostKnobs) && v.hostKnobs.length === 12, 'hostKnobs = 12 个宿主级旋钮（含 strategyGate）');
     for (const k of v.hostKnobs) {
         assert.equal(k.scope, 'host');
         assert.equal(k.atDefault, true, '未配置宿主：每个 host 旋钮都在缺省档');

@@ -230,6 +230,30 @@ export function ProjectDetailView({ state: s }) {
 	const pendingCount = pendingProposals.filter((p) => p.status === 'pending').length;
 	const revising = s.revising ?? null;
 
+	// ── 战略蓝图（长线战略层）：状态来自详情 strategyView（服务端判定），
+	// 批准按钮是人工通道——requireHumanProject 开着时模型面批不了，这里批。
+	const strat = s.detail?.strategyView ?? null;
+	const strategyBlock = strat === null ? null : Card({ tone: strat.status === 'approved' ? 'plain' : 'warn' },
+		h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' } },
+			h('span', { style: { display: 'inline-flex', color: color.accent } }, Ico('target', { size: 14 })),
+			h('span', { style: { fontWeight: weight.semibold, fontSize: font.small, letterSpacing: '.5px' } }, '战略蓝图'),
+			Chip({ tone: strat.status === 'approved' ? 'ok' : strat.status === 'missing' ? 'danger' : 'warn' },
+				strat.status === 'approved' ? '已批准' : strat.status === 'missing' ? '不存在' : '草稿未批准'),
+			strat.complete ? Chip({ tone: 'ok' }, '完整') : Chip({ tone: 'warn' }, `缺口 ${strat.problems?.length ?? 0} 处`),
+			h('span', { style: { flex: '1 1 auto' } }),
+			strat.status === 'missing'
+				? Btn({ size: 'sm', variant: 'primary', action: 'backfill-strategy' }, '生成蓝图骨架')
+				: strat.status !== 'approved' && strat.complete
+					? Btn({ size: 'sm', variant: 'primary', action: 'approve-strategy' }, '批准战略蓝图')
+					: null,
+		),
+		h('div', { style: { ...hintStyle, fontSize: font.caption, marginTop: space.sm, lineHeight: 1.7 } },
+			strat.status === 'missing'
+				? '还没有战略蓝图——长线只有记账没有战略。点「生成蓝图骨架」从全书大纲卷头抽卷表骨架，或在会话里让模型 novel_outline strategy_save 立蓝图；填齐完整后在这里批准。新书默认无蓝图拒写正文（设置页「战略蓝图门禁」可改）。'
+				: `预计 ${strat.totalChapters ?? '?'} 章 · ${strat.volumes ?? 0} 卷 · 上次复盘第 ${strat.lastReviewChapter ?? 0} 章。`
+				+ (strat.complete ? '' : `缺口：${(strat.problems ?? []).slice(0, 3).join('；')}`)),
+	);
+
 	// ── 创作驾驶舱（GET /dashboard · 只读聚合，零 token）──
 	const dash = s.dashboard;
 	const review = dash?.platformReview;
@@ -872,7 +896,7 @@ h('span', { style: { flex: '1 1 auto' } }),
 		case 'check':
 			// 只留「判断与核对」：驾驶舱给结论，体检/诊断给证据。
 			tabView = h('div', { style: stackStyle(space.lg) },
-				dashboardBlock, continuityBlock, diagnosisBlock);
+				strategyBlock, dashboardBlock, continuityBlock, diagnosisBlock);
 			break;
 		case 'proposals':
 			tabView = h('div', { style: stackStyle(space.lg) },

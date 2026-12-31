@@ -110,7 +110,7 @@ test('★ 跨版本指纹记录不参与账本比对（老记录不许在新版�
     assert.deepEqual(cross.stale, ['outline'], '细纲真变了，跨版本也要报——护栏只管账本那一半');
 });
 
-test('★ 端到端：简报生成后改了细纲 → 写章被拦（批准挂内容指纹）；重批后写章报「简报已过期」', async () => {
+test('★ 端到端：简报生成后改了细纲 → 写章被拦（批准挂内容指纹）；重批后仍须重新简报才放行', async () => {
     const p = await bootPlugin({ config: { minChapterChars: 300, maxChapterChars: 5000 } });
     const { tool, exec, cleanup, root } = p;
     try {
@@ -139,16 +139,26 @@ test('★ 端到端：简报生成后改了细纲 → 写章被拦（批准挂�
             '细纲内容与批准指纹不符 → 必须拒写（须重批）',
         );
 
-        // 重新批准新纲 → 写章放行；但简报是照旧纲生成的，「简报已过期」必须显形。
+        // 重新批准新纲 → 批准关过了，但简报是照旧纲生成的：按旧依据写的稿
+        // 不许静默落盘，服务端记录漂移直接拒（重新简报即可解锁，不必重写正文）。
         await tool('novel_outline').execute({ action: 'approve', book: '依据书', chapter: 1 }, exec);
+        await assert.rejects(
+            () => tool('novel_write_chapter').execute({
+                book: '依据书', chapter: 1, title: '雨夜来客',
+                content: chapterOf(400), summary: '来客留鞋',
+                basis: brief.basis.digest,
+            }, exec),
+            /简报已过期/,
+            '服务端记录漂移必须拒写，并点名是细纲变了',
+        );
+        // 重新简报刷新依据记录 → 同一份正文原样重交放行
+        const brief2 = await tool('novel_briefing').execute({ book: '依据书', chapter: 1 }, exec);
         const r = await tool('novel_write_chapter').execute({
             book: '依据书', chapter: 1, title: '雨夜来客',
             content: chapterOf(400), summary: '来客留鞋',
-            basis: brief.basis.digest,
+            basis: brief2.basis.digest,
         }, exec);
-        const warns = r.warnings.join('\n');
-        assert.match(warns, /简报已过期/, `必须报出简报已过期：${warns}`);
-        assert.match(warns, /细纲/, '要点名是细纲变了');
+        assert.doesNotMatch(r.warnings.join('\n'), /简报已过期/, '重新简报后不许再报过期');
     } finally {
         cleanup();
     }

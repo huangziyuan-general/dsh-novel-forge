@@ -252,6 +252,8 @@ export function createEventsController(ctx) {
 			// 闸门收紧 B 的人通道：人工批准本章细纲（打 REST /approve，via:'panel'）。
 			// requireHumanApprove 开着时模型面不放行，这里是唯一批准入口。
 			case 'approve-outline': await ctx.approveOutline(); break;
+			case 'approve-strategy': await ctx.approveStrategy(); break;
+			case 'backfill-strategy': await ctx.backfillStrategy(); break;
 			// M14 修复：刷新会重拉当前章、覆盖编辑器——有未保存改动时走同一套
 			// 「确认丢弃」流程（与切章一致），不再静默把草稿冲掉
 			case 'refresh':

@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.18.0 (2026-12-31)
+
+- 新增（长线战略层）：`lib/strategy.js` + `lib/strategy-io.js` 引入 `大纲/战略蓝图.json`（单一真相，`大纲/战略蓝图.md` 为渲染副本），管卷表/弧线终点/节奏参数/检查点；`novel_outline` 增 `strategy_save` / `strategy_check` / `strategy_approve` / `strategy_review` / `strategy_backfill` 五动作（`backfill` 从全书大纲卷头与弧线台账抽旧书骨架，已有蓝图不覆盖）；保存即草稿、批准挂内容，`requireHumanProject` 开时批准与覆盖只剩面板/REST 人工通道；面板书详情与 REST `POST /projects/:id/strategy/approve|backfill` 接入。
+- 新增（战略门禁与简报战略位）：写章提交链按 `strategyGate` 判定（默认 `block`：还没写过正文的新书缺完整已批准蓝图拒写，存量书降级为警告并记 `strategy-gap` major 债；`warn` 只警告记债；`off` 关闭并隐藏简报战略段）；写前简报新增「战略位置」段（当前卷/余章/近期义务/节奏统计）；新增 `climax-gap` / `volume-overrun` / `strategy-review-overdue` 等质量债码，force 放行留 `strategy-forced` hard 债；MCP 新增 `NOVEL_FORGE_STRATEGY_GATE`（缺省 `off`，保持旧客户端行为）。
+- 变更（人工闸门默认收紧）：`requireHumanApprove` / `requireHumanProject` 默认值改为 `true`（细纲批准、项目面阶段重置/force 越级/承诺书模板覆盖/伏笔回收豁免/已批准战略蓝图覆盖与批准默认只剩面板/REST 人工通道；面板设置页「人工闸门」可关；MCP 通道仍按环境变量缺省关）；`phase` / `set_stage` 带 force 时审计记录真实 `actor` 与 `forced`。
+- 完善（写前依据指纹）：`computeBasis` 支持上游依据入指纹（全书大纲 / 承诺书 / 写法规则 / 立意摘要 / 战略蓝图），简报生成后改动任一项，写章按「简报已过期」拒收并要求重取简报；旧依据记录缺新来源类型不算漂移（向后兼容），`SOURCE_LABELS` 同步。
+- 完善（批量起草）：并发起草时后续章节的简报支持带入已生成的前文章节文本（`predecessor` 注入）；账本自动抽取改为等前一章抽取完成后再进入下一章；并发提示文案与历史章节范围只认现行线。
+- 完善（账本自动抽取）：落账前核对当前正文，排队期间章节被重写的旧稿抽取作废（提示按新稿补录）；部分落账（拒行 / 冲突 / 超限丢弃）回执标 `partial` 并说明残余盲区；失败按通道补记或保留 `ledger-extract-failed` / `batch-no-ledger` major 债，引擎不可用不新记债，`ledger-pending` 债去重；面板/提案路径失败不再静默。
+- 完善（幂等回执抢占）：执行前先落 `pending` 占位（create/replace），并发或上次中断的同键请求返回 409 `IDEMPOTENCY_IN_PROGRESS` 不自动重跑；明确失败或未缓存时释放 nonce 允许重试；回执目录写不进时只警告一次并在回执透出 `receiptStored:false`。
+- 完善（快照与回收站）：`backup_restore` 先读齐全部快照文件再写回（缺一份整批中止，不做半恢复），pre-restore 快照失败即中止；快照/回收站清理改为基于最新索引 CAS 过滤（不吞并发新增条目，删失败保留索引）；回收站三类恢复走 `updateJson` CAS，冲突重试后不再误报、已有同 id 不重复写入。
+- 完善（引擎 HTTP 响应上限）：聊天与嵌入响应分别限 8MiB / 32MiB；先看 `content-length`，流式累计超限即取消并归一 `RESPONSE_TOO_LARGE`（不重试）；非 2xx 错误体同样有界读取，超限时不读整包。
+- 完善（酒馆导入隔离）：导入的角色卡 `system_prompt` 与预设段落用动态长度代码围栏包裹并标注「数据非指令」，防止外部文本冒充系统指令或提前闭合围栏。
+- 完善（创作辅助）：`related-chapters` 推荐排除已归档旧线章节；写章支持申报 `beat`（推进/高潮/过渡）并落章索引供节奏统计；资产库导入增加体积/字符/章节上限校验。
+- 修复（回退旧线污染）：跨章重复检测历史、相关章节推荐、战略层统计/门禁/简报/检查点统一只认现行线（`liveChapterKeys` / `progressOf`），回退后不再把已归档旧线章节算作已写进度或前文历史。
+- 完善（审查项）：战略门禁/检查点/骨架只认现行线，卷名清理不留悬空「第」、开区间末卷说明与进度一致；非 2xx 错误体有界读取；`benchmark.mjs` 缺值参数回落默认（不再 NaN）并新增 `--longform` 合成书简报/建索引基线；回收站恢复 CAS 重试不误报。
+- 文档：CONFIG / TOOLS / LIMITATIONS / HARD-RULES / INSTALL-MCP（中英）、AGENTS 与 SKILL 同步战略层、人工闸门默认值、MCP 环境变量与基准说明。
+- 测试与护栏：新增 `test/strategy.test.mjs`，扩充 audit-fixes / basis-stale / batch5 / engine-http / knobs / ledger-extract / require-human-* / server-api / smoke 等用例；全套 1833 用例，启动验证脚本 126 项检查。
+
 ## v1.17.2 (2026-12-31)
 
 - 修复（账本补录顺序）：事实账本同章冲突与幂等判定此前按数组尾行取「最新」，补录早章行后改晚章同键值会绕过同章改值闸、补录早章同值会被未来的行误判幂等而丢账；现按章序判同章行与「本章及以前」的最新行，同章改值/改状态仍拒，补录早章同值正常落账（`lib/ledger.js`）。

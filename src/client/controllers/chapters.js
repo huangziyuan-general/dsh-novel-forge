@@ -187,5 +187,42 @@ export function createChaptersController(ctx) {
 		finally { state.exporting = false; notify(); }
 	};
 
-	return { loadChapter, saveChapter, approveOutline, loadImpact, exportProject };
+	// 战略蓝图批准（人工通道）：面板点「批准战略蓝图」打 REST /strategy/approve。
+	// requireHumanProject 开着时模型面 strategy_approve 不放行，这里是唯一批准入口。
+	// 成功后刷新详情（strategyView 状态翻 approved），失败走 state.error 不静默。
+	const approveStrategy = async () => {
+		if (!state.selected) return;
+		const bookId = state.selected;
+		try {
+			const value = await apiFetch(`/projects/${encodeURIComponent(bookId)}/strategy/approve`, { method: 'POST', body: '{}' });
+			if (state.selected === bookId) {
+				state.notice = '战略蓝图已批准（人工通道）——战略门禁与简报战略位置段生效';
+				state.error = '';
+				if (state.detail) state.detail = { ...state.detail, strategyView: value };
+			}
+		} catch (error) {
+			if (state.selected === bookId) state.error = String(error?.message ?? error);
+		}
+		notify();
+	};
+
+	// 旧书蓝图骨架生成：面板点「生成蓝图骨架」打 REST /strategy/backfill，
+	// 回执的 strategyView 直接刷新卡片（缺口清单在卡片上可见，填空走会话 strategy_save）。
+	const backfillStrategy = async () => {
+		if (!state.selected) return;
+		const bookId = state.selected;
+		try {
+			const value = await apiFetch(`/projects/${encodeURIComponent(bookId)}/strategy/backfill`, { method: 'POST', body: '{}' });
+			if (state.selected === bookId) {
+				state.notice = `蓝图骨架已生成（${(value?.sources ?? []).join('、') || '无可抽取结构'}）——待填缺口 ${value?.problems?.length ?? 0} 处，在会话里让模型 strategy_save 填齐后回这里批准`;
+				state.error = '';
+				if (state.detail) state.detail = { ...state.detail, strategyView: value };
+			}
+		} catch (error) {
+			if (state.selected === bookId) state.error = String(error?.message ?? error);
+		}
+		notify();
+	};
+
+	return { loadChapter, saveChapter, approveOutline, approveStrategy, backfillStrategy, loadImpact, exportProject };
 }

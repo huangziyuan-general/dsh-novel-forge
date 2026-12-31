@@ -114,6 +114,7 @@ stdio，零第三方依赖——宿主 peer 包缺席也能启动（输出校验
 | `NOVEL_FORGE_READONLY` | 可选 | `1` = 只读 | 只读授权：读全开、写全拒（写正文/改账本/删文件/导出 fail-loud）。适合「让我查一下这本书」的客户端；检索索引在只读模式下不建不写。 |
 | `NOVEL_FORGE_REQUIRE_HUMAN_APPROVE` | 可选 | `1` = 开 | 细纲批准只剩人工——MCP 通道里的模型 `novel_outline approve` / 导入补批被拒。注意：MCP 通道没有面板，开启后批准**在本通道没有入口**（等价于「模型只读规划、人工在宿主侧批准」），要么去 DSH 宿主里批，要么别开。 |
 | `NOVEL_FORGE_REQUIRE_HUMAN_PROJECT` | 可选 | `1` = 开 | 项目面松动闸门锁死：阶段重置、phase 带 force（绕过入场条件）、承诺书覆盖、伏笔回收豁免证据校验——模型面全拒。与宿主内的 `requireHumanProject` 旋钮同语义（宿主内走 cordis.patch.yml，MCP 通道走这里）。 |
+| `NOVEL_FORGE_STRATEGY_GATE` | 可选 | `block` / `warn` / `off` | 长线战略层门禁（写章提交链核对战略蓝图草稿/批准、卷表覆盖、节奏与复盘检查点）：`block` = 新书未批准蓝图拒写（存量降警告），`warn` = 只记警告与 major 债不拦，`off` = 不执行战略门禁。**MCP 通道缺省 `off`**（与宿主内 `strategyGate` 默认 `block` 不同，保持旧客户端行为不变）；`strategy_*` 工具动作本身不受此开关影响。 |
 | `NOVEL_FORGE_MODULES` | 可选 | 如 `chapters=ro,planning=rw,quality=none` | 按模块三级权限（`rw` 读写 / `ro` 只读 / `none` 不可见）：`project,planning,settings,ledger,chapters,search,quality,library`。未写的模块不限制；`ro` 只列有只读能力的工具并拒写调用；`none` 工具不出现在列表里。写法非法启动即失败退出。 |
 | `NOVEL_FORGE_BOOKS` | 可选 | 如 `书甲,书乙` | 作品范围白名单（逗号/顿号/换行分隔；不配＝全部书）。范围外的 `book` 调用被拒（`BOOK_SCOPE_DENIED`，无副作用）。 |
 | `NOVEL_FORGE_MAX_RESULT_CHARS` | 可选 | 正整数 ≥ 100 | 单次工具返回文本的字符预算；超了截断并在文末标注原始字数。用于控制外部客户端的上下文占用。 |

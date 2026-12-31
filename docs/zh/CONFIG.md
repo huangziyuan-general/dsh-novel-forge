@@ -10,8 +10,9 @@
 | scanTopK | 8 | 扫描报告每维最多列出的问题数 |
 | repetitionWindow | 10 | 跨章重复检测的滑动窗口（与前 N 章比对） |
 | skipPresetDeploy | false | 跳过预设部署 |
-| requireHumanApprove | false | **闸门收紧 B**：开=细纲批准只剩人工通道（面板/REST），模型工具面 `novel_outline approve` 与导入补批直接拒绝；关（默认）时行为不变 |
-| requireHumanProject | false | **闸门收紧 C**：开=项目面四类松动入口只剩人工通道（阶段重置/九阶段 force 越级/承诺书模板覆盖/伏笔回收 force），模型面拒绝、REST 人通道恒可用 |
+| requireHumanApprove | true | **闸门收紧 B**：默认开=细纲批准只剩人工通道（面板/REST），模型工具面 `novel_outline approve` 与导入补批直接拒绝；面板设置页「人工闸门」可关（关=模型可自批，全自动） |
+| requireHumanProject | true | **闸门收紧 C**：默认开=项目面松动入口只剩人工通道（阶段重置/九阶段 force 越级/承诺书模板覆盖/伏笔回收 force/已批准战略蓝图覆盖与批准），模型面拒绝、REST 人通道恒可用；面板设置页可关 |
+| strategyGate | block | **战略蓝图门禁**（长线战略层）：`block`=还没写过正文的新书无完整已批准战略蓝图拒写正文，存量书降级警告+`strategy-gap` major 债；`warn`=只警告记债；`off`=关闭战略层（简报也不出战略位置段）。面板设置页「人工闸门」可改 |
 | engine.channels.\* | 继承当前选中的模型 | 旁路通道（polish/proofread/annotate/expand/draft/ledger/consistency）按通道覆盖；不配时优先用当前会话的模型选择（`agent.model.current()`），其次用 DSH 默认模型服务（`agentDefaultModel.currentSelection()`，兼容旧宿主 plain 对象），长文通道（polish/proofread/draft）`timeoutMs` 默认 600000，短任务通道（annotate/expand/ledger）默认 512 tok（ledger 超时 120s；consistency 2048 tok / 120s，仅 `consistencyReview.enabled` 开启时调用） |
 | engine.channels.\*.maxTokens | 0 | 0＝不传，继承宿主按模型校准的上限（推荐保持默认）；显式设小会被推理模型的思考+整章重写烧穿（报 `OUTPUT_TRUNCATED`） |
 | engine.retries | 2 | 旁路调用的指数退避重试次数 |

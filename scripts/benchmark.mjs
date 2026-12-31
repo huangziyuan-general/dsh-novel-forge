@@ -15,6 +15,8 @@
 //   node scripts/benchmark.mjs            # 表格
 //   node scripts/benchmark.mjs --json     # 机器可读（存档 / 自己回归对比用）
 //   node scripts/benchmark.mjs --quick    # 冒烟（各跑 1 轮，确认没崩、没把结构改坏）
+//   node scripts/benchmark.mjs --longform [--chapters 300]  # 长篇规模：合成 N 章书量简报/建索引
+//   node scripts/benchmark.mjs --longform --max-ms 5000     # 任一项超上限退出 1（CI 自选阈值）
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +24,16 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const jsonMode = process.argv.includes('--json');
 const quick = process.argv.includes('--quick');
+const longform = process.argv.includes('--longform');
+const argValue = (name) => {
+    const i = process.argv.indexOf(name);
+    if (i < 0) return null;
+    const raw = process.argv[i + 1];
+    if (raw === undefined || raw === '' || !Number.isFinite(Number(raw))) return null;
+    return Number(raw);
+};
+const longformChapters = Math.max(10, Math.min(2000, argValue('--chapters') ?? 300));
+const maxMs = argValue('--max-ms');
 const rounds = quick ? 1 : 5;
 
 /** 计时：取 N 轮里位数排序后丢弃首尾各一（去掉 GC/冷缓存离群），留中位数。 */
@@ -107,8 +119,89 @@ async function benchIndex() {
     return { key: 'index:indexChapters', per: `${files.length} 章建索引`, ms: Math.round(ms * 1000) / 1000, covered: files.length > 0 };
 }
 
+// ── ④ 长篇规模（--longform）：合成 N 章书，量写前简报与全量建索引 ──
+// 此前基准语料只有 6 章，300–1000 章的简报/索引耗时从没被量过（LIMITATIONS
+// 自认 10 万块级未测）。合成文本确定性生成（无随机种子漂移），每章约 2200 字、
+// 带摘要/承诺条款（触发 xray 段密度体检那条逐章读正文的路径）。
+async function benchLongform() {
+    const { buildBriefing } = await import('../lib/briefing.js');
+    const { indexChapters } = await import('../lib/index-store.js');
+    const { pathsFor } = await import('../lib/store.js');
+    const { createNodeFsBackend } = await import('../lib/mcp-standalone.js');
+    const { createFsio } = await import('../lib/fsio.js');
+    const { writeFileSync, mkdirSync, rmSync } = await import('node:fs');
+
+    const N = longformChapters;
+    const tmp = path.join(root, '.bench-tmp-longform');
+    rmSync(tmp, { recursive: true, force: true });
+    const book = '长篇基准书';
+    const p = pathsFor(book);
+    const scenes = ['码头', '义庄', '山门', '坊市', '渡口', '祠堂', '驿站', '城楼'];
+    const chapterText = (n) => {
+        const paras = [];
+        for (let i = 0; i < 22; i += 1) {
+            paras.push(`第${n}章第${i + 1}段：沈诀在${scenes[(n + i) % scenes.length]}停下脚步，听见远处传来第${(n * 7 + i) % 50 + 1}声更鼓。她把寒铁刀换到左手，想起师傅说过的话——境界再高，也高不过人心这一关。雾气漫过石阶，她数着自己的呼吸，一步一步往前走。`);
+        }
+        return paras.join('\n\n');
+    };
+    mkdirSync(path.join(tmp, book, '正文'), { recursive: true });
+    mkdirSync(path.join(tmp, book, '大纲', '细纲'), { recursive: true });
+    mkdirSync(path.join(tmp, book, '账本'), { recursive: true });
+    const chapters = {};
+    for (let n = 1; n <= N; n += 1) {
+        const rel = `正文/第${n}章.md`;
+        writeFileSync(path.join(tmp, book, rel), chapterText(n));
+        chapters[String(n)] = {
+            title: `第${n}章`, path: rel, latest: 1, version: 1, file: rel,
+            summary: `沈诀在${scenes[n % scenes.length]}推进线索，境界稳步提升。`,
+            chars: 2200,
+        };
+    }
+    writeFileSync(path.join(tmp, book, '大纲', '细纲', `第${N + 1}章.md`),
+        `# 第${N + 1}章\n\n## 本章必写场景\n- 码头对峙：沈诀与来客僵持，寒铁刀出鞘\n- 义庄夜话：师傅交代旧事\n`);
+    writeFileSync(path.join(tmp, book, '承诺书.md'),
+        '# 承诺书\n\n## 可核验条款\n师徒互动|师傅,徒弟|1\n境界成长|境界|1\n');
+    const facts = [];
+    for (let n = 10; n <= N; n += 10) {
+        facts.push({ entity: '沈诀', key: '境界', value: `第${n / 10}层`, chapter: n, status: 'confirmed' });
+    }
+    writeFileSync(path.join(tmp, book, '账本', '事实.json'), JSON.stringify(facts));
+    const novel = {
+        title: book, logline: '师徒同行', cast: ['沈诀'], chapters,
+        approvals: { outline: { [N + 1]: true } },
+    };
+    writeFileSync(path.join(tmp, book, 'novel.json'), JSON.stringify(novel));
+
+    const backend = createNodeFsBackend(tmp);
+    const io = createFsio({ fs: backend }, { signal: undefined, agent: { session: { header: { cwd: tmp } } } }, tmp);
+    const config = { minChapterChars: 1800, maxChapterChars: 5000, contextBudgetChars: 6000, scanTopK: 8, repetitionWindow: 10 };
+    const results = [];
+    try {
+        let briefChars = 0;
+        const briefMs = await medianMs(async () => {
+            const brief = await buildBriefing({ config, io, book, novel, n: N + 1, p });
+            briefChars = brief.totalChars;
+        }, quick ? 1 : 3);
+        results.push({
+            key: 'longform:briefing', per: `${N} 章书第${N + 1}章简报`,
+            ms: Math.round(briefMs * 1000) / 1000, covered: briefChars > 0,
+            note: `简报 ${briefChars} 字`,
+        });
+        const indexMs = await medianMs(() => indexChapters({ io, p, book, novel }), 1);
+        results.push({
+            key: 'longform:index', per: `${N} 章建索引`,
+            ms: Math.round(indexMs * 1000) / 1000, covered: true,
+        });
+    } finally {
+        rmSync(tmp, { recursive: true, force: true });
+    }
+    return results;
+}
+
 async function main() {
-    const results = [await benchStyle(), await benchGatePipeline(), await benchIndex()];
+    const results = longform
+        ? await benchLongform()
+        : [await benchStyle(), await benchGatePipeline(), await benchIndex()];
     const uncovered = results.filter((r) => r.covered === false);
 
     if (jsonMode) {
@@ -126,7 +219,14 @@ async function main() {
     }
     // 结构自检 = 能跑通 + 关键路径确实被覆盖（covered 全真）才退出 0；
     // 接口漂移导致 uncovered 时**不**退出 1（避免把「测不了」误判成「坏了」），只报告。
-    if (results.every((r) => r.covered !== false)) process.exit(0);
+    // --max-ms 是调用方自选阈值（CI 想卡回归时显式给），超限退出 1 并点名。
+    if (maxMs !== null && Number.isFinite(maxMs)) {
+        const over = results.filter((r) => r.ms > maxMs);
+        if (over.length > 0) {
+            console.error(`benchmark 超上限 ${maxMs}ms：${over.map((r) => `${r.key}=${r.ms}ms`).join(', ')}`);
+            process.exit(1);
+        }
+    }
     process.exit(0);
 }
 

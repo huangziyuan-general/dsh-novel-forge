@@ -70,6 +70,9 @@ function writeAudit(entry) {
 // 「模型只读规划、人工在宿主侧批准」；INSTALL-MCP.md 写清了这个取舍。
 const requireHumanApprove = process.env.NOVEL_FORGE_REQUIRE_HUMAN_APPROVE === '1';
 const requireHumanProject = process.env.NOVEL_FORGE_REQUIRE_HUMAN_PROJECT === '1';
+// 战略蓝图门禁（缺省 off）：NOVEL_FORGE_STRATEGY_GATE=block/warn 时 MCP 通道执行战略层。
+const strategyGate = ['block', 'warn', 'off'].includes(process.env.NOVEL_FORGE_STRATEGY_GATE)
+    ? process.env.NOVEL_FORGE_STRATEGY_GATE : 'off';
 // BYO 直连 HTTP（第三传输）：配了 NOVEL_FORGE_API_BASE/KEY/MODEL 后，润色/打标/扩写/
 // 批量起草等旁路引擎工序在本通道点亮（此前 MCP 模式引擎恒不可用）。三缺二 fail-fast：
 // 配了一半宁可拒绝启动，也不要让「引擎为什么不可用」变成一轮排障。
@@ -90,6 +93,7 @@ const { tools, call } = await buildStandaloneTools(root, {
     readOnlyReason: readOnly ? 'NOVEL_FORGE_READONLY=1（MCP 通道以只读装配）' : '',
     requireHumanApprove,
     requireHumanProject,
+    strategyGate,
     permissions: permissionSpec.permissions,
     books: bookScope.books,
     ...(engineHttp.config !== null ? { engineHttp: engineHttp.config } : {}),
