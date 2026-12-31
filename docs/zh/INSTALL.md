@@ -57,7 +57,7 @@ dsh plugin --profile web add npm:dsh-novel-forge
 ### 方式 B：MCP 客户端安装
 <a id="方式-b"></a>
 
-无需安装 DSH（Node ≥ 20）。把下面配置放进客户端的 MCP 设置，即可在对话中调用全部 `novel_*` 工具：
+无需安装 DSH（Node ≥ 22.19）。把下面配置放进客户端的 MCP 设置，即可在对话中调用全部 `novel_*` 工具：
 
 ```json
 {
@@ -81,7 +81,7 @@ dsh plugin --profile web add npm:dsh-novel-forge
 
 > ```text
 > 请帮我在本机接入 novel-forge MCP server（dsh-novel-forge 插件的 MCP 通道）：
-> 1. 核对 Node ≥ 20 且 npx 可用；确认我的小说工作区根目录（一本小说 = 一个目录），把路径填进 NOVEL_FORGE_ROOT。
+> 1. 核对 Node ≥ 22.19 且 npx 可用；确认我的小说工作区根目录（一本小说 = 一个目录），把路径填进 NOVEL_FORGE_ROOT。
 > 2. 按客户端类型落配置：
 >    - Claude Code：claude mcp add novel-forge -s user -e NOVEL_FORGE_ROOT=<工作区> -- npx -y dsh-novel-forge@latest
 >    - Claude Desktop：写入 ~/Library/Application Support/Claude/claude_desktop_config.json 的 mcpServers.novel-forge（command=npx，args=["-y","dsh-novel-forge@latest"]，env.NOVEL_FORGE_ROOT=<工作区>），然后重启。

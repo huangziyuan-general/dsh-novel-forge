@@ -87,7 +87,8 @@ test('策略纯逻辑：读写判定、权限过滤与调用拒绝', () => {
     assert.match(deniedWrite, /只读授权/);
     assert.match(checkCallAllowed('novel_worldbook', { action: 'list' }, { settings: 'none' }), /^CAPABILITY_DENIED:/);
     assert.equal(checkCallAllowed('novel_worldbook', { action: 'add' }, {}), null, '未配置的模块默认 rw');
-    assert.equal(checkCallAllowed('novel_unknown_tool', {}, { settings: 'none' }), null, '未登记工具不受模块策略约束');
+    assert.match(checkCallAllowed('novel_unknown_tool', {}, { settings: 'none' }), /^CAPABILITY_DENIED:/, '未登记工具 fail-closed 拒绝');
+    assert.match(checkCallAllowed('novel_unknown_tool', {}, {}), /^CAPABILITY_DENIED:/, '未配置权限时未登记工具同样拒绝');
 
     assert.equal(checkBookAllowed('甲', ['甲', '乙']), null);
     assert.equal(checkBookAllowed('乙', ['甲', '乙']), null);

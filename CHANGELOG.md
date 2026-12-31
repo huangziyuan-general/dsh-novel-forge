@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.17.2 (2026-12-31)
+
+- 修复（账本补录顺序）：事实账本同章冲突与幂等判定此前按数组尾行取「最新」，补录早章行后改晚章同键值会绕过同章改值闸、补录早章同值会被未来的行误判幂等而丢账；现按章序判同章行与「本章及以前」的最新行，同章改值/改状态仍拒，补录早章同值正常落账（`lib/ledger.js`）。
+- 修复（孤儿版本文件卡死保存）：目标版本文件已存在但未入索引时写章创建版本冲突直接失败；现自动跳到下一个空闲版本号并保留孤儿文件（最多 50 次），回执警告与审计记 `chapter/orphan-version-skipped`（`lib/chapter-commit.js`）。
+- 修复（阶段门禁强制留痕）：细纲未批准却 force 放行落盘时此前不记警告与债；现在回执写警告并记 `stage-gate-forced` hard 质量债（人工保存不经阶段门禁时不误记）（`lib/chapter-commit.js`、`lib/quality-debt.js`）。
+- 修复（细纲批准前复核）：批准前复验契约段与自引禁项——strict 书缺「本章必写场景」或禁项落在必写场景内直接拒批且不污染批准表；warn 档缺段补提示并记审计（`lib/outline-approve.js`）。
+- 修复（回退撤销误撤/撞号）：回退与恢复行 id 加随机后缀；`rollback_cancel` 改为找最后一条尚未被撤销的回退，恢复行记录 `restores`（兼容旧日志 `note: 撤销 <id>`）（`lib/rollback-tx.js`、`lib/tools/project-tool.js`）。
+- 修复（MCP 权限边界）：未登记模块的工具按 fail-closed 拒绝（ro 列表也不列出）；作品白名单覆盖 `from_book` / `new_book` / `compare_book` 及 `novel_import.file` / `novel_library.path` 路径参数，拒绝绝对路径、`..` 与越界首段（`lib/mcp-policy.js`、`lib/mcp-standalone.js`）。
+- 修复（幂等键跨工作区）：多工作区根下同名书的并发请求共用去重键导致互相抑制 → 幂等键加入 `io.cwd`，不同根互不干扰（`lib/request-idempotency.js`）。
+- 修复（配置 schema 漂移）：`requireHumanApprove` / `requireHumanProject` 未进 Config schema，宿主加载时可能被剥离导致人工审批闸静默失效 → 补入 schema（默认 false），静态自检把 schema 字段与默认配置全量对账（`lib/index.js`、`lib/knobs.js`）。
+- 文档：MCP 前置 Node 版本与 `engines` 对齐（^22.19 || >=24）；硬约束全表更新为 23 条；COMPATIBILITY 增 1.16–1.17 兼容行。
+- 测试与护栏：新增 `test/audit-fixes.test.mjs`（账本补录序、孤儿版本跳号、阶段门禁强制债、MCP fail-closed 与全参书范围、多根幂等、批准复核），扩充 outline-log / knobs / mcp / smoke 用例；MCP 用例缺 SDK 时显式 skip 不再静默通过；全套 1805 用例。
+
 ## v1.17.1 (2026-12-31)
 
 - 新增（数据安全）：书稿状态快照与回收站。写章提交、提案应用、面板保存前自动快照（`novel.json` + 大纲/人物/设定/账本，保留最近 5 份；正文版本化永不覆盖故不备份）；`novel_project` 增 `backup` / `backups` / `backup_restore`（恢复前自动再拍一份 pre-restore）；世界书条目、场景契约、术语删除与整书软删的 `novel.json` 写入 `.novel/trash/` 并可恢复（`trash` / `trash_restore` / `trash_purge`）。

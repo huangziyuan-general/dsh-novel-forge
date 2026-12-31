@@ -1,5 +1,5 @@
 // test/mcp.test.mjs — MCP 双通道验证。
-// ① buildStandaloneTools：node:fs 后端语义（containment/版本守卫）+ 24 工具可执行；
+// ① buildStandaloneTools：node:fs 后端语义（containment/版本守卫）+ 25 工具可执行；
 // ② 真起一个 stdio server 子进程，走 JSON-RPC：initialize → tools/list → tools/call。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,8 +27,8 @@ after(() => {
     if (root !== undefined) fs.rmSync(root, { recursive: true, force: true });
 });
 
-test('standalone: 25 个工具全部装配', () => {
-    if (!hasSdk) return;
+test('standalone: 25 个工具全部装配', (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     assert.equal(standalone.tools.length, 25);
     assert.ok(standalone.tools.some((t) => t.name === 'novel_style'));
     assert.ok(standalone.tools.some((t) => t.name === 'novel_search'));
@@ -39,8 +39,8 @@ test('standalone: 25 个工具全部装配', () => {
     assert.ok(standalone.tools.some((t) => t.name === 'novel_extract'));
 });
 
-test('standalone: 后端 containment——越界 resolve 拒绝', () => {
-    if (!hasSdk) return;
+test('standalone: 后端 containment——越界 resolve 拒绝', (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const backend = createNodeFsBackend(root);
     assert.rejects(
         () => backend.resolve(path.join(root, '..', 'outside.txt'), { cwd: root }),
@@ -48,8 +48,8 @@ test('standalone: 后端 containment——越界 resolve 拒绝', () => {
     );
 });
 
-test('standalone: 符号链接逃逸被拒（realpath containment）', async () => {
-    if (!hasSdk) return;
+test('standalone: 符号链接逃逸被拒（realpath containment）', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'novel-forge-link-'));
     const outside = path.join(os.tmpdir(), `novel-forge-outside-${Date.now()}.txt`);
     fs.writeFileSync(outside, 'secret');
@@ -70,8 +70,8 @@ test('standalone: 符号链接逃逸被拒（realpath containment）', async () 
     }
 });
 
-test('standalone: 只读守卫——写方法 fail-loud（FS_READONLY），读方法透传，工具全注册', async () => {
-    if (!hasSdk) return;
+test('standalone: 只读守卫——写方法 fail-loud（FS_READONLY），读方法透传，工具全注册', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'novel-forge-ro-'));
     try {
         const backend = createNodeFsBackend(ws);
@@ -97,10 +97,15 @@ test('standalone: 只读守卫——写方法 fail-loud（FS_READONLY），读�
     }
 });
 
-test('standalone: 输出经 validateJsonSchemaValue 校验，违规抛 INVALID_TOOL_OUTPUT', async () => {
-    if (!hasSdk) return;
+test('standalone: 输出经 validateJsonSchemaValue 校验，违规抛 INVALID_TOOL_OUTPUT', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
+    // 未登记工具名会被 fail-closed 拒在 execute 之前（CAPABILITY_DENIED），到不了输出
+    // 校验这一层——用已登记模块工具的位置放替身，返回类型违规，专测校验器这一环。
+    const i = standalone.tools.findIndex((x) => x.name === 'novel_style');
+    assert.notEqual(i, -1, 'novel_style 必须是已装配工具');
+    const real = standalone.tools[i];
     const bad = {
-        name: '__contract_probe',
+        name: real.name,
         description: '契约探针（测试专用）',
         parameters: {},
         output: { schema: { type: 'object', additionalProperties: false, properties: {
@@ -108,23 +113,22 @@ test('standalone: 输出经 validateJsonSchemaValue 校验，违规抛 INVALID_T
         } } },
         execute: async () => ({ s: 123 }), // 类型违规
     };
-    standalone.tools.push(bad);
+    standalone.tools[i] = bad;
     try {
         await assert.rejects(
-            () => standalone.call('__contract_probe', {}),
+            () => standalone.call(real.name, {}),
             (e) => e.message.includes('INVALID_TOOL_OUTPUT'),
         );
     } finally {
-        const i = standalone.tools.indexOf(bad);
-        if (i !== -1) standalone.tools.splice(i, 1);
+        standalone.tools[i] = real;
     }
     // 正常工具不受校验影响：真实返回应通过校验（违规时上一行约定已在 init 内抛出）
     const ok = await standalone.call('novel_project', { action: 'init', book: '契约编', title: '契约编', genre: '测试', logline: '自验' });
     assert.equal(ok.action, 'init');
 });
 
-test('standalone: 后端版本守卫——replaceIfVersion 冲突抛 FS_VERSION_CONFLICT', async () => {
-    if (!hasSdk) return;
+test('standalone: 后端版本守卫——replaceIfVersion 冲突抛 FS_VERSION_CONFLICT', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const backend = createNodeFsBackend(root);
     const target = await backend.resolve('guard.txt', { cwd: root });
     await backend.writeText(target, 'first', undefined);
@@ -138,8 +142,8 @@ test('standalone: 后端版本守卫——replaceIfVersion 冲突抛 FS_VERSION_
     assert.notEqual(v1, v2);
 });
 
-test('standalone: 后端 deleteFile——真删 + 版本守卫（不符/已不存在一律 FS_STALE_VERSION）', async () => {
-    if (!hasSdk) return;
+test('standalone: 后端 deleteFile——真删 + 版本守卫（不符/已不存在一律 FS_STALE_VERSION）', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const backend = createNodeFsBackend(root);
     const abs = path.join(root, 'delete-me.txt');
     fs.writeFileSync(abs, 'gone');
@@ -156,15 +160,15 @@ test('standalone: 后端 deleteFile——真删 + 版本守卫（不符/已不�
     await assert.rejects(() => backend.deleteFile(target, { version }), (e) => e.code === 'FS_STALE_VERSION');
 });
 
-test('standalone: novel_project init 在纯 node:fs 通道可用', async () => {
-    if (!hasSdk) return;
+test('standalone: novel_project init 在纯 node:fs 通道可用', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const r = await standalone.call('novel_project', { action: 'init', book: '甲编', title: '甲编', genre: '科幻', logline: '测试' });
     assert.equal(r.action, 'init');
     assert.ok(fs.existsSync(path.join(root, '甲编', 'novel.json')));
 });
 
-test('standalone: 后端 readBytes——字节通路可用，超限 FS_TOO_LARGE 拒绝（宿主契约）', async () => {
-    if (!hasSdk) return;
+test('standalone: 后端 readBytes——字节通路可用，超限 FS_TOO_LARGE 拒绝（宿主契约）', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const backend = createNodeFsBackend(root);
     const target = await backend.resolve('bytes.bin', { cwd: root });
     const raw = Buffer.from([0x50, 0x4b, 0x00, 0xff, 0xfe, 0x03]);
@@ -179,8 +183,8 @@ test('standalone: 后端 readBytes——字节通路可用，超限 FS_TOO_LARGE
     );
 });
 
-test('standalone: novel_import 的 .docx 通路在 MCP 通道可用（readBytes 补齐前的 TypeError 回归）', async () => {
-    if (!hasSdk) return;
+test('standalone: novel_import 的 .docx 通路在 MCP 通道可用（readBytes 补齐前的 TypeError 回归）', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const { buildZip } = await import('./helpers/zip.mjs');
     const xml = `<?xml version="1.0"?><w:document xmlns:w="x"><w:body>`
         + '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>第一章 铁轨</w:t></w:r></w:p>'
@@ -192,8 +196,8 @@ test('standalone: novel_import 的 .docx 通路在 MCP 通道可用（readBytes 
     assert.match(r.previews[0].title, /铁轨|第一章/);
 });
 
-test('standalone: inputSchema 直通不再二次包裹（外部缺陷回归）', async () => {
-    if (!hasSdk) return;
+test('standalone: inputSchema 直通不再二次包裹（外部缺陷回归）', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const { toInputSchema } = await import('../lib/mcp-standalone.js');
     for (const t of standalone.tools) {
         const schema = toInputSchema(t.parameters);
@@ -209,7 +213,7 @@ test('standalone: inputSchema 直通不再二次包裹（外部缺陷回归）',
     assert.ok(outline.required.includes('book') && outline.required.includes('action'), 'novel_outline 必填项缺失');
 });
 
-test('standalone: lib/index.js 构造壳支持面 = z 调用全集（宿主外模块求值不崩的静态守卫）', () => {
+test('standalone: lib/index.js 构造壳支持面 = z 调用全集（宿主外模块求值不崩的静态守卫）', (t) => {
     // 这条不受 hasSdk 门控：壳只在 @deepseek-ai/schemastery 缺席时生效（宿主内是死代码），
     // 任何测试环境都走不到——所以只能对源码做静态对账。v1.6.0 加 allowedHosts 用
     // z.array 漏补壳，npx 直跑 1.7.1 实崩 `z.array is not a function`，此测试防再犯。
@@ -229,8 +233,8 @@ test('standalone: lib/index.js 构造壳支持面 = z 调用全集（宿主外�
     assert.ok(provided.length > 0, '壳为空');
 });
 
-test('standalone: toInputSchema 兼容旧「参数名 → spec」形状（宿主包缺席时垫片直通的形状）', async () => {
-    if (!hasSdk) return;
+test('standalone: toInputSchema 兼容旧「参数名 → spec」形状（宿主包缺席时垫片直通的形状）', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const { toInputSchema } = await import('../lib/mcp-standalone.js');
     const schema = toInputSchema({
         book: { type: 'string', description: '书目录名', required: true },
@@ -246,8 +250,8 @@ test('standalone: toInputSchema 兼容旧「参数名 → spec」形状（宿主
     });
 });
 
-test('stdio server: initialize → tools/list → tools/call 全链', async () => {
-    if (!hasSdk) return;
+test('stdio server: initialize → tools/list → tools/call 全链', async (t) => {
+    if (!hasSdk) return t.skip('缺 @deepseek-ai/dsh-tools SDK——MCP 通道本次未验证（skip 显形，不假绿）');
     const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'novel-forge-mcp-ws-'));
     const child = spawn(process.execPath, [path.join(import.meta.dirname, '..', 'mcp', 'server.mjs')], {
         env: { ...process.env, NOVEL_FORGE_ROOT: ws },

@@ -70,7 +70,7 @@ Copy the block below into any AI assistant that can edit MCP configuration, and 
 Please configure https://github.com/huangziyuan-general/dsh-novel-forge as an MCP service on this machine, then create my first book.
 ```
 
-Or configure it manually (Node ≥ 20) — zero-install npx:
+Or configure it manually (Node ≥ 22.19) — zero-install npx:
 
 ```json
 {
@@ -120,7 +120,7 @@ What it blocks for you (all in code, verifiable against the source):
 - Cross-chapter repetition / filler → 8-gram shingle detection rejects saving past threshold
 - Long-form search → zero-dependency local; even past 100 chapters you can still retrieve prior text
 
-Full 22 hard constraints in [hard-constraints table](docs/en/HARD-RULES.md).
+Full 23 hard constraints in [hard-constraints table](docs/en/HARD-RULES.md).
 
 ## UI tour
 
@@ -184,7 +184,7 @@ Evidence and calibration data in [design philosophy](docs/en/PHILOSOPHY.md).
 | [Installation](docs/en/INSTALL.md) | DSH plugin, three sources / hard refresh / verification / preset deploy / MCP clients |
 | [MCP setup](docs/zh/INSTALL-MCP.md) | Claude Desktop / Cursor / Codex / any stdio client |
 | [25 tools](docs/en/TOOLS.md) | Every `novel_*` tool: parameters, responsibilities, hard constraints |
-| [Hard constraints](docs/en/HARD-RULES.md) | 22 AI-writing failure modes and their code-level fixes |
+| [Hard constraints](docs/en/HARD-RULES.md) | 23 AI-writing failure modes and their code-level fixes |
 | [Design philosophy](docs/en/PHILOSOPHY.md) | Why code enforcement beats prompt discipline + real-book evidence |
 | [Panel features](docs/en/PANEL.md) | Session vs panel / typical session flow / panel feature overview |
 | [Data layout](docs/en/DATA-LAYOUT.md) | One book's directory, ledgers, index, proposals |

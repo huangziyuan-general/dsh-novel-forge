@@ -66,7 +66,7 @@ Host version requirements and the dependency surface are in [COMPATIBILITY.md](.
 ### Option B: MCP client install
 <a id="option-b"></a>
 
-No DSH required (Node ≥ 20). Put the following config into your client's MCP settings and all `novel_*` tools become available in conversation:
+No DSH required (Node ≥ 22.19). Put the following config into your client's MCP settings and all `novel_*` tools become available in conversation:
 
 ```json
 {
@@ -90,7 +90,7 @@ No DSH required (Node ≥ 20). Put the following config into your client's MCP s
 
 > ```text
 > Set up the novel-forge MCP server on this machine (the MCP channel of the dsh-novel-forge plugin):
-> 1. Confirm Node ≥ 20 and npx are available; decide my novel workspace root (one novel = one directory) and put that path into NOVEL_FORGE_ROOT.
+> 1. Confirm Node ≥ 22.19 and npx are available; decide my novel workspace root (one novel = one directory) and put that path into NOVEL_FORGE_ROOT.
 > 2. Write the config per client:
 >    - Claude Code: claude mcp add novel-forge -s user -e NOVEL_FORGE_ROOT=<workspace> -- npx -y dsh-novel-forge@latest
 >    - Claude Desktop: add mcpServers.novel-forge (command=npx, args=["-y","dsh-novel-forge@latest"], env.NOVEL_FORGE_ROOT=<workspace>) to ~/Library/Application Support/Claude/claude_desktop_config.json, then restart.

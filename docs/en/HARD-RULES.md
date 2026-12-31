@@ -2,7 +2,7 @@
 
 ## AI writing failure modes
 
-The failure modes of AI long-form writing aren't magic — each has an engineering answer. Here are the five that hurt most; the full 22-row table is in the collapsible section below:
+The failure modes of AI long-form writing aren't magic — each has an engineering answer. Here are the five that hurt most; the full 23-row table is in the collapsible section below:
 
 | Most painful | Hard constraint | Entry point |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ The failure modes of AI long-form writing aren't magic — each has an engineeri
 | Every character sounds the same | Voice-gene cards injected structurally; review checks against taboo words | `novel_character voice` |
 
 <details>
-<summary>Full 22-row hard-constraint table (incl. word count, platform review, batch drafting, session fatigue, ineffective-rewrite, etc.)</summary>
+<summary>Full 23-row hard-constraint table (incl. word count, platform review, batch drafting, session fatigue, ineffective-rewrite, etc.)</summary>
 
 | AI writing failure mode | This plugin's hard constraint | Entry point |
 | --- | --- | --- |

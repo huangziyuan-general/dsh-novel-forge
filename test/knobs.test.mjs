@@ -88,19 +88,10 @@ test('痛点焊旋钮的钩子：某痛信号应能定位到对应旋钮（charL
 test('★ HOST_DEFAULTS 与 lib/index.js 的 Config 默认逐项一致（双处默认值不得漂移）', async () => {
     const { Config } = await import('../lib/index.js');
     const parsed = Config({}); // schemastery 的 schema 是可调用对象，不是 zod 的 .parse
-    // 这两个键不在 zod schema（apply() 手工 fail-fast 校验，缺省当 false 用）——
-    // schema 侧读出 undefined、家底表必须报 false（面板显示「关」）。
-    const outOfSchema = new Set(['requireHumanApprove', 'requireHumanProject']);
-    for (const key of outOfSchema) {
-        assert.ok(key in HOST_DEFAULTS, `${key} 应在 HOST_DEFAULTS 里（键名写错会让豁免静默失效）`);
-    }
+    // requireHuman* 已登记进 Config schema（此前靠宿主透传 schema 外字段，
+    // 宿主剥离未登记字段时人工闸开不起来且不报错）——全部键逐项比对，无豁免。
     for (const [key, expected] of Object.entries(HOST_DEFAULTS)) {
         const actual = key.split('.').reduce((o, k) => (o == null ? undefined : o[k]), parsed);
-        if (outOfSchema.has(key)) {
-            assert.equal(actual, undefined, `${key} 已进 Config schema？把它从豁免名单挪走，改走逐项比对`);
-            assert.equal(expected, false, `${key} 缺省必须是 false`);
-        } else {
-            assert.equal(actual, expected, `${key}：knobs.js 缺省与 Config 默认漂移（改默认值两处都要动）`);
-        }
+        assert.equal(actual, expected, `${key}：knobs.js 缺省与 Config 默认漂移（改默认值两处都要动）`);
     }
 });

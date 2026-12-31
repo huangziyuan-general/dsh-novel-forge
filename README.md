@@ -65,7 +65,7 @@ dsh web                                            # 启动，右侧栏出现「
 请帮我把 https://github.com/huangziyuan-general/dsh-novel-forge 配成 MCP 服务，装好后直接帮我创建一本小说。
 ```
 
-或自己动手，走 MCP 通道（Node ≥ 20），npx 直跑、零安装：
+或自己动手，走 MCP 通道（Node ≥ 22.19），npx 直跑、零安装：
 
 ```json
 {
@@ -115,7 +115,7 @@ Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局�
 - 跨章复读 / 水文 → 8 字 shingle 超阈值拒绝保存
 - 长篇检索 → 零依赖本地跑，百章后仍能找回前文
 
-完整 22 条硬约束见 [硬约束全表](docs/zh/HARD-RULES.md)。
+完整 23 条硬约束见 [硬约束全表](docs/zh/HARD-RULES.md)。
 
 ## 界面一览
 
@@ -179,7 +179,7 @@ Claude Desktop / Cursor / 任意 stdio 客户端通用；完整配置（全局�
 | [安装方式](docs/zh/INSTALL.md) | DSH 插件三种来源 / 硬刷新 / 验证 / 预设部署 / MCP 客户端 |
 | [MCP 接入](docs/zh/INSTALL-MCP.md) | Claude Desktop / Cursor / Codex / 任意 stdio 客户端 |
 | [25 个工具](docs/zh/TOOLS.md) | `novel_*` 全量工具参数、职责、硬约束 |
-| [硬约束全表](docs/zh/HARD-RULES.md) | 22 条 AI 写作通病与对应代码解法 |
+| [硬约束全表](docs/zh/HARD-RULES.md) | 23 条 AI 写作通病与对应代码解法 |
 | [设计哲学](docs/zh/PHILOSOPHY.md) | 为什么代码强制 > 提示词自觉 + 真机证据 |
 | [面板功能](docs/zh/PANEL.md) | 会话与面板分工 / 典型会话流 / 面板功能一览 |
 | [数据布局](docs/zh/DATA-LAYOUT.md) | 一本书的目录结构、账本、索引、提案 |

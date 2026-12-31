@@ -158,7 +158,7 @@ test('★ 工具面：save 落行 / 无变化不落 / 手改 approve drift=true 
         // ③ approve（与基线一致）→ drift=false，回执不带留痕警告
         const r1 = await tool('novel_outline').execute({ action: 'approve', book: B, chapter: 1 }, exec);
         assert.equal(r1.approved, true);
-        assert.equal(r1.note, undefined, '无手改：approve 回执不带留痕警告');
+        assert.ok(!(r1.note ?? '').includes('手改'), '无手改：approve 回执不带留痕警告（契约段 warn 提示不算）');
         log = p.readJson(logPath);
         assert.equal(log.length, 2);
         assert.equal(log[1].kind, 'approve');
@@ -167,7 +167,7 @@ test('★ 工具面：save 落行 / 无变化不落 / 手改 approve drift=true 
         // ④ 正常改稿（走工具 save 再 approve）→ 新基线落行，批准无漂移
         await tool('novel_outline').execute({ action: 'save_chapter', book: B, chapter: 1, outline: OUTLINE_B }, exec);
         const r2 = await tool('novel_outline').execute({ action: 'approve', book: B, chapter: 1 }, exec);
-        assert.equal(r2.note, undefined, '改稿已走工具留痕 → 批准无漂移（不误报）');
+        assert.ok(!(r2.note ?? '').includes('手改'), '改稿已走工具留痕 → 批准无漂移（不误报）');
         log = p.readJson(logPath);
         assert.equal(log.length, 4);
         assert.equal(log[2].kind, 'save');

@@ -955,6 +955,17 @@ test('克隆回归：未批准细纲一并复制，新书 approve 不再 TypeErr
     const cm = JSON.parse(fs.readFileSync(path.join(root, '拾骨记-塞北版', 'novel.json'), 'utf8'));
     assert.deepEqual(cm.approvals, { outline: {} }, '克隆产物的 approvals 必须与 defaultNovel 同形');
     assert.equal(cm.outlineContract, 'strict', '★ 克隆书按新书对待：续写的新章细纲必须带契约段');
+    // 复制的旧细纲没有必写场景段：strict 新书 approve 必须明确拒批（不是 TypeError）
+    await assert.rejects(
+        () => tool('novel_outline').execute({ action: 'approve', book: '拾骨记-塞北版', chapter: 9 }, exec),
+        (e) => e instanceof Error && !(e instanceof TypeError) && e.message.includes('本章必写场景'),
+        '克隆书 approve 复验细纲契约段：缺段拒批给出可读报错',
+    );
+    // 补上契约段后可正常批准——approve 链路本身不再 TypeError
+    fs.writeFileSync(
+        path.join(root, '拾骨记-塞北版', '大纲', '细纲', '第9章.md'),
+        '## 本章必写场景\n\n- 雪夜重逢：两人在雪夜重逢。\n',
+    );
     const ra = await tool('novel_outline').execute({ action: 'approve', book: '拾骨记-塞北版', chapter: 9 }, exec);
     assert.equal(ra.approved, true, '克隆出的书必须能正常 approve（不再 TypeError）');
 });
