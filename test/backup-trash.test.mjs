@@ -5,6 +5,10 @@ import {
     BACKUP_KEEP, backupSummary, newBackupId, normalizeIndex, prunePlan, restorableFiles, validBackupId, validRelPath,
 } from '../lib/backup.js';
 import { newTrashId, normalizeTrashIndex, planTrashPrune, validTrashId } from '../lib/trash.js';
+import { pruneBackups } from '../lib/backup-io.js';
+import { TRASH_KEEP } from '../lib/trash.js';
+import { purgeTrash, putTrash } from '../lib/trash-io.js';
+import { pathsFor } from '../lib/store.js';
 
 const { bootPlugin } = await import('./helpers/plugin.mjs');
 const { chapterOf } = await import('./helpers/plugin.mjs');
@@ -160,4 +164,95 @@ test('★ 回收站：世界书条目/场景契约/术语删除前存证，可�
     } finally {
         cleanup();
     }
+});
+
+function memoryBookIo(failDelete = new Set()) {
+    const files = new Map();
+    let stamp = 0;
+    return {
+        files,
+        failDelete,
+        async readJson(p) { return files.has(p) ? JSON.parse(JSON.stringify(files.get(p))) : null; },
+        async readJsonWithVersion(p) {
+            stamp += 1;
+            return { value: files.has(p) ? JSON.parse(JSON.stringify(files.get(p))) : null, version: stamp };
+        },
+        async writeJsonAtVersion(p, value) { files.set(p, JSON.parse(JSON.stringify(value))); },
+        async writeJson(p, value) { files.set(p, JSON.parse(JSON.stringify(value))); },
+        async stat(p) { return files.has(p) ? { info: { version: 1 } } : null; },
+        async deleteFile(p) {
+            if (failDelete.has(p)) throw new Error('EIO');
+            files.delete(p);
+        },
+    };
+}
+
+test('清理失败时索引保留待下次重试：pruneBackups / putTrash / purgeTrash', async () => {
+    const p = pathsFor('失败清理书');
+    const io = memoryBookIo();
+    const oldId = newBackupId(1700000000000, () => 0.5);
+    const newId = newBackupId(1700000001000, () => 0.5);
+    const oldFile = p.backupFile(oldId, '设定/世界书.json');
+    const newFile = p.backupFile(newId, 'novel.json');
+    io.files.set(oldFile, '{"old":true}');
+    io.files.set(newFile, '{"new":true}');
+    io.files.set(p.backupIndex, {
+        version: 1,
+        items: [
+            { id: newId, at: new Date(1700000001000).toISOString(), reason: 'manual', files: [{ path: 'novel.json', chars: 10 }] },
+            { id: oldId, at: new Date(1700000000000).toISOString(), reason: 'manual', files: [{ path: '设定/世界书.json', chars: 10 }] },
+        ],
+    });
+    io.failDelete.add(oldFile);
+    const failed = await pruneBackups(io, p, { keep: 1 });
+    assert.equal(failed.removed, 0, '删除失败的快照不计入 removed');
+    assert.equal(failed.kept, 2, '失败的旧快照留在索引里');
+    assert.match(failed.note ?? '', /清理失败/);
+    assert.equal(io.files.get(p.backupIndex).items.length, 2, '索引不得提前摘掉失败项');
+    assert.equal(io.files.has(oldFile), true);
+    io.failDelete.delete(oldFile);
+    const retried = await pruneBackups(io, p, { keep: 1 });
+    assert.equal(retried.removed, 1);
+    assert.equal(retried.kept, 1);
+    assert.deepEqual(io.files.get(p.backupIndex).items.map((x) => x.id), [newId]);
+
+    // 回收站：putTrash 超限清理失败时索引保留
+    const pt = pathsFor('失败清理回收站');
+    const tio = memoryBookIo();
+    const oldEntries = [];
+    for (let i = 0; i < TRASH_KEEP; i += 1) {
+        const tid = newTrashId(1700000000000 + i * 1000, () => 0.25);
+        oldEntries.push({ id: tid, at: new Date(1700000000000 + i * 1000).toISOString(), kind: 'glossary-entry', label: '旧' });
+        tio.files.set(pt.trashItem(tid), { id: tid, at: new Date(1700000000000 + i * 1000).toISOString(), kind: 'glossary-entry', label: '旧', payload: {} });
+    }
+    tio.files.set(pt.trashIndex, { version: 1, items: oldEntries });
+    const droppedId = oldEntries[0].id; // 最旧 = 时间最小
+    tio.failDelete.add(pt.trashItem(droppedId));
+    const entry = await putTrash(tio, pt, { kind: 'glossary-entry', label: '新', payload: {}, now: 1800000000000 });
+    assert.ok(validTrashId(entry.id));
+    const keptIndex = tio.files.get(pt.trashIndex).items;
+    assert.equal(keptIndex.length, TRASH_KEEP + 1, '清理失败的旧条目仍留在索引（含新条目）');
+    assert.ok(keptIndex.some((x) => x.id === droppedId), '被删失败的条目索引保留');
+
+    // purgeTrash：失败项留索引，成功项才移除
+    const pp = pathsFor('清除失败书');
+    const pio = memoryBookIo();
+    const idA = newTrashId(1700000000000, () => 0.1);
+    const idB = newTrashId(1700000001000, () => 0.1);
+    for (const id of [idA, idB]) {
+        pio.files.set(pp.trashItem(id), { id, at: new Date(1700000000000).toISOString(), kind: 'glossary-entry', label: 'x', payload: {} });
+    }
+    pio.files.set(pp.trashIndex, {
+        version: 1,
+        items: [
+            { id: idB, at: new Date(1700000001000).toISOString(), kind: 'glossary-entry', label: 'b' },
+            { id: idA, at: new Date(1700000000000).toISOString(), kind: 'glossary-entry', label: 'a' },
+        ],
+    });
+    pio.failDelete.add(pp.trashItem(idA));
+    const purged = await purgeTrash(pio, pp);
+    assert.equal(purged.removed, 1);
+    assert.equal(purged.kept, 1);
+    assert.deepEqual(pio.files.get(pp.trashIndex).items.map((x) => x.id), [idA], '删除失败的条目留在索引待重试');
+    assert.equal(pio.files.has(pp.trashItem(idA)), true);
 });

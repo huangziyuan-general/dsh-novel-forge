@@ -89,6 +89,8 @@ test('酒馆角色卡解析：V2 data 包装、V1 扁平、Markdown 渲染齐全
     assert.match(p.card, /## 背景与设定/);
     assert.match(p.card, /## 示例对话/);
     assert.match(p.card, /\{\{char\}\}/, '宏原样保留');
+    assert.match(p.card, /## 作者备注/);
+    assert.match(p.card, /测试卡/, 'creator_notes 不得在渲染时丢失');
     assert.ok(p.warnings.some((w) => w.includes('宏') || w.includes('脚本')));
 
     const v1 = parseTavernCharacterCard(JSON.stringify({ name: '老秦', description: '老狱卒。', first_mes: '进来吧。' }));

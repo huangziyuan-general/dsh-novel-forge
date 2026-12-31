@@ -25,6 +25,11 @@ test('semver：解析/比较/预发布排序/非法值', () => {
     assert.equal(compareSemver('1.10.0', '1.9.9'), 1);
     assert.equal(compareSemver('1.0.0-rc.1', '1.0.0'), -1, '预发布低于正式版');
     assert.equal(compareSemver('1.0.0', '1.0.0-rc.1'), 1);
+    assert.equal(compareSemver('1.0.0-rc.10', '1.0.0-rc.2'), 1, '纯数字标识按数值比较');
+    assert.equal(compareSemver('1.0.0-alpha.beta', '1.0.0-alpha.1'), 1, '非数字标识大于数字标识');
+    assert.equal(compareSemver('1.0.0-alpha', '1.0.0-alpha.1'), -1, '标识少者更小');
+    assert.equal(compareSemver('1.0.0-1', '1.0.0-alpha'), -1);
+    assert.equal(isNewerVersion('1.0.0-rc.10', '1.0.0-rc.2'), true);
     assert.equal(compareSemver('bad', '1.0.0'), null);
     assert.equal(isNewerVersion('1.16.1', '1.16.0'), true);
     assert.equal(isNewerVersion('1.16.0', '1.16.0'), false);
@@ -84,6 +89,34 @@ test('checkForUpdate：伪造 fetch 覆盖成功/失败路径（不真连网）'
         () => checkForUpdate('1.16.0', { fetchImpl: async () => ({ ok: true, status: 200, json: async () => { throw new Error('bad json'); } }) }),
         /不是合法 JSON/,
     );
+});
+
+test('checkForUpdate：超时覆盖响应体读取（响应头已到但 JSON 卡住时按超时返回）', async () => {
+    let abortedOnce = 0;
+    const fetchSlowBody = async (url, init) => {
+        const signal = init.signal;
+        return {
+            ok: true, status: 200,
+            json: () => new Promise((_, reject) => {
+                const fail = () => {
+                    abortedOnce += 1;
+                    const error = new Error('aborted');
+                    error.name = 'AbortError';
+                    reject(error);
+                };
+                if (signal?.aborted) fail();
+                else if (signal) signal.addEventListener('abort', fail, { once: true });
+            }),
+        };
+    };
+    const started = Date.now();
+    await assert.rejects(
+        () => checkForUpdate('1.16.0', { fetchImpl: fetchSlowBody, timeoutMs: 40 }),
+        /检测更新失败：请求 npm registry 超时/,
+    );
+    const elapsed = Date.now() - started;
+    assert.equal(abortedOnce, 1, '响应体读取阶段应被 abort 中断');
+    assert.ok(elapsed < 1000, `应在超时附近返回（实际 ${elapsed}ms）`);
 });
 
 test('客户端设置页：check-update 带当前版本请求 /update-check，结果与错误都可见', async () => {

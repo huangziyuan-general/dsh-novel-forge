@@ -58,6 +58,14 @@ test('策略纯逻辑：读写判定、权限过滤与调用拒绝', () => {
     assert.equal(isWriteCall('novel_project', { action: 'preference', preference: '长偏好', confirmed: true }), true);
     assert.equal(isWriteCall('novel_quality', { action: 'view' }), false);
     assert.equal(isWriteCall('novel_quality', { action: 'settle' }), true);
+    assert.equal(isWriteCall('novel_export', { book: '甲' }), true, '导出会写 导出/ 文件，按写处理');
+    assert.equal(isWriteCall('novel_library', { action: 'list' }), false);
+    assert.equal(isWriteCall('novel_library', { action: 'semantic' }), true, 'semantic 会写拆书报告，按写处理');
+    assert.match(checkCallAllowed('novel_export', { book: '甲' }, { library: 'ro' }), /^CAPABILITY_DENIED:/);
+    assert.match(checkCallAllowed('novel_library', { action: 'semantic' }, { library: 'ro' }), /^CAPABILITY_DENIED:/);
+    assert.equal(checkCallAllowed('novel_library', { action: 'list' }, { library: 'ro' }), null);
+    assert.equal(toolHasReadCapability('novel_export'), false, 'ro 下导出不保留（会写盘）');
+    assert.equal(toolHasReadCapability('novel_library'), true);
     assert.equal(toolHasReadCapability('novel_worldbook'), true);
     assert.equal(toolHasReadCapability('novel_write_chapter'), false);
     assert.ok(Array.isArray(READ_ACTIONS.novel_ledger));
@@ -69,6 +77,9 @@ test('策略纯逻辑：读写判定、权限过滤与调用拒绝', () => {
     assert.ok(names.includes('novel_worldbook'), 'ro 模块保留有读能力的工具');
     assert.ok(names.includes('novel_search'), 'ro 模块的只读工具保留');
     assert.ok(names.includes('novel_character'), 'character 有 list 读动作，保留');
+    const libRo = filterToolsForPolicy(tools, { library: 'ro' }).map((t) => t.name);
+    assert.ok(!libRo.includes('novel_export'), 'library=ro 时写盘的导出工具不列出');
+    assert.ok(libRo.includes('novel_library'), 'library=ro 时仍有只读动作的库工具保留');
 
     assert.equal(checkCallAllowed('novel_worldbook', { action: 'list' }, { settings: 'ro' }), null);
     const deniedWrite = checkCallAllowed('novel_worldbook', { action: 'add' }, { settings: 'ro' });

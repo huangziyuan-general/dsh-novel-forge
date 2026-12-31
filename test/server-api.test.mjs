@@ -3099,6 +3099,15 @@ test('R9 /injection 返回简报全文/预算/token 粗估，默认章=最新已
     // 只读：不新增任何文件（不写 basis、不建索引库）
     const after = walkFiles(root).map((f) => path.relative(root, f)).sort();
     assert.deepEqual(after, before, '注入预览不得产生任何写盘副作用');
+
+    // 回退后的书：默认章按现行线进度（archivedChapters 里的旧线章号不算已写）
+    const metaPath = path.join(bookDir, 'novel.json');
+    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    meta.archivedChapters = [1];
+    fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+    const rolled = await drive({ method: 'GET', url: `${PREFIX}/projects/注入书/injection` });
+    assert.equal(rolled.statusCode, 200, rolled.body);
+    assert.equal(rolled.json.value.defaultChapter, 1, 'archived 第 1 章时 progressOf=0，默认章回到 1');
 });
 
 
