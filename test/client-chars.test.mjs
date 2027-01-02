@@ -5,7 +5,7 @@
 // chars:'' —— 服务端按「清除自定义」处理，删掉 novel.json.charLimits。没有报错、没有
 // 提示，用户以为自己什么都没做，自定义区间却没了（静默破坏，比误报贵）。
 //
-// 这里直接跑 src 的控制器（不碰产物 lib/client.js：不变量 7），用打桩 fetch 看**实际
+// 这里直接跑 src 的控制器（不碰产物 lib/client.js：不变量 13），用打桩 fetch 看**实际
 // 发出去的 body**，而不是看字符串里有没有某行代码。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

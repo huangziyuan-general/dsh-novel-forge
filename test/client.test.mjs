@@ -2360,6 +2360,27 @@ test('★ 详情请求带会话 + 疲劳横幅数据落 state；copy-handoff 无
     assert.ok(controller.state.error.includes('剪贴板不可用'), '无剪贴板要给可见错误');
 });
 
+test('★ 复制硬重启命令：气泡自动复位；面板卸载后复位定时器必须被清掉', async () => {
+    const mod = loadClient(createDom(), BUNDLE, {
+        sandboxExtra: { navigator: { clipboard: { writeText: async () => {} } } },
+    });
+    const controller = mod.exports.__internals.createForgeController({ sessionId: 's1' });
+
+    // 正例：复制成功亮气泡，1.5s 后自动复位（既有行为，防回归）
+    await controller.handleAction('copy-restart-cmd', { dataset: {} });
+    assert.equal(controller.state.restartCopied, true, '复制成功要亮「复制成功」气泡');
+    await mod.timers.flush();
+    assert.equal(controller.state.restartCopied, false, '气泡 1.5s 后自动复位');
+
+    // 反例（评审发现 3 的修复点）：detach 是面板卸载路径，必须清掉复位定时器——
+    // 卸载后回调再跑就是孤儿 state 写入 + 孤儿 notify
+    await controller.handleAction('copy-restart-cmd', { dataset: {} });
+    assert.equal(controller.state.restartCopied, true);
+    controller.detach();
+    await mod.timers.flush();
+    assert.equal(controller.state.restartCopied, true, '卸载后定时器已清：不再有孤儿复位触发');
+});
+
 // ── 账本变更入口（P3 面板侧）与导出格式/分卷（P5 面板侧）─────────────────
 
 test('★ 面板保存把账本变更随正文一起提交：填了就发、成功后清空输入区', async () => {
@@ -2788,4 +2809,65 @@ test('★ settle-debt：真打 POST /quality/settle，缺 data-id 报错不静�
     controller2.state.selected = '硬债书';
     await controller2.handleAction('settle-debt', { dataset: { id: '9' } });
     assert.match(controller2.state.error, /结清失败.*没有未结的债/, '失败态必须可见');
+});
+
+// ── 维护操作·承诺书回退（面板作者通道）────────────────────────────────────
+// 曾断链：视图的「回退承诺书」按钮没有 data-id（版本号在输入框里），控制器却读
+// target.dataset.id → payload.v='' → REST 400。版本号必须从输入框状态 state.maintPromiseV 取。
+test('★ 维护操作：承诺书回退从输入框版本号上膛，空值报错不静默', async () => {
+    const seq = scriptedFetch([
+        { value: { ok: true, next: '承诺书已回退' } },
+        { value: { title: '书A' } },
+        { value: { backups: [], trash: [], promiseRevisions: [] } },
+    ]);
+    const dom = createDom();
+    const mod = loadClient(dom, BUNDLE, { fetch: seq.fetch });
+    const I = mod.exports.__internals;
+    const controller = I.createForgeController({ sessionId: 's1' });
+    const state = {
+        ...controller.state,
+        selected: '书A',
+        detail: { title: '书A', stage: 'drafting', chapters: {}, strategyView: null },
+        detailTab: 'check',
+        maintenance: {
+            backups: [{ id: 'bk_1', at: '2026-01-01T00:00:00Z', reason: '自动', fileCount: 2 }],
+            trash: [{ id: 't_1' }], promiseRevisions: [{ v: 1 }, { v: 2 }],
+            rollbackPoint: null, archivedChapters: [],
+        },
+        maintPromiseV: '2',
+    };
+    const tree = I.ProjectDetailView({ state });
+    const arms = collect(tree, (e) => e.props?.['data-action'] === 'maint-arm');
+    const kinds = arms.map((e) => e.props['data-kind']).sort();
+    assert.deepEqual(kinds, ['promise_restore', 'purge_trash', 'restore_backup', 'rollback', 'rollback_cancel'],
+        '五个维护按钮都必须带着 data-kind 渲染出来（Btn 不得吞 data-*）');
+    assert.ok(arms.every((e) => typeof e.props['data-label'] === 'string' && e.props['data-label'].length > 0),
+        '每个维护按钮都必须带 data-label');
+    const restoreBtn = arms.find((e) => e.props['data-kind'] === 'restore_backup');
+    assert.equal(restoreBtn.props['data-id'], 'bk_1', '快照恢复按钮必须带 data-id（备份 id）');
+    const arm = collect(tree, (e) => e.props?.['data-action'] === 'maint-arm' && e.props?.['data-kind'] === 'promise_restore')[0];
+    assert.ok(arm, '承诺书回退按钮必须渲染');
+    assert.match(arm.props['data-label'] ?? '', /承诺书回退旧版/, 'data-label 必须转发到真按钮（确认文案要用）');
+    assert.equal(arm.props['data-id'], undefined, '该按钮没有 data-id（版本号来自旁边的输入框）');
+
+    controller.state.selected = '书A';
+    controller.state.maintPromiseV = '2';
+    await controller.handleAction('maint-arm', { dataset: { kind: 'promise_restore', label: '承诺书回退旧版' } });
+    assert.equal(controller.state.maintPending?.payload?.v, '2', '版本号必须从 state.maintPromiseV 进入 payload');
+    assert.equal(controller.state.error, '');
+    // 第二击确认：真打 POST /projects/.../promise_restore，body 带数字 v（不是 0/NaN）
+    await controller.handleAction('maint-confirm', {});
+    const call = seq.requests.find((r) => /\/promise_restore(\?|$)/.test(r.url));
+    assert.ok(call, '确认后必须打 promise_restore 请求');
+    assert.equal(call.init.method, 'POST');
+    assert.deepEqual(JSON.parse(call.init.body), { v: 2 });
+    assert.match(controller.state.notice, /已回退/);
+
+    // 反面：未填版本号 → 显式报错且不上膛（不许把 '' 送成 v=0 撞服务端 400）
+    controller.state.maintPromiseV = '';
+    controller.state.maintPending = null;
+    controller.state.error = '';
+    await controller.handleAction('maint-arm', { dataset: { kind: 'promise_restore' } });
+    assert.match(controller.state.error, /版本号/, '空版本号必须报错');
+    assert.equal(controller.state.maintPending, null, '报错路径不许上膛');
 });

@@ -187,7 +187,7 @@ test('纯函数：mergeExpandedHits——多路 RRF 融合、剥内部 credit、
 test('expand 通道注册：CHANNEL_NAMES/DEFAULTS/LABELS 与 config schema 同步', async () => {
     const core = await import('../lib/engine-core.js');
     assert.ok(core.CHANNEL_NAMES.includes('expand'), 'CHANNEL_NAMES 缺 expand');
-    assert.deepEqual(core.CHANNEL_DEFAULTS.expand, { maxTokens: 512, timeoutMs: 60000 }, '扩写是短任务预算');
+    assert.deepEqual(core.CHANNEL_DEFAULTS.expand, { maxTokens: 0, timeoutMs: 60000 }, '扩写不设输出上限（推理模型 512 会截断）');
     assert.match(core.CHANNEL_LABELS.expand, /查询扩写/);
 });
 

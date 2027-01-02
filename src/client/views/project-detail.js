@@ -879,6 +879,95 @@ h('span', { style: { flex: '1 1 auto' } }),
 		s.charsError ? h('div', { style: { ...errStyle, fontSize: font.small, marginTop: space.xs } }, s.charsError) : null,
 	);
 
+	// ── 维护操作（破坏性/还原类动作的作者通道）────────────────────────────
+	// 模型面这族动作在人工闸开着时被锁住（lib/project-gates.js 的
+	// assertDestructiveAllowed）——这里是作者能点的唯一入口：REST
+	// /projects/:id/<动作>（actor='user' 恒可用）。闸门若没有配套出口，这族动作
+	// 在宿主通道就是彻底不可达（模型面被拒、面板没入口、REST 没路由）。
+	// 两段确认：点一下只上膛（按钮变「确认执行？」），再点一下才真发请求——
+	// 破坏性动作不许单击即生效（与书删除同一纪律）。
+	const maint = s.maintenance;
+	const backups = maint?.backups ?? [];
+	const trashItems = maint?.trash ?? [];
+	const maintPending = s.maintPending;
+	const maintBusy = s.maintBusy === true;
+	// state 可能整个缺这块（部分构造的 state / 老快照）——用 ?? 兜住，别让视图直接崩。
+	const pendingState = maintPending ?? null;
+	const isArmed = (kind, id) => pendingState !== null && pendingState.kind === kind
+		&& (id === undefined || String(pendingState.payload?.backupId ?? pendingState.payload?.v ?? '') === String(id));
+	const maintenanceBlock = Card({ tone: 'plain' },
+		h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' } },
+			h('span', { style: { display: 'inline-flex', color: color.warn } }, Ico('warning', { size: 14 })),
+			h('span', { style: { fontWeight: weight.semibold, fontSize: font.small, letterSpacing: '.5px' } }, '维护操作'),
+			Chip({ tone: 'neutral' }, `快照 ${backups.length}`),
+			Chip({ tone: 'neutral' }, `回收站 ${trashItems.length}`),
+			maint?.rollbackPoint ? Chip({ tone: 'warn' }, `回退点 第${maint.rollbackPoint}章`) : null,
+			h('span', { style: { flex: '1 1 auto' } }),
+			Btn({ size: 'sm', variant: 'ghost', action: 'maintenance-load', disabled: s.maintenanceLoading === true },
+				s.maintenanceLoading === true ? '读取中…' : '刷新'),
+		),
+		h('div', { style: { ...hintStyle, fontSize: font.caption, marginTop: space.sm, lineHeight: 1.7 } },
+			'破坏性动作在模型面已上锁（人工闸默认开）——这里是作者通道。点一次上膛，再点一次才执行。回退只归档旧线章，'
+			+ '正文版本文件与账本行全保留不删。'),
+		s.maintenanceError ? Feedback({ tone: 'err' }, s.maintenanceError) : null,
+		maintPending
+			? h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm, marginTop: space.sm, flexWrap: 'wrap' } },
+				h('span', { style: { ...warnStyle, flex: '1 1 auto', minWidth: 0 } }, `确认执行：${maintPending.label}`),
+				Btn({ size: 'sm', variant: 'danger', action: 'maint-confirm', disabled: maintBusy }, maintBusy ? '执行中…' : '确认执行'),
+				Btn({ size: 'sm', variant: 'ghost', action: 'maint-cancel' }, '取消'))
+			: null,
+		// 快照恢复
+		h('div', { style: { marginTop: space.md, fontSize: font.caption, color: color.text2, fontWeight: weight.semibold } }, '书稿快照'),
+		backups.length === 0
+			? h('div', { style: { ...hintStyle, fontSize: font.caption, marginTop: space.xs } }, '还没有快照（写章 / 提案应用 / 面板保存会自动拍一份）。')
+			: h('div', { style: { ...stackStyle(space.xs), marginTop: space.xs } },
+				...backups.slice(0, 5).map((b) => h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm } },
+					h('span', { style: { flex: '1 1 auto', minWidth: 0, fontSize: font.caption, color: color.text3, wordBreak: 'break-all' } },
+						`${b.at ?? b.id} · ${b.reason ?? ''} · ${b.fileCount ?? 0} 文件`),
+					Btn({
+						size: 'sm', variant: isArmed('restore_backup', b.id) ? 'danger' : 'ghost',
+						action: 'maint-arm', 'data-kind': 'restore_backup', id: b.id,
+						'data-label': `从快照 ${b.id} 恢复`, disabled: maintBusy,
+					}, isArmed('restore_backup', b.id) ? '确认恢复？' : '恢复')))),
+		// 回退
+		h('div', { style: { marginTop: space.md, fontSize: font.caption, color: color.text2, fontWeight: weight.semibold } }, '回退旧线'),
+		h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm, marginTop: space.xs, flexWrap: 'wrap' } },
+			h('input', {
+				...inputStyle, type: 'number', min: 1, 'data-field': 'maint-to',
+				defaultValue: s.maintTo ?? '', placeholder: '回退到第 N 章',
+			}),
+			Btn({
+				size: 'sm', variant: isArmed('rollback') ? 'danger' : 'ghost', action: 'maint-arm',
+				'data-kind': 'rollback', 'data-label': '执行回退（归档旧线章）', disabled: maintBusy,
+			}, isArmed('rollback') ? '确认回退？' : '执行回退'),
+			Btn({
+				size: 'sm', variant: isArmed('rollback_cancel') ? 'danger' : 'ghost', action: 'maint-arm',
+				'data-kind': 'rollback_cancel', 'data-label': '撤销最近一次回退', disabled: maintBusy,
+			}, isArmed('rollback_cancel') ? '确认撤销？' : '撤销回退')),
+		// 承诺书回退
+		h('div', { style: { marginTop: space.md, fontSize: font.caption, color: color.text2, fontWeight: weight.semibold } }, '承诺书修订'),
+		h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm, marginTop: space.xs, flexWrap: 'wrap' } },
+			h('input', {
+				...inputStyle, type: 'number', min: 1, 'data-field': 'maint-promise-v',
+				defaultValue: s.maintPromiseV ?? '', placeholder: '回退到第 v 版',
+			}),
+			Btn({
+				size: 'sm', variant: isArmed('promise_restore') ? 'danger' : 'ghost', action: 'maint-arm',
+				'data-kind': 'promise_restore', 'data-label': '承诺书回退旧版', disabled: maintBusy,
+			}, isArmed('promise_restore') ? '确认回退？' : '回退承诺书'),
+			h('span', { style: { ...hintStyle, fontSize: font.caption } },
+				`共 ${(maint?.promiseRevisions ?? []).length} 个历史版本`)),
+		// 回收站
+		h('div', { style: { marginTop: space.md, fontSize: font.caption, color: color.text2, fontWeight: weight.semibold } }, '回收站'),
+		h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm, marginTop: space.xs, flexWrap: 'wrap' } },
+			h('span', { style: { flex: '1 1 auto', minWidth: 0, fontSize: font.caption, color: color.text3 } },
+				trashItems.length === 0 ? '回收站是空的。' : `回收站里有 ${trashItems.length} 条，清空后不可恢复。`),
+			Btn({
+				size: 'sm', variant: isArmed('purge_trash') ? 'danger' : 'ghost', action: 'maint-arm',
+				'data-kind': 'purge_trash', 'data-label': '清空回收站（不可恢复）', disabled: maintBusy || trashItems.length === 0,
+			}, isArmed('purge_trash') ? '确认清空？' : '清空回收站')),
+	);
+
 	// ── 六个标签按工作流拆开 ──
 	// 旧版把 9 张卡片平铺在一个「基本信息」里：驾驶舱/体检/诊断/提案/编辑/批量
 	// 全挤成一列，写章编辑排第 8 位，用户得滚过半屏才够得到正文（截图实证）。
@@ -896,7 +985,7 @@ h('span', { style: { flex: '1 1 auto' } }),
 		case 'check':
 			// 只留「判断与核对」：驾驶舱给结论，体检/诊断给证据。
 			tabView = h('div', { style: stackStyle(space.lg) },
-				strategyBlock, dashboardBlock, continuityBlock, diagnosisBlock);
+				strategyBlock, dashboardBlock, continuityBlock, diagnosisBlock, maintenanceBlock);
 			break;
 		case 'proposals':
 			tabView = h('div', { style: stackStyle(space.lg) },

@@ -12,7 +12,7 @@ export function createLoreController(ctx) {
 			state.loreEntries = await apiFetch(`/worldbook/${encodeURIComponent(bookId)}`);
 			state.loreError = null;
 		} catch (error) {
-			// 加载失败不许伪装成「空世界书」（不变量 11：失败必须可见——作者盯着空列表
+			// 加载失败不许伪装成「空世界书」（不变量 17：失败必须可见——作者盯着空列表
 			// 会误以为条目被吞）。清空列表但挂错误横幅，视图据 state.loreError 显示。
 			state.loreEntries = [];
 			state.loreError = `世界书加载失败：${String(error?.message ?? error)}`;

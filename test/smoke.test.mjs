@@ -2041,8 +2041,9 @@ test('★ 全工具×全 action：真校验器验证输出 + render 冒烟', asy
         // 细纲留痕视图（账本/outline-log.json 的只读面；紧凑/带全文/full 全走真 schema 校验器）
         ['novel_outline', 'outline_log', { action: 'outline_log', book: A }],
         ['novel_outline', 'outline_log', { action: 'outline_log', book: A, chapter: 1, full: true }],
-        // 长线战略层五动作（lib/strategy.js）：空书先出骨架 → 完整蓝图 save → 复核 →
-        // 批准 → 复盘；strategy/review 两段输出走真 schema 校验器
+        // 长线战略层六动作（lib/strategy.js）：查题材/平台模板 → 空书先出骨架 → 完整蓝图 save →
+        // 复核 → 批准 → 复盘；strategy/template/review 三段输出走真 schema 校验器
+        ['novel_outline', 'strategy_template', { action: 'strategy_template', book: A, total_chapters: 60 }],
         ['novel_outline', 'strategy_backfill', { action: 'strategy_backfill', book: A }],
         ['novel_outline', 'strategy_save', {
             action: 'strategy_save', book: A,

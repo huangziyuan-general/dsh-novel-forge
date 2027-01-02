@@ -111,7 +111,7 @@ test('开关档：模型面四项拒绝，REST 人通道（共享实现 actor=us
     }
 });
 
-test('fail-fast：requireHumanProject 非布尔拒启动（不变量 5）', async () => {
+test('fail-fast：requireHumanProject 非布尔拒启动（不变量 7）', async () => {
     await assert.rejects(
         () => bootPlugin({ config: { requireHumanProject: 1 } }),
         /requireHumanProject 必须是布尔值/);

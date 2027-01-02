@@ -377,7 +377,7 @@ test('fireLedgerExtract：裸 rejection 兜底——链尾 catch 不飞（宿主
 test('ledger 通道注册：CHANNEL_NAMES/DEFAULTS/LABELS 同步', async () => {
     const core = await import('../lib/engine-core.js');
     assert.ok(core.CHANNEL_NAMES.includes('ledger'), 'CHANNEL_NAMES 缺 ledger');
-    assert.deepEqual(core.CHANNEL_DEFAULTS.ledger, { maxTokens: 512, timeoutMs: 120000 }, '短输出短任务预算');
+    assert.deepEqual(core.CHANNEL_DEFAULTS.ledger, { maxTokens: 0, timeoutMs: 120000 }, '账本抽取不设输出上限（推理模型 512 会截断）');
     assert.match(core.CHANNEL_LABELS.ledger, /账本抽取/);
 });
 

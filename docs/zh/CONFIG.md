@@ -11,15 +11,15 @@
 | repetitionWindow | 10 | 跨章重复检测的滑动窗口（与前 N 章比对） |
 | skipPresetDeploy | false | 跳过预设部署 |
 | requireHumanApprove | true | **闸门收紧 B**：默认开=细纲批准只剩人工通道（面板/REST），模型工具面 `novel_outline approve` 与导入补批直接拒绝；面板设置页「人工闸门」可关（关=模型可自批，全自动） |
-| requireHumanProject | true | **闸门收紧 C**：默认开=项目面松动入口只剩人工通道（阶段重置/九阶段 force 越级/承诺书模板覆盖/伏笔回收 force/已批准战略蓝图覆盖与批准），模型面拒绝、REST 人通道恒可用；面板设置页可关 |
+| requireHumanProject | true | **闸门收紧 C**：默认开=项目面松动入口只剩人工通道（阶段重置/九阶段 force 越级/承诺书模板覆盖/伏笔回收 force/已批准战略蓝图覆盖与批准/破坏性还原类动作：快照恢复·清空回收站·执行回退·撤销回退·承诺书回退旧版），模型面拒绝、REST 人通道恒可用（面板「维护操作」卡也可点）；面板设置页可关 |
 | strategyGate | block | **战略蓝图门禁**（长线战略层）：`block`=还没写过正文的新书无完整已批准战略蓝图拒写正文，存量书降级警告+`strategy-gap` major 债；`warn`=只警告记债；`off`=关闭战略层（简报也不出战略位置段）。面板设置页「人工闸门」可改 |
-| engine.channels.\* | 继承当前选中的模型 | 旁路通道（polish/proofread/annotate/expand/draft/ledger/consistency）按通道覆盖；不配时优先用当前会话的模型选择（`agent.model.current()`），其次用 DSH 默认模型服务（`agentDefaultModel.currentSelection()`，兼容旧宿主 plain 对象），长文通道（polish/proofread/draft）`timeoutMs` 默认 600000，短任务通道（annotate/expand/ledger）默认 512 tok（ledger 超时 120s；consistency 2048 tok / 120s，仅 `consistencyReview.enabled` 开启时调用） |
+| engine.channels.\* | 继承当前选中的模型 | 旁路通道（polish/proofread/annotate/expand/draft/ledger/consistency）按通道覆盖；不配时优先用当前会话的模型选择（`agent.model.current()`），其次用 DSH 默认模型服务（`agentDefaultModel.currentSelection()`，兼容旧宿主 plain 对象）；长文通道（polish/proofread/draft）`timeoutMs` 默认 600000，短任务超时 annotate/expand 60s、ledger 120s；所有通道输出上限默认继承宿主按模型校准的上限（`maxTokens: 0`），仅 consistency 默认 2048 tok / 120s（仅 `consistencyReview.enabled` 开启时调用） |
 | engine.channels.\*.maxTokens | 0 | 0＝不传，继承宿主按模型校准的上限（推荐保持默认）；显式设小会被推理模型的思考+整章重写烧穿（报 `OUTPUT_TRUNCATED`） |
 | engine.retries | 2 | 旁路调用的指数退避重试次数 |
 | engine.attachSession | false | 旁路流是否写进会话记录；默认不写（这才是"不占主对话"） |
 | allowedHosts | [] | 面板 API 的额外本机白名单：裸主机名数组（不带端口，大小写不敏感，Origin 共用同一集合）；默认空 = 只许 localhost/127.0.0.1/[::1]，与未配置逐字相同；拒通配符。经域名访问还需宿主 `--trusted-host`（v1.14.1 起 REST 由宿主准入把关） |
 | autoOpenPanel | true | 打开 DSH web 时自动展开锻炉 tab；false 只关自动弹出，tab 仍常驻 |
-| search.autoAnnotate | true | 写章落盘后自动给本章新块补语义标签（后台执行，封顶 4 块）；false 整体关掉 |
+| search.autoAnnotate | true | 写章落盘后自动给本章新块补语义标签（前台写章链等待本次打标；单次最多 12 块，当前章优先、余量补旧章未标块）；false 整体关掉 |
 | ledgerExtract.enabled | true | 批量起草 / 面板保存 / 提案应用**三条路径**落盘后自动抽取账本行（记忆链不断）：每章后台抽「正文里确实发生的状态变化」→ 证据双校验 → 落 pending 事实行，并把该章 `batch-no-ledger` 债自动换成 `ledger-pending`（待你复核）；显式 `false` 才回到 lite（只记 `batch-no-ledger` major 债、零模型成本） |
 | ledgerExtract.maxLines | 8 | 每章抽取行数封顶（超限部分不收，回落债——防模型一次性灌爆账本） |
 | consistencyReview.enabled | false | **人设一致性复核**（写章时对「设定卡 vs 本章行为」调一次模型找矛盾——行为规则这类语义约束词表判不了）：命中进 warning + `character-inconsistency` major 债，**永不阻断**；engine 不可用/失败静默跳过。默认关＝零模型成本，开启后每章 +1 次调用（走 consistency 短通道） |

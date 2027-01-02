@@ -144,5 +144,15 @@ export function initialState() {
 		hostDraft: null,
 		hostSaving: false,
 		hostSavedAt: 0,       // 最近一次保存成功时间戳：视图显示「已保存，正在重载…」
+		// 硬重启命令复制反馈：true 时复制按钮上方弹「复制成功」，约 1.5s 后自动复位
+		restartCopied: false,
+		// 维护操作（破坏性/还原类动作的**作者通道**，GET /projects/:id/maintenance）：
+		// 这族动作在模型面被人工闸锁住（lib/project-gates.js 的 assertDestructiveAllowed），
+		// 这里是作者能点的唯一入口——闸门若没有配套出口，这族动作等于作废。
+		//   maintenance = {backups[], trash[], promiseRevisions[], rollbackPoint, archivedChapters[]}
+		//   maintPending = 待确认的破坏性动作 {kind, label, payload} | null（两段确认的第一击）
+		//   maintBusy = 动作在途；maintTo / maintPromiseV = 两个输入框的值
+		maintenance: null, maintenanceLoading: false, maintenanceError: '',
+		maintPending: null, maintBusy: false, maintTo: '', maintPromiseV: '',
 	};
 }

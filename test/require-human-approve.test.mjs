@@ -8,7 +8,7 @@
 //   ② 开了开关：模型面 approve / novel_import backfill approve 直接拒绝——批准只剩人通道；
 //   ③ 人通道（lib/outline-approve.js 的 approveOutline via:'panel'，REST /approve 同一实现）
 //      恒可用，批准留痕 outlineVia='panel'，看板自批占比从此能区分「人批 / 自批」。
-// 配置 fail-fast（不变量 5）：requireHumanApprove 传非布尔，apply 当场拒启动。
+// 配置 fail-fast（不变量 7）：requireHumanApprove 传非布尔，apply 当场拒启动。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -76,7 +76,7 @@ test('开关档：模型面 approve 被拒——批准只剩人通道', async ()
     }
 });
 
-test('fail-fast：requireHumanApprove 非布尔拒启动（不变量 5）', async () => {
+test('fail-fast：requireHumanApprove 非布尔拒启动（不变量 7）', async () => {
     await assert.rejects(
         () => bootPlugin({ config: { requireHumanApprove: 'yes' } }),
         /requireHumanApprove 必须是布尔值/);

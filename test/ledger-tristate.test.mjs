@@ -301,6 +301,12 @@ test('端到端：给了 facts_updates → 不落 no-ledger-suspect（该落的�
             updates: '测试角色|位置|城南',
         }, exec);
         // 跨章改值：同章内同键只落一行终态（账本既有守卫），所以事实建在第 1 章、写第 2 章
+        // 章序门禁要求先写第 1 章（跳章模型面拒写）
+        await tool('novel_write_chapter').execute({
+            book: '已落账书', chapter: 1, title: '雨夜来客',
+            content: '雨下了一整夜，码头的水位涨过了石阶。来客把湿透的斗篷搭在椅背上，鞋尖朝着屋里，脚印一路拖到灶台边。她没有点灯，只把热水壶往火上推了推，听着檐下水声一滴一滴数着时辰。\n\n巷子深处有更夫敲过三更，梆子声闷在雨里，像隔着一层棉被。她把账本翻到最后一页，借着灶火的光核对今日的进出，笔尖悬了很久，终究没有落下那一笔。门外忽然安静下来，连雨声都像退远了。她抬起头，看见窗纸上映着一个站着不动的人影。\n\n那人影也不敲门，只是站在檐下躲雨，肩头被水汽洇出一片深色。她把刀横在膝上，隔着门板问了一句来意，对方沉默了半晌，才低声报出一个她三年没听过的名字。\n\n灶上的水壶开始冒气，白雾漫过房梁，把两个人的呼吸都罩在里面。她起身添了一盏灯，灯芯爆了个花，照见门缝下缓缓洇进来的一线水光，和一只湿透的布鞋，鞋尖朝着屋里，摆得端端正正，像是有人脱了鞋才肯进门。',
+            summary: '来客留鞋',
+        }, exec);
         await tool('novel_outline').execute({ action: 'save_chapter', book: '已落账书', chapter: 2, outline: OUTLINE }, exec);
         await tool('novel_outline').execute({ action: 'approve', book: '已落账书', chapter: 2 }, exec);
         await tool('novel_write_chapter').execute({

@@ -203,7 +203,7 @@ test('commitChapter：孤儿版本文件不卡死本章（跳号落盘、孤儿�
     const novel = JSON.parse(io.files.get(`${book}/novel.json`));
     const out = await commitChapter({
         config: TEST_CFG, io, p, book, novel, n: 7, title: '试探',
-        content: CHAPTER_TEXT, summary: '试探之章',
+        content: CHAPTER_TEXT, summary: '试探之章', force: true, // 跳章硬阻断后孤儿场景走 force 通道
     });
     assert.notEqual(out.path, orphanRel, '跳过孤儿占用的 v1');
     assert.ok(io.files.has(out.path), '新版本落盘');
@@ -312,7 +312,7 @@ test('basis：上游依据（全书大纲/承诺书）进指纹；旧记录缺�
     assert.deepEqual(diffBasis(oldRecord, a).stale, [], '覆盖面扩容后旧记录不许假报漂移');
 });
 
-test('commitChapter：跳章落盘记 chapter-gap major 债；无简报回执警告', async () => {
+test('commitChapter：跳章模型面拒写，force 放行记 chapter-gap-forced hard 债', async () => {
     const book = '跳章书';
     const p = pathsFor(book);
     const io = memIo({
@@ -322,15 +322,32 @@ test('commitChapter：跳章落盘记 chapter-gap major 债；无简报回执警
         [`${book}/大纲/细纲/第7章.md`]: '# 第7章 试探\n\n- 对峙：僵持。',
     });
     const novel = JSON.parse(io.files.get(`${book}/novel.json`));
+    await assert.rejects(
+        () => commitChapter({
+            config: TEST_CFG, io, p, book, novel: structuredClone(novel), n: 7, title: '试探',
+            content: CHAPTER_TEXT, summary: '试探', forceAvailable: false,
+        }),
+        /章序门禁未通过/,
+        '模型面跳章必须拒写',
+    );
     const out = await commitChapter({
         config: TEST_CFG, io, p, book, novel, n: 7, title: '试探',
-        content: CHAPTER_TEXT, summary: '试探',
+        content: CHAPTER_TEXT, summary: '试探', force: true,
     });
     const codes = out.qualityDebt.items.map((d) => d.code);
-    assert.ok(codes.includes('chapter-gap'), `跳章要记债：${codes}`);
+    assert.ok(codes.includes('chapter-gap-forced'), `force 跳章要记 hard 债：${codes}`);
     assert.ok(out.warnings.some((w) => w.includes('没有简报记录')), '无简报回执警告（不记债，不污染清零语义）');
     assert.equal(DEBT_CODES['chapter-gap'], 'major');
+    assert.equal(DEBT_CODES['chapter-gap-forced'], 'hard');
     assert.equal(DEBT_CODES['basis-stale-forced'], 'hard');
+    // 不变量 8 双留痕：hard 债之外还必须有审计行——债会被重写清零，审计才是永久痕迹；
+    // 且 saved 审计的 forced 不许假阴性（细纲已批准时 gateChapterWrite 恒 false）。
+    const rows = String(io.files.get(p.audit) ?? '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    assert.ok(rows.some((r) => r.action === 'write_chapter/chapter_gap_forced' && r.chapter === 7),
+        `force 跳章要有专属审计行：${JSON.stringify(rows.map((r) => r.action))}`);
+    assert.equal(out.forced, true, '回执 forced 必须反映跳章 force（否则 ⚠ 放行标记不打）');
+    const savedRow = rows.filter((r) => r.action === 'write_chapter/saved').pop();
+    assert.equal(savedRow?.forced, true, 'saved 审计 forced 不许假阴性');
 });
 
 // ── 第二批：批量滚动上下文 ──────────────────────────────────────────────────

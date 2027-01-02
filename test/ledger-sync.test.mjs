@@ -121,6 +121,11 @@ test('★ 证据不逐字 → 账本不落、正文照常应用（降级不诈�
     assert.equal(value.ledger.facts, 0);
     assert.ok(value.warnings.some((w) => w.includes('账本未回写')), '必须有一条可执行告警');
     assert.deepEqual(JSON.parse(io.files.get(p.facts)), [], '账本一行都不许伪造');
+    // 证据校验不过 = 有意不回写：事务意图要么没写、要么写了也不带这些行
+    // （意图里带了的话，下次恢复会绕过证据校验把被拒的行落进账本）。
+    const journalRaw = io.files.get(p.commitJournal);
+    const journal = journalRaw === undefined ? null : JSON.parse(journalRaw);
+    assert.equal(journal, null, '证据校验不过 = 有意不回写，事务意图必须清掉（否则下次恢复会绕过证据校验落账）');
 });
 
 test('★ 同章改值冲突 → 账本不落并明确告警（与写章链同一判据）', async () => {

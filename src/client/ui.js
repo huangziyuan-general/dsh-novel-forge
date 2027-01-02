@@ -80,6 +80,8 @@ export function Btn(props = {}, ...label) {
 		...(id === undefined || id === null ? {} : { 'data-id': String(id) }),
 		...(row === undefined || row === null ? {} : { 'data-row': String(row) }),
 		...(choice === undefined || choice === null ? {} : { 'data-choice': String(choice) }),
+		...(props['data-kind'] === undefined ? {} : { 'data-kind': String(props['data-kind']) }),
+		...(props['data-label'] === undefined ? {} : { 'data-label': String(props['data-label']) }),
 		...(disabled ? { disabled: true } : {}),
 		...(title ? { title } : {}),
 		// M17 修复：aria-label 此前被参数白名单丢掉——纯图标按钮（▶⏸⏹）对读屏器不可名

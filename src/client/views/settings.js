@@ -17,9 +17,13 @@
 //   · 一句人话一件事；文案从 knobs.js 来，不在视图里重写第二遍。
 
 import { h } from '../react.js';
-import { color, space, font, weight, footerStyle, stackStyle, inputStyle } from '../styles.js';
+import { color, space, radius, font, weight, footerStyle, stackStyle, inputStyle } from '../styles.js';
 import { Card, Btn, Chip, Section, Fold, Feedback, Mono } from '../ui.js';
 import { Ico } from '../icons.js';
+import { RESTART_COMMAND } from '../restart-command.js';
+
+/** 控件统一宽度：数字框与下拉框同宽，右缘对齐成一列（旧版 enum 132 / int 92 参差）。 */
+const CONTROL_WIDTH = '100px';
 
 /**
  * 宿主旋钮行：名称+控件一行 / 何时该动一行 / 写回位置一行。
@@ -30,7 +34,7 @@ function KnobRow({ knob, draft }) {
 	const { key, label, type, options, min, max, hint, where, current, atDefault } = knob;
 	const changed = draft !== undefined;
 	const shown = changed ? draft : current;
-	const controlStyle = { ...inputStyle, width: type === 'bool' ? 'auto' : type === 'enum' ? '132px' : '92px' };
+	const controlStyle = { ...inputStyle, width: type === 'bool' ? 'auto' : CONTROL_WIDTH };
 	let control;
 	if (type === 'bool') {
 		control = h('input', {
@@ -123,7 +127,7 @@ function HostKnobs({ hostKnobs, draft }) {
 	return h('div', { style: stackStyle(space.md) }, ...sections);
 }
 
-/** 保存条：草稿数 + 保存/撤销 + HMR 提示 + 硬重启兜底。
+/** 保存条：草稿数 + 保存/撤销 + HMR 提示（不套卡片，直接落在设置页底面上）。
  *  writable=false（MCP 独立模式 / 宿主未 provide profileContext）时整条隐藏——
  *  不显示可改的旋钮、点了才 400 的静默陷阱。 */
 function HostSaveBar({ draftCount, saving, savedAt, error, notice, writable }) {
@@ -131,23 +135,59 @@ function HostSaveBar({ draftCount, saving, savedAt, error, notice, writable }) {
 	const busy = saving === true;
 	const recent = savedAt && Date.now() - savedAt < 12000;
 	return h('div', { style: stackStyle(space.xs) },
+		// 说明文字与按钮同一行：文字吃剩余宽度（窄了在行内折行），按钮贴右
+		// flexWrap:'wrap' 是必须的：说明文字 minWidth:0 会被压成中文逐字竖排的细条
+		//（flex 收缩到内容最小宽度），窄栏下这行会长成一列字。允许折行才对。
 		h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' } },
+			h('span', { style: { flex: '1 1 auto', minWidth: 0, fontSize: font.caption, color: color.text3, lineHeight: 1.6 } },
+				'保存后 dsh 自动重载插件（约 2 秒），面板会短暂刷新；会话和书稿不受影响。'),
 			draftCount > 0
 				? Chip({ tone: 'accent' }, `${draftCount} 项待保存`) : null,
 			recent ? Chip({ tone: 'ok' }, '正在重载…') : null,
-			h('span', { style: { flex: '1 1 auto' } }),
 			draftCount > 0 && !busy
 				? Btn({ variant: 'ghost', size: 'sm', action: 'reset-host-config' }, '撤销') : null,
-			Btn({ variant: 'primary', size: 'sm', action: 'save-host-config', disabled: busy || draftCount === 0 },
+			// 没改动也保持可点：点击由控制器回「没有要保存的改动」，不把按钮做成点不动的死键
+			Btn({ variant: 'primary', size: 'sm', action: 'save-host-config', disabled: busy },
 				busy ? '保存中…' : '保存并重载'),
-		),
-		h('span', { style: { fontSize: font.caption, color: color.text3, lineHeight: 1.6 } },
-			'保存后 dsh 自动重载插件（约 2 秒），面板会短暂刷新；会话和书稿不受影响。'),
-		h('div', { style: { marginTop: '2px' } },
-			Btn({ variant: 'ghost', size: 'sm', action: 'copy-restart-cmd', title: '复制命令后到终端执行' }, '复制硬重启命令'),
 		),
 		error ? Feedback({ tone: 'err' }, error) : null,
 		notice && !error ? Feedback({ tone: 'ok' }, notice) : null,
+	);
+}
+
+/** 硬重启命令：单独成框，左边命令原文、右边复制按钮；点击只在按钮上方弹「复制成功」
+ *  （不用绿色 Feedback 条——那是异步结果的提示位，复制成功是瞬时动作反馈）。 */
+function RestartCommandCard({ copied }) {
+	return Card({ tone: 'plain' },
+		Section({ icon: Ico('bolt', { size: 13 }), title: '硬重启命令' },
+			h('div', { style: { display: 'flex', alignItems: 'center', gap: space.sm } },
+				h('code', {
+					style: {
+						flex: '1 1 auto', minWidth: 0, fontFamily: color.mono, fontSize: font.caption,
+						color: color.text2, background: color.inset, border: `1px solid ${color.border1}`,
+						borderRadius: radius.sm, padding: `6px ${space.sm}px`, lineHeight: 1.5,
+						wordBreak: 'break-all',
+					},
+				}, RESTART_COMMAND),
+				h('span', { style: { position: 'relative', flex: 'none' } },
+					Btn({ variant: 'secondary', size: 'sm', action: 'copy-restart-cmd', title: '复制命令后到终端执行' }, '复制'),
+					copied
+						? h('span', {
+							role: 'status',
+							style: {
+								position: 'absolute', right: 0, bottom: 'calc(100% + 6px)',
+								padding: '3px 8px', borderRadius: radius.sm,
+								// 主题语义色，不写死深色（浅色主题下写死的深底 + 白字是全项目唯一的孤例，
+							// 且不随主题翻转）。外描边用 border2 保证与卡片有边界。
+							background: color.surface3, color: color.text,
+							border: `1px solid ${color.border2}`,
+								fontSize: font.caption, lineHeight: 1.5, whiteSpace: 'nowrap',
+								pointerEvents: 'none', zIndex: 2, boxShadow: '0 2px 8px rgba(0,0,0,.25)',
+							},
+						}, '复制成功') : null,
+				),
+			),
+		),
 	);
 }
 
@@ -267,6 +307,7 @@ export function SettingsView({ state: s }) {
 			error: s.error, notice: s.notice,
 			writable: pc === null ? true : pc.hostConfigWritable !== false,
 		}),
+		RestartCommandCard({ copied: s.restartCopied === true }),
 		VersionCard({ state: s }),
 		BookSettingHint(),
 		CapabilityFold(),

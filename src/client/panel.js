@@ -265,10 +265,10 @@ export function ForgePanel(props) {
 				? h('button', {
 					'data-action': 'toggle-scope',
 					title: '书单范围：本会话 ⇄ 全部项目（多会话各写各的书，只看本会话会漏掉别的会话建的书）',
-					style: { ...chip({ tone: s.sessionScope === 'all' ? 'neutral' : 'accent' }), alignSelf: 'flex-start', cursor: 'pointer' },
+					style: { ...chip({ tone: s.sessionScope === 'all' ? 'neutral' : 'accent' }), cursor: 'pointer' },
 				}, s.sessionScope === 'all' ? '全部项目' : '本会话')
 				: h('span', {
-					style: { ...chip({ tone: 'neutral' }), alignSelf: 'flex-start' },
+					style: { ...chip({ tone: 'neutral' }) },
 				}, '全部项目'),
 			// 设置入口常驻在头部：详情页/世界书页都够不到列表页那个按钮，
 			// 用户想看一眼「面板到底能做什么」时不该先退回列表

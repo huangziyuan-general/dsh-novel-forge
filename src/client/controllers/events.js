@@ -4,6 +4,7 @@
 import { apiFetch, fetchPanelConfig, invalidatePanelConfig } from '../api.js';
 import { sameEntryId } from '../../../lib/store.js';
 import { emptyLoreForm } from '../state.js';
+import { RESTART_COMMAND } from '../restart-command.js';
 
 export function createEventsController(ctx) {
 	const { state, notify, syncSession, player } = ctx;
@@ -44,18 +45,24 @@ export function createEventsController(ctx) {
 		}
 	};
 
-	/** 硬重启命令兜底：按钮复制命令，不自动执行（面板跑在 dsh 里，自杀式重启不可控）。 */
+	/** 硬重启命令兜底：按钮复制命令，不自动执行（面板跑在 dsh 里，自杀式重启不可控）。
+	 *  成功不写 state.notice（那是绿色反馈条的位），改亮按钮上方的「复制成功」气泡。 */
+	let restartCopiedTimer = null;
 	const copyRestartCommand = async () => {
-		// 不写死 profile 名：宿主可能用 --profile 或 DSH_PROFILE 启动，猜错等于把用户
-		// 带进另一个 profile。命令保持通用，尾注提醒补原参数。
-		const cmd = 'pkill -f "dsh.*web" && dsh web   # 若用 --profile 启动，补上原来的 --profile 参数';
+		const cmd = RESTART_COMMAND;
 		try {
 			await navigator.clipboard.writeText(cmd);
-			state.notice = '硬重启命令已复制，粘贴到终端执行。';
+			state.restartCopied = true;
+			state.error = '';
+			notify();
+			if (restartCopiedTimer) clearTimeout(restartCopiedTimer);
+			restartCopiedTimer = setTimeout(() => {
+				state.restartCopied = false; notify();
+			}, 1500);
 		} catch {
 			state.error = `复制失败，请手动执行：${cmd}`;
+			notify();
 		}
-		notify();
 	};
 
 	const handleAction = async (action, target) => {
@@ -217,7 +224,7 @@ export function createEventsController(ctx) {
 				await ctx.loadLoreEntries(state.selected || 'default'); break;
 			case 'back-from-lore':
 			case 'back-from-settings': state.view = state.selected ? 'detail' : 'projects'; notify(); break;
-			case 'goto-settings': state.view = 'settings'; state.hostDraft = null; notify(); break;
+			case 'goto-settings': state.view = 'settings'; state.hostDraft = null; state.restartCopied = false; notify(); break;
 			case 'save-host-config': await saveHostConfig(); break;
 			case 'reset-host-config': state.hostDraft = null; notify(); break;
 			case 'copy-restart-cmd': await copyRestartCommand(); break;
@@ -238,6 +245,31 @@ export function createEventsController(ctx) {
 					if (!target.dataset.id) { state.error = '恢复按钮缺少 data-id，未载入任何候选'; notify(); break; }
 					await ctx.loadRecoveryCandidate(target.dataset.id); break;
 			case 'diagnose': await ctx.loadDiagnosis(); break;
+			// 维护操作（破坏性/还原类动作的作者通道）：两段确认——
+			// 第一击只上膛（maintPending），第二击才发请求。破坏性动作不许单击即生效。
+			case 'maintenance-load': await ctx.loadMaintenance(); break;
+			case 'maint-arm': {
+				const kind = target.dataset.kind;
+				if (!kind) { state.error = '维护按钮缺少 data-kind，未选择任何动作'; notify(); break; }
+				const payload = {};
+				if (kind === 'restore_backup') payload.backupId = target.dataset.id ?? '';
+				if (kind === 'promise_restore') {
+					const v = String(state.maintPromiseV ?? '').trim();
+					if (!v) { state.error = '请先填写要回退到的承诺书版本号（见「共 N 个历史版本」）'; notify(); break; }
+					payload.v = v;
+				}
+				if (kind === 'rollback') payload.to = state.maintTo;
+				state.maintPending = { kind, payload, label: target.dataset.label ?? kind };
+				notify();
+				break;
+			}
+			case 'maint-confirm': {
+				const pending = state.maintPending;
+				if (!pending) { state.error = '没有待确认的维护动作'; notify(); break; }
+				await ctx.runMaintenance(pending.kind, pending.payload);
+				break;
+			}
+			case 'maint-cancel': state.maintPending = null; notify(); break;
 			case 'load-injection': await ctx.loadInjection(); break;
 			case 'check-update': await ctx.checkUpdate(); break;
 			case 'import-demo': case 'import-file': needsModel('请在会话中调用 novel_import 导入'); break;
@@ -401,6 +433,10 @@ export function createEventsController(ctx) {
 		// 字数区间是自由文本（"2500-3500"）：边输不边报错，提交时才由服务端判（同 batch 表单的纪律）
 		else if (field === 'new-chars') { state.newChars = e.target.value; }
 		else if (field === 'chars-value') { state.charsValue = e.target.value; }
+		// 维护面板的两个输入框（回退目标章号 / 承诺书版本号）：只记值不重渲染——
+		// 数字输入框每键 notify 会打断输入焦点（与批次表单同一纪律）。
+		else if (field === 'maint-to') state.maintTo = e.target.value;
+		else if (field === 'maint-promise-v') state.maintPromiseV = e.target.value;
 		else if (field === 'project-filter') { state.filter = e.target.value; notify(); }
 		else if (field === 'draft') { state.draft = e.target.value; state.draftModified = e.target.value !== state.baseline; }
 		else if (field === 'review-guidance') state.reviewGuidance = e.target.value;
@@ -509,6 +545,9 @@ export function createEventsController(ctx) {
 		node.addEventListener('change', onChangeEvent);
 	};
 	const detach = () => {
+		// 卸载清理：复制反馈的 1.5s 复位定时器不许活过面板——卸载后回调写的是
+		// 孤儿 state、notify 是孤儿调用。detach 由挂载 effect 的 cleanup 调（panel.js 卸载路径）。
+		if (restartCopiedTimer) { clearTimeout(restartCopiedTimer); restartCopiedTimer = null; }
 		if (!bound) return;
 		try {
 			bound.removeEventListener('click', onClick);

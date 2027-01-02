@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.18.1 (2027-01-02)
+
+- 修复（十章节实测审查项）：上下文包硬约束块不再按固定小上限截断（装不下先牺牲弹性块，再按剩余预算裁剪并告警）；`annotate` / `expand` / `ledger` 通道默认输出上限改为继承宿主模型校准（不再写死 512 tok）；自动打标单次额度 4→12 且当前章优先补旧章未标块，写章/批量/面板路径等待本次打标；质量债模型面 `settle` 只允许 minor（major/hard 须作者在面板/REST 通道结清，简报与各债消息同步）；只读通道 `novel_project check fullscan` 跳过审计写入；直写守卫修正自然语与带空格目录提示、引号 heredoc 提示词正文、只读 git 子命令的误拒（仍拦 heredoc 重定向写书稿与 `git --output` 等写操作）。
+- 可靠性收尾二：简报硬约束完整性随 basis 落盘，写章记债（细纲整块被挤掉 `briefing-outline-dropped` hard，其余硬块截断/挤掉 `briefing-hard-truncated` major）；提案应用接入提交事务日志（minVersion 守卫，新版本未落索引账本不先行）；检索索引落章内容哈希，查询前自动续建正文已改的过期章。
+- 可靠性收尾：写章提交事务日志（`.novel/commit-journal.json`，崩溃在 novel.json 后、账本前可幂等恢复账本增量）；模型面跳章默认拒写（章序门禁，force 记 hard 债 `chapter-gap-forced`）；破坏性/还原类动作（backup_restore/trash_purge/rollback 执行与撤销/promise_restore）在 requireHumanProject 开着时只剩人工通道；细纲批准指纹在落盘重放内复验（TOCTOU）。
+- 修复（破坏性动作人通道）：模型面锁住的五个破坏性/还原动作（backup_restore / trash_purge / rollback 执行与撤销 / promise_restore）此前只有守卫没有人工通道，等于动作不可达；实现抽到 `lib/destructive-ops.js` 作单一来源，REST `lib/server-routes/maintenance.js` 以 actor='user' 恒可用调同一份，面板书详情新增「维护操作」卡（两段确认）为作者入口；新增 `test/destructive-ops.test.mjs` 钉住「模型面锁住的动作必须有人通道对应路由」。
+- 修复（提交事务日志并发）：提交意图带写入进程 pid，恢复判定改为重读盘上 novel.json（不再信调用方快照）；同进程在飞意图走模块级登记表、跨进程走 pid 存活判定——在飞意图不再被误作废，真崩溃才作废并审计。
+- 修复（意图日志读不出）：提交意图日志损坏或为空时改为响亮失败并审计，不再静默吞成「无意图」继续写入。
+- 修复（恢复冲突锁死全书）：恢复期冲突不再锁死全书——记 `commit-journal-conflict` hard 债 + 审计 + 清日志，作者结清后可继续写。
+- 修复（清意图失败误报成功）：清意图失败降级为可见 warning + 审计，已落盘的成功不再被报成失败。
+- 修复（提案路径证据闸顺序）：提案路径把事实证据校验与 grounded 构造提到写提交意图之前，恢复重放不再绕过证据闸。
+- 完善（面板存章接事务日志）：面板存章路径接入提交事务日志（存章前恢复、落盘后清意图），与工具面同一套语义。
+- 完善（纯模块审计）：静态自检识别 node:fs 前缀（含 node:fs/promises）、fsio.js / tools / *-io.js 路径与静态 / 副作用 / 动态 import / require 四种导入形态；纯模块名单补登记 10 个判定型模块（72 → 82）。
+- 完善（模板来源标记）：题材/平台模板套用的数值在数据面带 `source='template'`，MD 渲染副本与简报义务位标「经验值」——模板数值不冒充作者决策或平台硬规则。
+- 修复（索引过期快路径）：索引快路径改为 version 与 size 都一致才跳过，仓外改写可检出（同长度改写的边界已写入代码注释）。
+- 修复（面板样式）：保存条恢复 `flexWrap`，复制成功气泡改用主题色（surface3 / text / border2）。
+- 文档：DATA-LAYOUT（中英）登记 `.novel/commit-journal.json`；PANEL（中英）加「维护操作」行；CONFIG（中英）补破坏性动作与人通道说明；AGENTS 补人通道存在性与模板来源标记纪律。
+
 ## v1.18.0 (2026-12-31)
 
 - 新增（长线战略层）：`lib/strategy.js` + `lib/strategy-io.js` 引入 `大纲/战略蓝图.json`（单一真相，`大纲/战略蓝图.md` 为渲染副本），管卷表/弧线终点/节奏参数/检查点；`novel_outline` 增 `strategy_save` / `strategy_check` / `strategy_approve` / `strategy_review` / `strategy_backfill` 五动作（`backfill` 从全书大纲卷头与弧线台账抽旧书骨架，已有蓝图不覆盖）；保存即草稿、批准挂内容，`requireHumanProject` 开时批准与覆盖只剩面板/REST 人工通道；面板书详情与 REST `POST /projects/:id/strategy/approve|backfill` 接入。

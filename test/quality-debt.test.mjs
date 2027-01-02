@@ -19,6 +19,8 @@ import {
     debtLevelOf, makeDebt, worstLevelOf,
 } from '../lib/quality-debt.js';
 import { bootPlugin, chapterOf } from './helpers/plugin.mjs';
+import { settleChapterDebt } from '../lib/debt-settle.js';
+import { pathsFor } from '../lib/store.js';
 
 // ── 分级口径 ────────────────────────────────────────────────────────────────
 
@@ -334,6 +336,41 @@ test('★ settle 无债路径的 worst 必须裁剪：别章还欠债时，回�
         if (v.worst !== undefined) {
             assert.deepEqual(Object.keys(v.worst).sort(), ['chapter', 'level'], 'worst 只许 {chapter,level}');
         }
+    } finally {
+        cleanup();
+    }
+});
+
+test('★ 模型面 settle 只结 minor：major 债须作者通道（面板/REST 同一实现）', async () => {
+    const p = await bootBook('重债书');
+    const { tool, exec, cleanup, readJson, writeJson } = p;
+    try {
+        await tool('novel_write_chapter').execute({
+            book: '重债书', chapter: 1, title: '雨夜来客',
+            content: chapterOf(400), summary: '来客留鞋',
+        }, exec);
+        const novel = readJson('重债书/novel.json');
+        novel.quality = {
+            ...(novel.quality ?? {}),
+            debts: {
+                ...(novel.quality?.debts ?? {}),
+                '1': [makeDebt({ code: 'basis-stale', message: '注入的测试 major 债', chapter: 1, ts: '2026-10-28T00:00:00.000Z' })],
+            },
+        };
+        writeJson('重债书/novel.json', novel);
+
+        await assert.rejects(
+            () => tool('novel_quality').execute({ action: 'settle', book: '重债书', chapter: 1 }, exec),
+            /major 债只能由作者核对后结清/,
+            '模型工具面不结 major 债（需重规划的结构债不能被模型自己清掉）',
+        );
+        const still = await tool('novel_quality').execute({ action: 'view', book: '重债书' }, exec);
+        assert.ok(still.total > 0, '被拒后 major 债必须还在账上');
+
+        const human = await settleChapterDebt(p.io(), pathsFor('重债书'), '重债书', 1, { actor: 'user' });
+        assert.ok(human.count > 0, '作者通道（面板/REST 同一实现）可结清 major 债');
+        const after = await tool('novel_quality').execute({ action: 'view', book: '重债书' }, exec);
+        assert.equal(after.total, 0, '作者结清后债表清零');
     } finally {
         cleanup();
     }

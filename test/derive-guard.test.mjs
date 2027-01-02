@@ -315,3 +315,39 @@ test('★ 2026-12-25 全量审计回归（二）：uniq 引号输出 / sed·awk 
         assert.equal(derivedWriteDenial({ name: 'bash', arguments: { command: target } }), undefined, `必须放行：${target}`);
     }
 });
+
+test('★ 2027-01 真机误拒修复：自然语目录名 / 字面 heredoc 正文 / 只读 git', () => {
+    // 误拒面：提示词正文里空格分隔的目录名（「迷雾 账本 沈砚」）、cat/tee 带引号 heredoc
+    // 写非书稿目标、只读 git 查询命令——都不应被直写守卫拦截。
+    for (const target of [
+        'echo "迷雾 账本 沈砚 人物 设定 大纲 正文" > /tmp/notes.txt',
+        "cat <<'EOF' > tmp/prompt.md\n请按大纲与账本写第1章：\n人物 设定 伏笔\nEOF",
+        "cat > tmp/prompt.md <<'EOF'\n账本 人物 大纲\nEOF",
+        "tee tmp/prompt.md <<'EOF' > /dev/null\n迷雾 账本\nEOF",
+        'git status',
+        'git status --short',
+        'git -C 某书 status',
+        'git diff -- 某书/正文/第1章.md',
+        'git log --oneline -5',
+        'git show HEAD:某书/正文/第1章.md',
+        'git grep -n 沈砚 某书/正文',
+    ]) {
+        assert.equal(derivedWriteDenial({ name: 'bash', arguments: { command: target } }), undefined, `必须放行：${target}`);
+    }
+    // 仍必须拒：写书稿目标的 heredoc（无论重定向在定界符前还是后）、命令替换、
+    // git 写子命令/写文件的 --output、目录名紧贴命令分隔符的旧绕过写法。
+    for (const target of [
+        "cat <<'EOF' > 某书/novel.json\n账本\nEOF",
+        "cat > 某书/novel.json <<'EOF'\n账本\nEOF",
+        "cat <<'EOF' > 某书/正文/第1章.md\n正文\nEOF",
+        "cat <<EOF\n$(rm 某书/novel.json)\nEOF",
+        'git diff --output=某书/正文/out.txt',
+        'git checkout -- 某书/正文/第1章.md',
+        'git clean -fd 某书/正文',
+        'cd 某书/人物&&rm 第1章.md',
+        'cd 某书/大纲/细纲 && touch x.md',
+        'echo x > 某书/正文/第1章.md',
+    ]) {
+        assert.ok(derivedWriteDenial({ name: 'bash', arguments: { command: target } }) !== undefined, `必须拒：${target}`);
+    }
+});

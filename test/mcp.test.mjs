@@ -92,6 +92,19 @@ test('standalone: 只读守卫——写方法 fail-loud（FS_READONLY），读�
         // 只读模式下工具照旧全注册（不手抄只读工具白名单——白名单必增必漂移）
         const tools = await buildStandaloneTools(ws, { readOnly: true, readOnlyReason: 'test' });
         assert.ok(Array.isArray(tools.tools) && tools.tools.length > 0, '只读模式下工具照旧全注册');
+
+        // 只读通道的只读体检（project check --fullscan）不能再被旁证审计写盘拖垮：
+        // 所有检查都靠读，审计写不进去时跳过即可，不能报 FS_READONLY 拒掉整个 check。
+        const rw = await buildStandaloneTools(ws);
+        await rw.call('novel_project', { action: 'init', book: '只读体检书', title: '只读体检书', genre: '测试', logline: '自验只读体检' });
+        const auditPath = path.join(ws, '只读体检书', '.novel', 'audit.jsonl');
+        const auditBefore = fs.existsSync(auditPath) ? fs.readFileSync(auditPath, 'utf8') : null;
+        const roTools = await buildStandaloneTools(ws, { readOnly: true, readOnlyReason: 'test' });
+        const check = await roTools.call('novel_project', { action: 'check', book: '只读体检书', fullscan: true });
+        assert.equal(check.action, 'check', '只读通道 fullscan 应正常返回');
+        assert.ok(check.fullscan !== null && typeof check.fullscan === 'object', 'fullscan 结果必须存在');
+        const auditAfter = fs.existsSync(auditPath) ? fs.readFileSync(auditPath, 'utf8') : null;
+        assert.equal(auditAfter, auditBefore, '只读通道 fullscan 不得新增或改写审计文件');
     } finally {
         fs.rmSync(ws, { recursive: true, force: true });
     }

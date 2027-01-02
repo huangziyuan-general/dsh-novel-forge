@@ -3,7 +3,7 @@
 // 红线：① 只豁免 **warning** 类（blocking 永不进通道——拦项放行走 force+审计）；
 // ② 豁免是**数据不是自觉**：可审计（行内理由）、有界（每维度 ≤8 / 全书 ≤40）；
 // ③ 指纹分档匹配（stale-state=实体·键、debt-unanswered=伏笔id 全命中、其它=消息归一）；
-// ④ 被豁免的信号在回执里可见留痕（waived 计数 + waivedItems，不变量 11 不静默）。
+// ④ 被豁免的信号在回执里可见留痕（waived 计数 + waivedItems，不变量 17 不静默）。
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -145,7 +145,7 @@ test('★ 豁免命中时写章回执过自身 output.schema（waived/waivedItem
             book: B, chapter: 1, title: '初稿', content: chapterOf(2400), summary: '第二版',
         }, exec);
         assert.equal(v2.contentGate.waived, 1, '豁免命中：同一条 warning 被过滤并计数');
-        assert.equal(v2.contentGate.waivedItems.length, 1, '留痕可见（不变量 11）');
+        assert.equal(v2.contentGate.waivedItems.length, 1, '留痕可见（不变量 17）');
         const { validateJsonSchemaValue } = await import('@deepseek-ai/dsh-tools');
         assert.deepEqual(validateJsonSchemaValue(tool('novel_write_chapter').output.schema, v2), [],
             '★ 豁免命中回执必须过自身 output.schema（漏声明 waived/waivedItems = 真机 INVALID_TOOL_OUTPUT）');

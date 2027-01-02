@@ -74,6 +74,13 @@ const ROUTES = [
     { name: 'POST .../chapters/:no/approve（细纲批准·闸门收紧B 人通道）', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1/approve` },
     { name: 'POST /projects/:id/strategy/approve（战略蓝图批准·人工通道）', method: 'POST', url: `${PREFIX}/projects/护栏本/strategy/approve` },
     { name: 'POST /projects/:id/strategy/backfill（旧书蓝图骨架生成）', method: 'POST', url: `${PREFIX}/projects/护栏本/strategy/backfill` },
+    // 维护人通道（破坏性/还原类动作）：模型面被人工闸锁住后，作者只能走这几条。
+    { name: 'GET /projects/:id/maintenance（破坏性动作影响面·只读）', method: 'GET', url: `${PREFIX}/projects/护栏本/maintenance` },
+    { name: 'POST /projects/:id/backup_restore（从快照恢复·人工通道）', method: 'POST', url: `${PREFIX}/projects/护栏本/backup_restore` },
+    { name: 'POST /projects/:id/trash_purge（清空回收站·人工通道）', method: 'POST', url: `${PREFIX}/projects/护栏本/trash_purge` },
+    { name: 'POST /projects/:id/rollback（执行回退·人工通道）', method: 'POST', url: `${PREFIX}/projects/护栏本/rollback` },
+    { name: 'POST /projects/:id/rollback_cancel（撤销回退·人工通道）', method: 'POST', url: `${PREFIX}/projects/护栏本/rollback_cancel` },
+    { name: 'POST /projects/:id/promise_restore（承诺书回退旧版·人工通道）', method: 'POST', url: `${PREFIX}/projects/护栏本/promise_restore` },
     { name: 'POST .../chapters/:no/write', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1/write` },
     { name: 'POST .../chapters/:no/polish', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1/polish` },
     { name: 'POST .../chapters/:no/proofread', method: 'POST', url: `${PREFIX}/projects/护栏本/chapters/1/proofread` },

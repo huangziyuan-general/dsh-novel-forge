@@ -242,6 +242,64 @@ export function createProjectsController(ctx) {
 		notify();
 	};
 
+	// ── 维护操作（破坏性/还原类动作的作者通道）────────────────────────────
+	// 模型面这族动作在 requireHumanProject 开着时被锁住（lib/project-gates.js），
+	// 这里是作者能点的唯一入口：REST /projects/:id/<动作>，actor='user' 恒可用。
+	// 两段确认：第一击只上膛（state.maintPending），第二击才真发请求——
+	// 破坏性动作不许单击即生效（与书删除同一纪律）。
+	const loadMaintenance = async (id) => {
+		const bookId = id || state.selected;
+		if (!bookId) return;
+		state.maintenanceLoading = true; state.maintenanceError = ''; notify();
+		try {
+			state.maintenance = await apiFetch(`/projects/${encodeURIComponent(bookId)}/maintenance`);
+		} catch (error) {
+			state.maintenance = null;
+			state.maintenanceError = String(error?.message ?? error);
+		} finally { state.maintenanceLoading = false; notify(); }
+	};
+
+	/** 破坏性动作 → REST 路径与请求体（单一映射，别处不另写一份语义）。 */
+	const MAINTENANCE_ACTIONS = {
+		restore_backup: (payload) => ['backup_restore', { backupId: payload.backupId }],
+		purge_trash: () => ['trash_purge', {}],
+		rollback: (payload) => ['rollback', { to: Number(payload.to), note: String(payload.note ?? '') }],
+		rollback_cancel: () => ['rollback_cancel', {}],
+		promise_restore: (payload) => ['promise_restore', { v: Number(payload.v) }],
+	};
+
+	const runMaintenance = async (kind, payload = {}) => {
+		const spec = MAINTENANCE_ACTIONS[kind];
+		if (!spec) { state.error = `未知的维护动作：${kind}`; notify(); return; }
+		const bookId = state.selected;
+		if (!bookId) { state.error = '没选中书——维护操作要有书'; notify(); return; }
+		const [action, body] = spec(payload);
+		state.maintBusy = true; state.error = ''; notify();
+		try {
+			const value = await apiFetch(`/projects/${encodeURIComponent(bookId)}/${action}`, {
+				method: 'POST', body: JSON.stringify(body),
+			});
+			state.maintPending = null;
+			state.notice = value?.next ?? '已完成。';
+			// 动作改了 novel.json / 账本：详情与维护数据都要重拉，否则面板显示旧状态。
+			await reloadDetail(bookId);
+			await loadMaintenance(bookId);
+		} catch (error) {
+			state.error = String(error?.message ?? error);
+		} finally { state.maintBusy = false; notify(); }
+	};
+
+	/** 重拉书详情（破坏性动作改完 novel.json 后用；不碰编辑现场，只换详情与目录）。 */
+	const reloadDetail = async (id) => {
+		const bookId = id || state.selected;
+		if (!bookId) return;
+		try {
+			const detail = await apiFetch(withSession(`/projects/${encodeURIComponent(bookId)}`));
+			if (state.selected !== bookId) return;
+			state.detail = detail;
+		} catch (error) { state.error = String(error?.message ?? error); }
+	};
+
 	const createProject = async () => {
 		if (!state.title.trim()) { state.error = '请先输入书名'; notify(); return; }
 		state.creating = true; state.error = ''; notify();
@@ -701,5 +759,6 @@ export function createProjectsController(ctx) {
 		loadElements, loadChapterList, refreshProjects, claimProject, renameProject, cloneProject,
 		deleteListProject, openProject, createProject, deleteProject, goBack, rotateSession, createSession,
 		loadContinuity, loadDiagnosis, loadDashboard, loadInjection, checkUpdate, runRevision, loadReviewIssues, setReviewSelection, setReviewIssueStatus, writeSingleChapter, runBatch, saveBookChars, loadRecoveryCandidate,
+		loadMaintenance, runMaintenance, reloadDetail,
 	};
 }

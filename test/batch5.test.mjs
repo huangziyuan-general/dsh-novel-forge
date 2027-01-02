@@ -1567,7 +1567,7 @@ test('★ commitChapter 驳回合入：计数键走增量，撞版本冲突重�
         [meta]: JSON.stringify({
             title: book, genre: '仙侠', logline: '', stage: 'chapter', phases: {},
             approvals: { outline: { 7: true } },
-            chapters: {}, cast: [],
+            chapters: Object.fromEntries([1, 2, 3, 4, 5, 6].map((k) => [k, { title: `第${k}章`, latest: 1, files: [], summary: 's' }])), cast: [],
             proposals: [{ id: 'P9-x-y', chapter: 9, status: 'pending', createdAt: 't' }],
             gateFailures: { 7: 5, 9: 1, '9:last': { code: 'audit', detail: '别章', at: 't0' } },
         }),
@@ -1623,6 +1623,7 @@ test('★ commitChapter 成功合入：本章计数清零、并发字段存活�
         title: book, genre: '仙侠', logline: '', stage: 'chapter', phases: {},
         approvals: { outline: { 7: true } },
         chapters: {
+            ...Object.fromEntries([1, 2, 4, 5, 6].map((k) => [k, { title: `第${k}章`, latest: 1, files: [], summary: 's' }])),
             3: { title: '旧章', versions: [1], files: [{ version: 1, file: '别的书/正文/第3章-v1.md' }],
                 latest: 1, path: '别的书/正文/第3章-v1.md', chars: 100, summary: '' },
         },
@@ -1662,7 +1663,7 @@ test('★ commitChapter extraDebts（P2 批量账本盲区）：追加债随本�
         [meta]: JSON.stringify({
             title: book, genre: '仙侠', logline: '', stage: 'chapter', phases: {},
             approvals: { outline: { 7: true } },
-            chapters: {}, cast: [],
+            chapters: Object.fromEntries([1, 2, 3, 4, 5, 6].map((k) => [k, { title: `第${k}章`, latest: 1, files: [], summary: 's' }])), cast: [],
         }),
         [`${book}/大纲/细纲/第7章.md`]: '# 第7章 试探\n\n- 对峙：来客与测试角色僵持。',
     });

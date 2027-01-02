@@ -6,13 +6,14 @@ import assert from 'node:assert/strict';
 
 import {
     normalizeBlueprint, validateBlueprint, strategyGateDecision,
-    upcomingObligations, beatStats, reviewReport,
+    upcomingObligations, renderStrategySection, OBLIGATION_CAP, beatStats, reviewReport,
 } from '../lib/strategy.js';
 import { saveStrategyDraft, approveStrategy, loadStrategy } from '../lib/strategy-io.js';
 import { commitChapter } from '../lib/chapter-commit.js';
 import { buildBriefing } from '../lib/briefing.js';
 import { pathsFor } from '../lib/store.js';
 import { DEBT_CODES } from '../lib/quality-debt.js';
+import { handle as projectsHandle } from '../lib/server-routes/projects.js';
 
 const GOOD = {
     totalChapters: 60,
@@ -337,4 +338,138 @@ test('commitChapter：回退归档后无现行章 → 战略门禁 block 仍拦�
         }),
         /战略蓝图门禁未通过/,
     );
+});
+
+test('strategy-templates：平台节奏覆盖题材、节点与建议卷表', async () => {
+    const { resolveStrategyTemplate, suggestVolumeSplit } = await import('../lib/strategy-templates.js');
+    const t = resolveStrategyTemplate({ genre: '玄幻', platform: 'fanqie' });
+    assert.equal(t.genre, 'xuanhuan');
+    assert.deepEqual(t.rhythm, { climaxEvery: 2, maxFlatRun: 3 }, '番茄节奏覆盖玄幻档');
+    assert.equal(t.rhythmSource, 'platform');
+    assert.ok(t.milestones.length >= 3 && t.payoffTypes.includes('境界突破'));
+    const noPlatform = resolveStrategyTemplate({ genre: '悬疑', platform: '不存在' });
+    assert.equal(noPlatform.platform, '');
+    assert.deepEqual(noPlatform.rhythm, { climaxEvery: 3, maxFlatRun: 4 }, '无平台用题材档');
+    const vols = suggestVolumeSplit(800, resolveStrategyTemplate({ genre: '玄幻' }));
+    assert.equal(vols[0].from, 1);
+    assert.equal(vols.at(-1).to, 800);
+    for (let i = 1; i < vols.length; i += 1) assert.equal(vols[i].from, vols[i - 1].to + 1, '卷表连续覆盖');
+});
+
+test('蓝图 milestones：归一排序、到期义务、超总章数警告、模板偏离警告', () => {
+    const bp = normalizeBlueprint({
+        ...GOOD,
+        milestones: [{ chapter: 50, label: '推荐节点' }, { chapter: 3, label: '黄金三章' }, { chapter: 9999, label: '超界' }],
+        rhythm: { climaxEvery: 9, maxFlatRun: 12 },
+    });
+    assert.deepEqual(bp.milestones.map((m) => m.chapter), [3, 50, 9999]);
+    const obs = upcomingObligations(bp, 45, { window: 10 });
+    assert.ok(obs.some((o) => o.kind === 'milestone' && o.chapter === 50));
+    // 模板节点进简报义务位时带「经验值·」前缀：它是启发式，不是平台硬规则。
+    const tpl = normalizeBlueprint({
+        ...bp, milestones: [{ chapter: 50, label: '推荐节点', source: 'template' }],
+    });
+    const obs2 = upcomingObligations(tpl, 45, { window: 10 });
+    const mrow = obs2.find((o) => o.kind === 'milestone');
+    assert.ok(mrow.label.startsWith('经验值·'), `模板节点义务要标经验值：${mrow?.label}`);
+    const own = normalizeBlueprint({
+        ...bp, milestones: [{ chapter: 50, label: '我定的节点' }],
+    });
+    const obs3 = upcomingObligations(own, 45, { window: 10 });
+    assert.ok(!obs3.find((o) => o.kind === 'milestone').label.startsWith('经验值·'),
+        '作者自己定的节点不加经验值前缀');
+    const check = validateBlueprint(bp, {
+        template: { genreLabel: '玄幻', platformLabel: '番茄', rhythm: { climaxEvery: 2, maxFlatRun: 3 }, volumeChapters: [60, 100] },
+    });
+    assert.ok(check.warnings.some((w) => w.includes('超出预计总章数')));
+    assert.ok(check.warnings.some((w) => w.includes('明显宽于')));
+    assert.equal(check.complete, true, '模板偏离只是警告，不拦批准');
+});
+
+test('backfill 套模板：节奏与平台节点进骨架', async () => {
+    const { backfillStrategy } = await import('../lib/strategy-io.js');
+    const book = '模板旧书';
+    const p = pathsFor(book);
+    const novel = { title: book, genre: '玄幻', platform: 'fanqie', chapters: { 10: {} } };
+    const io = memIo({
+        [`${book}/novel.json`]: JSON.stringify(novel),
+        [p.bookOutline]: '## 第一卷《山门》（1-30章）\n规划。',
+    });
+    const { bp, sources } = await backfillStrategy({ io, p, book, novel, actor: 'user' });
+    // 模板套用的数值带 source='template'：作者在蓝图里分得清「模板默认」与自己定的值
+    // （不变量 9：模板数值必须标注启发式、非平台官方规则——标记落在数据面）。
+    assert.deepEqual(bp.rhythm, { climaxEvery: 2, maxFlatRun: 3, source: 'template' });
+    assert.ok(bp.milestones.length >= 3);
+    assert.ok(bp.milestones.every((m) => m.source === 'template'), '平台节点也要带来源标记');
+    assert.ok(sources.some((x) => x.includes('模板')));
+});
+
+test('到期义务超上限：聚合不截断，简报列前 N 条并给「另有 N 项」尾注', () => {
+    const bp = normalizeBlueprint(GOOD);
+    // 窗口内塞 13 条阶梯级（卷末高潮与弧线终点也会入窗，总数必然 > OBLIGATION_CAP）
+    const rungs = Array.from({ length: 13 }, (_, i) => ({ chapter: 25 + (i % 3), label: `级${i}`, reached: null }));
+    const ladders = [{ name: '力量线', rungs }];
+    const all = upcomingObligations(bp, 25, { ladders, window: 10 });
+    assert.ok(all.length > OBLIGATION_CAP, `夹具要超上限，实际 ${all.length}`);
+    assert.equal(all.length, upcomingObligations(bp, 25, { ladders, window: 10 }).length, '聚合层可重入');
+    const text = renderStrategySection(bp, 25, { ladders, window: 10 });
+    assert.ok(text.includes(`另有 ${all.length - OBLIGATION_CAP} 项`),
+        `截断必须可见（被挤掉的义务不能静默消失）：${text}`);
+    // 反例：不超上限就不许出现尾注（尾注滥发等于噪声）
+    const few = renderStrategySection(bp, 25, { ladders: [], window: 10 });
+    assert.ok(!few.includes('另有'), `不超上限不给尾注：${few}`);
+});
+
+// REST 人通道与模型面同口径（评审发现 1）：面板详情/人工批准不传 template 的话，
+// 同一蓝图两面的 warnings 不同——requireHumanProject 开着时面板是唯一批准通道。
+const restApi = async (io, novelJson) => ({
+    trusted: () => true,
+    fail: (res, status, code, message) => { res.got = { status, code, message }; },
+    failError: (res, error) => { res.got = { status: 500, message: error.message }; },
+    writeJson: (res, status, payload) => { res.got = { status, payload }; },
+    parseQuery: (u) => new URLSearchParams(String(u).split('?')[1] ?? ''),
+    safeDecode: (s) => decodeURIComponent(s),
+    validBookId: () => true,
+    requestSession: () => '',
+    store: { ...await import('../lib/store.js') },
+    config: { minChapterChars: 2000, maxChapterChars: 4000 },
+    locateBook: async () => ({ root: '/ws', fsio: io, text: novelJson }),
+});
+
+test('REST 详情与人工批准带模板偏离警告（与模型面同口径）', async () => {
+    const book = '口径书';
+    const p = pathsFor(book);
+    // GOOD 的 maxFlatRun=6 宽于番茄模板（3，+2 阈值 5）但不宽于玄幻题材档（5，阈值 7）——
+    // 平台一设就该有警告、不设就该没有，正反例都在这一份夹具里。
+    const files = {
+        [`${book}/novel.json`]: JSON.stringify({ id: 'nb_t', title: book, platform: 'fanqie', chapters: {} }),
+        [p.strategy]: JSON.stringify(normalizeBlueprint(GOOD)),
+    };
+    const io = memIo(files);
+    const api = await restApi(io, files[`${book}/novel.json`]);
+
+    // 正例：平台在场 → 详情与批准的 warnings 都要含模板偏离
+    const detailRes = {};
+    await projectsHandle({ method: 'GET', url: `/projects/${book}`, headers: {} }, detailRes, ['projects', book], api);
+    const warnings = detailRes.got?.payload?.value?.strategyView?.warnings ?? [];
+    assert.ok(warnings.some((w) => w.includes('明显宽于')),
+        `面板详情必须带模板偏离警告（模型面有、REST 没有就是两套口径）：${JSON.stringify(warnings)}`);
+
+    const approveRes = {};
+    await projectsHandle({ method: 'POST', url: `/projects/${book}/strategy/approve`, headers: {} }, approveRes, ['projects', book, 'strategy', 'approve'], api);
+    assert.equal(approveRes.got?.status, 200, approveRes.got?.message ?? '');
+    assert.ok((approveRes.got?.payload?.value?.warnings ?? []).some((w) => w.includes('明显宽于')),
+        '人工批准回执同样要带模板偏离警告');
+    assert.equal(approveRes.got?.payload?.value?.status, 'approved');
+
+    // 反例：没有平台就没有平台档偏离（玄幻题材档 6 不超阈值 7）→ 不许凭空冒警告
+    const plainFiles = {
+        [`${book}/novel.json`]: JSON.stringify({ id: 'nb_t', title: book, chapters: {} }),
+        [p.strategy]: JSON.stringify(normalizeBlueprint(GOOD)),
+    };
+    const plainRes = {};
+    await projectsHandle({ method: 'GET', url: `/projects/${book}`, headers: {} }, plainRes, ['projects', book], await restApi(memIo(plainFiles), plainFiles[`${book}/novel.json`]));
+    const plainWarnings = plainRes.got?.payload?.value?.strategyView?.warnings ?? [];
+    assert.ok(!plainWarnings.some((w) => w.includes('明显宽于')),
+        `无平台不该有平台偏离警告：${JSON.stringify(plainWarnings)}`);
 });

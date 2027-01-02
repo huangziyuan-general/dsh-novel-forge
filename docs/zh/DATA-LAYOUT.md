@@ -33,6 +33,9 @@
    ├─ extraction-proposals.json # 待人工编辑、选择和应用的档案候选
    ├─ preferences.json    # 仅由用户明确确认的本书长期偏好
    ├─ reader-promises.json # 结构化题材清单；手工承诺书会将它清空
+   ├─ commit-journal.json # 提交事务日志（写章/提案应用/面板保存共用的 pending 账本增量；
+   │                        崩溃在 novel.json 之后、账本之前时，下次提交先恢复重放；
+   │                        冲突转 hard 债 + 人工核对。确认无用后可手工删除）
    └─ proposals/P3-xxx.json
 ```
 

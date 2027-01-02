@@ -31,6 +31,11 @@
    ├─ extraction-proposals.json # candidates awaiting user edit, selection, and approval
    ├─ preferences.json    # explicitly confirmed book-scoped author preferences
    ├─ reader-promises.json # structured genre checklist, cleared by a manual pledge
+   ├─ commit-journal.json # commit transaction log (pending ledger deltas shared by chapter
+   │                        writes / proposal applies / panel saves; after a crash between
+   │                        novel.json and the ledger, the next commit replays them;
+   │                        conflicts become a hard debt for manual review. Safe to delete
+   │                        once confirmed useless)
    └─ proposals/P3-xxx.json
 ```
 

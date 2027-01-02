@@ -8,7 +8,7 @@
 //   ② 客户端产物存在、带自动生成标记、含当前版本，且不比 src/client/ 源码旧
 //   ③ package.json files 清单每项在盘上真实存在
 //   ④ CHANGELOG 有当前版本的段头
-//   ⑤ 静态审计三件套（audit-static / audit-lib-calls / audit-preset）全过
+//   ⑤ 静态审计四件套（audit-static / audit-lib-calls / audit-preset / audit-pure-modules）全过
 //   ⑥ 发行面隐私扫描（个人绝对路径 / 常见密钥形态）零命中
 //   ⑦ 合成样例库结构自洽（novel.json 可解析、章节/细纲文件都在）
 // 可选 --tests 连跑 node --test test/*.test.mjs（发版前完整回归；默认不做，
@@ -112,9 +112,9 @@ export function verifyRelease(root, opts = {}) {
         add('CHANGELOG 含当前版本段头', hasSection, hasSection ? `## v${version}` : `找不到 ## v${version} 段头`);
     }
 
-    // ⑤ 静态审计三件套
+    // ⑤ 静态审计四件套
     if (opts.audit !== false) {
-        for (const script of ['audit-static.mjs', 'audit-lib-calls.mjs', 'audit-preset.mjs']) {
+        for (const script of ['audit-static.mjs', 'audit-lib-calls.mjs', 'audit-preset.mjs', 'audit-pure-modules.mjs']) {
             try {
                 execFileSync(process.execPath, [path.join(root, 'scripts', script)], { cwd: root, encoding: 'utf8', stdio: 'pipe' });
                 add(`审计脚本 ${script}`, true, '');

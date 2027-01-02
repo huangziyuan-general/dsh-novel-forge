@@ -48,23 +48,70 @@ test('isHardBlockName：六个硬块（含带章号的动态名）都在名单�
 test('硬约束块被部分截断 → truncated 有账，hardIntegrity 抓得到（此前完全静默）', () => {
     const pack = buildContextPack({
         ...BASE,
-        factsDigest: ['测·境界: ' + '很长的设定'.repeat(200)], // ≫ 900 字 cap
+        chapterOutline: '',
+        promise: '',
+        rhythm: false,
+        bookOutline: '',
+        factsDigest: ['测·境界: ' + '很长的设定'.repeat(200)],
+        budget: 1000, // 硬块不再按旧固定 cap 切，只在总预算不够时才截断
     });
     const hit = pack.truncated.find((t) => t.name.startsWith('事实账本'));
-    assert.ok(hit, '事实账本摘要超 900 字必须出现在 truncated 登记里');
+    assert.ok(hit, '总预算装不下事实账本时必须出现在 truncated 登记里');
     assert.equal(hit.original > hit.kept, true, 'original 必须大于 kept');
-    assert.equal(hit.kept, 900, 'kept 等于事实账本的 cap');
+    assert.ok(hit.kept <= 1000, '截断后不得超过总预算');
     const integrity = hardIntegrity({ dropped: pack.dropped, truncated: pack.truncated });
     assert.equal(integrity.hardTruncated.length, 1);
     assert.equal(integrity.hardTruncated[0].name.startsWith('事实账本'), true);
     assert.equal(integrity.hardDropped.length, 0);
 });
 
-test('细纲超长被截短 → 登记（模型此前会按截断版「逐点覆盖」而不知道漏了点）', () => {
-    const pack = buildContextPack({ ...BASE, chapterOutline: '细'.repeat(2000) });
+test('★ 预算够时硬约束块给全文：细纲/事实账本不再被旧固定 cap 切碎', () => {
+    const outline = '细'.repeat(2000);
+    const fact = '测·境界: ' + '很长的设定'.repeat(600);
+    const pack = buildContextPack({
+        ...BASE,
+        chapterOutline: outline,
+        promise: '',
+        rhythm: false,
+        factsDigest: [fact],
+        budget: 6000,
+    });
+    const outlineSec = pack.sections.find((s) => s.name.startsWith('本章细纲'));
+    const factsSec = pack.sections.find((s) => s.name.startsWith('事实账本'));
+    assert.equal(outlineSec?.content, outline, '2000 字细纲在 6000 预算下必须完整进包');
+    assert.equal(factsSec?.content, fact, '3000+ 字账本在 6000 预算下必须完整进包');
+    assert.equal(pack.truncated.filter((t) => isHardBlockName(t.name)).length, 0);
+});
+
+test('细纲超长且总预算不够 → 按剩余预算截断并登记', () => {
+    const pack = buildContextPack({
+        ...BASE,
+        chapterOutline: '细'.repeat(2000),
+        promise: '',
+        rhythm: false,
+        budget: 500,
+    });
     const hit = pack.truncated.find((t) => t.name.startsWith('本章细纲'));
-    assert.ok(hit, '细纲 cap 1200，2000 字必被截');
-    assert.equal(hit.kept, 1200);
+    assert.ok(hit, '总预算 500 装不下 2000 字细纲，必须登记截断');
+    assert.ok(hit.kept < 2000 && hit.kept <= 500, '保留长度受总预算约束');
+});
+
+test('★ 硬约束块装不下时先牺牲弹性块，仍不够才截断自己', () => {
+    const facts = '事'.repeat(1000);
+    const pack = buildContextPack({
+        ...BASE,
+        chapterOutline: '纲'.repeat(1500),
+        promise: '',
+        rhythm: false,
+        castCards: [{ name: '甲', card: '卡'.repeat(500) }],
+        factsDigest: [facts],
+        budget: 3000,
+    });
+    const names = pack.sections.map((s) => s.name);
+    assert.ok(names.some((n) => n.startsWith('事实账本')), '硬约束账本必须在包里');
+    assert.equal(pack.sections.find((s) => s.name.startsWith('事实账本'))?.content, facts, '腾出弹性块后账本应完整保留');
+    assert.ok(!names.some((n) => n.startsWith('人物卡')), '人物卡是弹性块，应先被牺牲');
+    assert.ok(pack.dropped.some((d) => d.startsWith('人物卡')), '被牺牲的弹性块要如实登记');
 });
 
 test('弹性块截断 → truncated 如实登记，但不算硬约束问题（它们本就有均摊机制）', () => {
@@ -82,8 +129,8 @@ test('硬约束块整块被预算挤掉 → hardDropped 抓得到', () => {
     const pack = buildContextPack({
         ...BASE,
         chapterOutline: '纲'.repeat(50),
-        promise: '承'.repeat(150), // 细纲占 ~70 后，承诺书 176 字装不进 200 预算
-        budget: 200,
+        promise: '承'.repeat(150),
+        budget: 5, // 预算连区块头都放不下 → 硬块只能整块进 dropped
     });
     assert.equal(pack.dropped.some((d) => d.startsWith('故事承诺书')), true, '承诺书必须整块进 dropped');
     const integrity = hardIntegrity({ dropped: pack.dropped, truncated: pack.truncated });
@@ -108,10 +155,10 @@ test('端到端：简报把硬约束截断/挤掉升成 warnings（带恢复路�
         await tool('novel_outline').execute({ action: 'save_chapter', book: '完整性书', chapter: 1, outline }, exec);
         const v = await tool('novel_briefing').execute({ book: '完整性书', chapter: 1 }, exec);
         assert.ok(Array.isArray(v.truncated), '输出必须带 truncated（schema 同步校验，缺了会 INVALID_TOOL_OUTPUT）');
-        const warnHit = v.warnings.find((w) => w.includes('硬约束整块被预算挤掉') && w.includes('本章细纲'));
-        assert.ok(warnHit, `warnings 里必须有细纲被挤掉的硬约束告警：${JSON.stringify(v.warnings)}`);
+        const warnHit = v.warnings.find((w) => w.includes('硬约束被截断') && w.includes('本章细纲'));
+        assert.ok(warnHit, `warnings 里必须有细纲被截断的硬约束告警：${JSON.stringify(v.warnings)}`);
         assert.match(warnHit, /大纲\/细纲\/第1章\.md/, '告警必须带恢复路径（引用真实文件名）');
-        assert.match(v.rendered ?? '', /硬约束/, '人读形态也要看得见');
+        assert.match(v.rendered ?? '', /本章细纲/, '正文形态里硬约束块仍在（截断版），告警在 warnings 单列');
     } finally {
         cleanup();
     }
